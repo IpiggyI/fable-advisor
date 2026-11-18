@@ -17,7 +17,7 @@ Write the five-part spec as JSON to `.fable-advisor/pending/<slug>.json` in the 
   "objective": "…", "files": ["…"], "interfaces": "…", "constraints": "…",
   "verification": ["…shell command…"],
   "role": "worker", "tier": "crux", "basis": {"kind": "key-difficulty", "ref": "…"},
-  "model": "gpt-6-astra", "effort": "medium", "service_tier": "fast", "idle_timeout_sec": 600
+  "model": "gpt-6.2-astra", "effort": "medium", "service_tier": "fast", "idle_timeout_sec": 600
 }
 ```
 
@@ -32,8 +32,8 @@ A spec whose route fails these checks is rejected as `spec_invalid` before the C
 
 The tuning fields are optional and fail-loud — an out-of-range value or unknown top-level key is rejected as `spec_invalid`, never silently coerced. The receipt records the values the runner submitted to the CLI.
 
-- `model` — `gpt-6-astra` (default), `gpt-6-luna`, or `gpt-6.1-sol`; the codex catalog is a static whitelist, so any other name is `spec_invalid`.
-- `effort` — `model_reasoning_effort`: `low | medium | high | xhigh | max`. When omitted, the runner submits a per-model default: `gpt-6-astra` → `medium`, `gpt-6-luna` → `max`, `gpt-6.1-sol` → `high`; these are the runner's omission defaults, not the profile's. Which dial a task gets is the fill table's call.
+- `model` — `gpt-6.2-astra` (default) or `gpt-6.2-sol`, or one of the older `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`; the codex catalog is a static whitelist, so any other name is `spec_invalid`. An older model runs as requested and the receipt names it, but the route check reads it as the profile model it stands in for: `gpt-6-astra` as `gpt-6.2-astra`, `gpt-6.1-sol` and `gpt-6.1-terra` as `gpt-6.2-sol`.
+- `effort` — `model_reasoning_effort`: `low | medium | high | xhigh | max`. When omitted, the runner submits a per-model default: `gpt-6.2-astra` and `gpt-6-astra` → `medium`, `gpt-6.2-sol`, `gpt-6.1-sol` and `gpt-6.1-terra` → `high`; these are the runner's omission defaults, not the profile's. Which dial a task gets is the fill table's call.
 - `title` — optional; verbatim plain text. The runner writes the first prompt line as `[车道] ` followed by the title; when the title is absent, the slug (the spec file's basename without `.json`) takes its place. The CLI's session list shows this line as the session name, and the marker tells a lane session apart from an ordinary one. The user is its reader: the title is one noun phrase in the user's language, made only of words that describe the session goal, with no numbers or punctuation, at most 12 Chinese characters or 6 English words not counting the marker, for example "Token renewal API". Every other detail goes in the five parts.
 - `service_tier` — omit for Codex's own default; `"fast"` is Codex's speed mode: about 1.5× faster at about 2.5× the ChatGPT credit consumption, with no loss of intelligence. It does not apply on API-key billing.
 - `profile` — omit by default; set it only when the user explicitly asks for a Codex profile. The runner passes `--profile <name>` right after `exec`, so Codex layers `$CODEX_HOME/<name>.config.toml` (for example, the provider that profile names) on top of the base config, on fresh and resumed runs alike.

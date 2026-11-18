@@ -77,7 +77,7 @@ raise SystemExit(7 if mode == "nonzero" else 0)
                 runner, cwd,
                 base_spec(
                     **({"effort": "high"} if binary == "grok" else {}),
-                    model=("gpt-6-astra" if mode == "kill_failed" else "gpt-6-luna")
+                    model=("gpt-6.2-astra" if mode == "kill_failed" else "gpt-6.2-sol")
                     if binary == "codex" else "grok-test",
                     **({"timeout_sec": 0.3} if mode == "timeout" else {}),
                     **({"idle_timeout_sec": 0.3} if mode == "idle" else {}),
@@ -98,7 +98,7 @@ raise SystemExit(7 if mode == "nonzero" else 0)
             assert receipt["error_class"] == expected, receipt
             if binary == "codex":
                 assert receipt["model_used"] == (
-                    "gpt-6-astra" if mode == "kill_failed" else "gpt-6-luna"
+                    "gpt-6.2-astra" if mode == "kill_failed" else "gpt-6.2-sol"
                 ), receipt
             if mode == "nonzero":
                 assert receipt["exit_status"] == 7, receipt

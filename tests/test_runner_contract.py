@@ -33,7 +33,7 @@ def base_spec(**overrides):
 
 
 def fixture_profile():
-    cell = "gpt-6-astra[low*, medium, high, xhigh] › gpt-6-luna[high, xhigh*, max] › gpt-6.1-sol[medium, high*, xhigh, max] › grok-test[low, medium, high*, xhigh]"
+    cell = "gpt-6.2-astra[low*, medium, high, xhigh] › gpt-6.2-sol[medium, high*, xhigh, max] › grok-test[low, medium, high*, xhigh]"
     table = "| Role | `mainstay` | `crux` | `rescue` |\n|---|---|---|---|\n"
     table += "".join("| %s | %s | %s | %s |\n" % (role, cell, cell, cell)
                      for role in ("explorer", "worker", "advisor"))
@@ -426,8 +426,8 @@ def case_report_and_implement_modes():
                 attempts = calls[1:]
                 assert len(attempts) == 1, calls
                 if failed_before_session:
-                    assert receipt["model_requested"] == "gpt-6-astra"
-                    assert receipt["model_used"] == "gpt-6-astra"
+                    assert receipt["model_requested"] == "gpt-6.2-astra"
+                    assert receipt["model_used"] == "gpt-6.2-astra"
                     assert receipt["fallback_reason"] is None
                     assert not prompt_log.exists()
                     continue
@@ -620,19 +620,25 @@ def case_schema_defaults_and_validation():
         _, astra = run_runner(codex, cwd, base_spec(), bin_dir)
         assert astra["error_class"] == "codex_unavailable"
         assert (astra["model_requested"], astra["model_used"], astra["effort"]) == (
-            "gpt-6-astra", "gpt-6-astra", "medium",
+            "gpt-6.2-astra", "gpt-6.2-astra", "medium",
         )
 
-        _, luna = run_runner(codex, cwd, base_spec(model="gpt-6-luna"), bin_dir)
-        assert (luna["error_class"], luna["model_requested"], luna["model_used"], luna["effort"]) == (
-            "codex_unavailable", "gpt-6-luna", "gpt-6-luna", "max",
-        )
-
-        _, sol = run_runner(codex, cwd, base_spec(model="gpt-6.1-sol"), bin_dir)
+        _, sol = run_runner(codex, cwd, base_spec(model="gpt-6.2-sol"), bin_dir)
         assert (sol["error_class"], sol["model_requested"], sol["model_used"], sol["effort"]) == (
-            "codex_unavailable", "gpt-6.1-sol", "gpt-6.1-sol", "high",
+            "codex_unavailable", "gpt-6.2-sol", "gpt-6.2-sol", "high",
         )
         assert sol["fallback_reason"] is None
+
+        for legacy, effort in (("gpt-6-astra", "medium"), ("gpt-6.1-sol", "high"), ("gpt-6.1-terra", "high")):
+            _, receipt = run_runner(codex, cwd, base_spec(model=legacy), bin_dir)
+            assert (receipt["error_class"], receipt["model_requested"], receipt["model_used"], receipt["effort"]) == (
+                "codex_unavailable", legacy, legacy, effort,
+            ), receipt
+        # The fixture cell lists gpt-6.2-astra[low] but no gpt-6.2-sol[low], so [low] separates the two stand-ins.
+        _, astra_low = run_runner(codex, cwd, base_spec(model="gpt-6-astra", effort="low"), bin_dir)
+        assert astra_low["error_class"] == "codex_unavailable", astra_low
+        _, terra_low = run_runner(codex, cwd, base_spec(model="gpt-6.1-terra", effort="low"), bin_dir)
+        assert terra_low["error_class"] == "spec_invalid", terra_low
 
         fake_codex(bin_dir)
         fake_git(bin_dir)
@@ -641,7 +647,7 @@ def case_schema_defaults_and_validation():
             "CALL_LOG": str(call_log),
             "PROMPT_LOG": str(Path(tmp) / "retired-model-prompt"),
         }
-        for retired in ("gpt-5.6-luna", "gpt-5.6-sol", "gpt-6-sol"):
+        for retired in ("gpt-5.6-luna", "gpt-5.6-sol", "gpt-6-sol", "gpt-6-luna"):
             _, receipt = run_runner(codex, cwd, base_spec(model=retired), bin_dir, cli_env)
             assert receipt["error_class"] == "spec_invalid", receipt
             assert not call_log.exists(), "%s spawned codex" % retired
@@ -808,7 +814,7 @@ def case_unavailable_receipt_fields():
             cwd.mkdir()
             _, receipt = run_runner(runner, cwd, base_spec(), bin_dir)
             assert receipt["error_class"] == error_class
-            expected_model = "gpt-6-astra" if "codex" in name else "grok-test"
+            expected_model = "gpt-6.2-astra" if "codex" in name else "grok-test"
             assert receipt["model_requested"] == expected_model
             assert receipt["model_used"] == expected_model
             assert receipt["fallback_reason"] is None
@@ -966,15 +972,15 @@ def case_codex_no_model_switch():
         calls = [json.loads(line) for line in call_log.read_text().splitlines()]
         attempts = [args for args in calls if args != ["--version"]]
         assert len(attempts) == 1
-        assert receipt["model_requested"] == "gpt-6-astra"
-        assert receipt["model_used"] == "gpt-6-astra"
-        assert receipt["model"] == "gpt-6-astra"
+        assert receipt["model_requested"] == "gpt-6.2-astra"
+        assert receipt["model_used"] == "gpt-6.2-astra"
+        assert receipt["model"] == "gpt-6.2-astra"
         assert receipt["effort"] == "medium"
         assert receipt["fallback_reason"] is None
         assert receipt["error_class"] == "codex_failed"
         assert "model_reasoning_effort=medium" in attempts[0]
         print(
-            "ASSERT no fallback: error=codex_failed model_used=gpt-6-astra "
+            "ASSERT no fallback: error=codex_failed model_used=gpt-6.2-astra "
             "fallback_reason=null attempts=1"
         )
 
@@ -1008,25 +1014,12 @@ def case_codex_no_model_switch_boundaries():
     with tempfile.TemporaryDirectory() as tmp:
         receipt, attempts = run_codex_mode(
             tmp,
-            base_spec(model="gpt-6-luna"),
+            base_spec(model="gpt-6.2-sol"),
             "fail_before_session",
         )
         assert len(attempts) == 1
-        assert receipt["model_requested"] == "gpt-6-luna"
-        assert receipt["model_used"] == "gpt-6-luna"
-        assert receipt["effort"] == "max"
-        assert receipt["fallback_reason"] is None
-        assert "model_reasoning_effort=max" in attempts[0]
-
-    with tempfile.TemporaryDirectory() as tmp:
-        receipt, attempts = run_codex_mode(
-            tmp,
-            base_spec(model="gpt-6.1-sol"),
-            "fail_before_session",
-        )
-        assert len(attempts) == 1
-        assert receipt["model_requested"] == "gpt-6.1-sol"
-        assert receipt["model_used"] == "gpt-6.1-sol"
+        assert receipt["model_requested"] == "gpt-6.2-sol"
+        assert receipt["model_used"] == "gpt-6.2-sol"
         assert receipt["effort"] == "high"
         assert receipt["fallback_reason"] is None
         assert "model_reasoning_effort=high" in attempts[0]
@@ -1048,12 +1041,12 @@ def case_codex_no_model_switch_boundaries():
             "no_events",
         )
         assert len(attempts) == 1
-        assert receipt["model_requested"] == "gpt-6-astra"
-        assert receipt["model_used"] == "gpt-6-astra"
+        assert receipt["model_requested"] == "gpt-6.2-astra"
+        assert receipt["model_used"] == "gpt-6.2-astra"
         assert receipt["fallback_reason"] is None
         assert receipt["error_class"] == "preparation_stalled"
         print(
-            "ASSERT no fallback boundaries: direct_luna=1 direct_sol=1 "
+            "ASSERT no fallback boundaries: direct_sol=1 "
             "session_established=1 preparation_stalled=1"
         )
 
@@ -1115,7 +1108,7 @@ def case_idle_diagnostic():
             for mode in ("initial_gap", "event_gap", "no_events"):
                 result, receipt = run_runner(
                     runner, cwd,
-                    base_spec(**({"model": "gpt-6-luna"} if binary == "codex" else {})),
+                    base_spec(**({"model": "gpt-6.2-sol"} if binary == "codex" else {})),
                     bin_dir, {"STREAM_MODE": mode},
                 )
                 assert receipt["receipt_version"] == 1
@@ -1310,7 +1303,7 @@ def run_deadline(binary, spec, env_extra, *, pending=True, timeout=8, dirty=Fals
 def case_idle_and_wall_deadlines():
     idle = 0.5
     for binary in ("codex", "grok"):
-        spec_model = {"model": "gpt-6-luna"} if binary == "codex" else {}
+        spec_model = {"model": "gpt-6.2-sol"} if binary == "codex" else {}
         live_env = {
             "DEADLINE_MODE": "live",
             "DEADLINE_INTERVAL": "0.08",

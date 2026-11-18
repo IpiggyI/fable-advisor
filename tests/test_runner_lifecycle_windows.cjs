@@ -61,7 +61,7 @@ async function run(binary, killMode) {
   const runner = path.join(scripts, 'run-' + binary + '.mjs');
   fs.copyFileSync(path.join(root, 'plugin', 'scripts', 'run-' + binary + '.mjs'), runner);
   fs.copyFileSync(path.join(root, 'plugin', 'scripts', 'routing-profile.mjs'), path.join(scripts, 'routing-profile.mjs'));
-  const cell = 'gpt-6-luna[max] › grok-test[high]';
+  const cell = 'gpt-6.2-sol[max] › grok-test[high]';
   const table = '| Role | `mainstay` | `crux` | `rescue` |\n|---|---|---|---|\n' +
     ['explorer', 'worker', 'advisor'].map(role => `| ${role} | ${cell} | ${cell} | ${cell} |\n`).join('');
   fs.writeFileSync(path.join(preambles, 'routing-profile.md'), '## Tiers and choosing inside a cell\n\n' + table + '\n## Cursor candidates\n\n' + table);
@@ -72,7 +72,7 @@ async function run(binary, killMode) {
   fs.writeFileSync(specPath, JSON.stringify({
     objective:'native pipes', files:[], interfaces:'none', constraints:'none',
     role:'explorer', tier:'mainstay', effort:binary === 'codex' ? 'max' : 'high',
-    mode:'report', verification:[], model:binary === 'codex' ? 'gpt-6-luna' : 'grok-test',
+    mode:'report', verification:[], model:binary === 'codex' ? 'gpt-6.2-sol' : 'grok-test',
     ...(killMode ? {timeout_sec:0.3} : {}),
   }));
   const pids = path.join(dir, 'pids');
@@ -92,7 +92,7 @@ async function run(binary, killMode) {
     const receipt = JSON.parse(stdout);
     assert.equal(code, killMode ? 1 : 0, stderr);
     assert.equal(receipt.error_class, killMode ? 'timeout' : 'complete', stderr);
-    if (binary === 'codex') assert.equal(receipt.model_used, 'gpt-6-luna');
+    if (binary === 'codex') assert.equal(receipt.model_used, 'gpt-6.2-sol');
     assert(elapsed < 6500, elapsed);
     assert.equal(receipt.report, 'x'.repeat(262144));
     const receiptDir = path.join(cwd, '.fable-advisor', 'receipts');

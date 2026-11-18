@@ -11,11 +11,19 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { parseRoutingProfile, validateRoute } from "./routing-profile.mjs";
 
-const DEFAULT_MODEL = "gpt-6-astra";
+const DEFAULT_MODEL = "gpt-6.2-astra";
 const DEFAULT_EFFORTS = new Map([
+  ["gpt-6.2-astra", "medium"],
+  ["gpt-6.2-sol", "high"],
   ["gpt-6-astra", "medium"],
-  ["gpt-6-luna", "max"],
   ["gpt-6.1-sol", "high"],
+  ["gpt-6.1-terra", "high"],
+]);
+// An older model runs as requested; the route check reads it as the profile model it stands in for.
+const ROUTE_MODELS = new Map([
+  ["gpt-6-astra", "gpt-6.2-astra"],
+  ["gpt-6.1-sol", "gpt-6.2-sol"],
+  ["gpt-6.1-terra", "gpt-6.2-sol"],
 ]);
 const DEFAULT_IDLE_TIMEOUT_SEC = 600;
 const interruption = new AbortController();
@@ -928,7 +936,8 @@ async function main() {
 
   try {
     const tables = parseRoutingProfile(await readFile(ROUTING_PROFILE_PATH, "utf8"));
-    const verdict = validateRoute(spec.role, spec.tier, `${spec.model}[${spec.effort}]`, spec.basis, tables);
+    const routeModel = ROUTE_MODELS.get(spec.model) ?? spec.model;
+    const verdict = validateRoute(spec.role, spec.tier, `${routeModel}[${spec.effort}]`, spec.basis, tables);
     if (!verdict.valid) throw new Error(verdict.message);
   } catch (error) {
     diagnostic(`invalid spec: routing profile ${ROUTING_PROFILE_PATH}: ${errorMessage(error)}`);

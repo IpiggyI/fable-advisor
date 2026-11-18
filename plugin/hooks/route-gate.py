@@ -22,7 +22,7 @@ ALIAS_ANCHORS = {
     "haiku": "haiku-5-5",
     "sonnet": "sonnet-5-5",
     "opus": "opus-5-5",
-    "fable": "fable-5-1",
+    "fable": "fable-5-2",
 }
 TRUTHY = ("1", "true", "yes", "on")
 MAINSTAY_BASIS = ("key-difficulty", "failure", "user-declaration", "low-confidence")

@@ -39,14 +39,14 @@ PROFILE = "\n".join([
         cell("opus-5-5[high*, xhigh]"),
     ),
     "| worker | %s | %s | %s |" % (
-        cell("grok-4.7[high*, xhigh]", "gpt-6.1-sol[high]"),
+        cell("grok-4.7[high*, xhigh]", "gpt-6.2-sol[high]"),
         cell("opus-5-5[medium*, high]"),
         "opus-5-5[xhigh]",
     ),
     "| advisor | %s | %s | %s |" % (
-        cell("opus-5-5[medium*, high]", "fable-5-1[low*, medium]"),
-        cell("opus-5-5[xhigh]", "fable-5-1[high]"),
-        "fable-5-1[xhigh]",
+        cell("opus-5-5[medium*, high]", "fable-5-2[low*, medium]"),
+        cell("opus-5-5[xhigh]", "fable-5-2[high]"),
+        "fable-5-2[xhigh]",
     ),
     "",
     "## Cursor candidates",
@@ -386,7 +386,7 @@ def case_agent_basis_missing():
 def case_agent_basis_kind():
     """Advisor at rescue rejects basis kind failure."""
     with fixture() as fx:
-        line = route("advisor", "rescue", "fable-5-1[xhigh]", "failure", "receipt-1")
+        line = route("advisor", "rescue", "fable-5-2[xhigh]", "failure", "receipt-1")
         payload = agent_call(prompt_of(line), "fable-advisor:advisor-xh", model="fable")
         result = run_hook(payload, fx.plugin)
         assert_deny(result, "not allowed")
@@ -517,10 +517,10 @@ def case_send_matches_record():
         fx.meta(transcript, agent, "fable-advisor:advisor-xh", model="fable")
         fx.sub_jsonl(transcript, agent, [
             assistant("claude-opus-5-5", "xhigh"),
-            assistant("claude-fable-5-1-20251001", "high"),
+            assistant("claude-fable-5-2-20251001", "high"),
             user("tool result"),
         ])
-        line = route("advisor", "crux", "fable-5-1[high]", "low-confidence", "the verdict")
+        line = route("advisor", "crux", "fable-5-2[high]", "low-confidence", "the verdict")
         payload = send_call(
             agent, prompt_of(line), transcript, content="Route: role=explorer tier=rescue dial=nope")
         assert_allow(run_hook(payload, fx.plugin))
@@ -534,11 +534,11 @@ def case_send_skips_synthetic():
         fx.meta(transcript, agent, "fable-advisor:advisor-xh", model="fable")
         fx.sub_jsonl(transcript, agent, [
             assistant("claude-opus-5-5", "xhigh"),
-            assistant("claude-fable-5-1-20251001", "high"),
+            assistant("claude-fable-5-2-20251001", "high"),
             assistant("<synthetic>", "high"),
             user("tool result"),
         ])
-        line = route("advisor", "crux", "fable-5-1[high]", "low-confidence", "the verdict")
+        line = route("advisor", "crux", "fable-5-2[high]", "low-confidence", "the verdict")
         payload = send_call(agent, prompt_of(line), transcript)
         assert_allow(run_hook(payload, fx.plugin))
 
@@ -549,12 +549,12 @@ def case_send_missing_route():
         agent = agent_id("1")
         fx.meta(transcript, agent, "fable-advisor:advisor-xh", model="fable")
         fx.sub_jsonl(transcript, agent, [
-            assistant("claude-fable-5-1-20251001", "high"),
+            assistant("claude-fable-5-2-20251001", "high"),
             user(),
         ])
-        good = route("advisor", "crux", "fable-5-1[high]", "low-confidence")
+        good = route("advisor", "crux", "fable-5-2[high]", "low-confidence")
         payload = send_call(agent, "continue the work", transcript, content=good)
-        assert_deny(run_hook(payload, fx.plugin), "target dial is fable-5-1[high]")
+        assert_deny(run_hook(payload, fx.plugin), "target dial is fable-5-2[high]")
 
 
 def case_send_record_without_effort():
