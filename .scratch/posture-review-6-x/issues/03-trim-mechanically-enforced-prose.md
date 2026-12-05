@@ -86,4 +86,4 @@ Status: resolved
   - 两处运行标记的说法超出了代码实际做的。
 
   这三项已在第 2 轮返工里修。主代理不同意一项意见：`advisor` 认为验收前跑的宽检查不能算批次检查。主代理保留原规则，即覆盖的契约随后都验收通过、没有返工时才算。理由是：没有返工，验收通过的代码就是检查跑的那份代码，而 `SKILL.md`「Run each check once」写明证据在代码不变时一直有效。这项分歧记在这里，请椰椰知悉。
-- 2026-12-05 验收通过。第 2 轮返工把 D15 原句恢复，与 `6030d32` 逐字一致；`needs`、宽检查的理由、运行标记、`--batch` 加引号四处都已改好，由主代理逐行核对。五项检查都通过：`test_zh_mirror` 20/20、`test_shipped_wording` 53/53、`test_route_gate` 45/45、`test_routing_profile_parity` 29/29、`test_gate_list_parity` 10/10。实际执行了 13 行（D1–D3、D5–D10、D12–D14）；D4 和 D15 保留原文，D11 没有可删的内容。
+- 2026-12-05 验收通过。第 2 轮返工把 D15 原句恢复，与 `6030d32` 逐字一致；`needs`、宽检查的理由、运行标记、`--batch` 加引号四处都已改好，由主代理逐行核对。五项检查都通过：`test_zh_mirror` 20/20、`test_shipped_wording` 53/53、`test_route_gate` 45/45、`test_routing_profile_parity` 29/29、`test_gate_list_parity` 10/10。实际执行了 12 行（D1–D3、D5–D10、D12–D14）；D4 和 D15 保留原文，D11 没有可删的内容。

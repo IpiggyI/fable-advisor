@@ -15,3 +15,9 @@ Status: ready-for-agent
 5. **加载行为对照**：完成后执行 spec「Batch checks」的这一项，结果记回 spec。
 
 ## Comments
+
+- 2026-12-05 步骤 1、2 完成，均为本地提交。
+  - 说明书 `docs/manuals/7.0.0.html`：由 claude 车道 `worker`（`sonnet-5-5[high]`）写。第 1 层验收通过：`html.parser` 能解析，25 个内部锚点都有对应的 `id`，主代理抽查的行为陈述都与 shipped 文件一致（`sdk-` 跳过条件、高风险验收的 `crux` 与依据、两轮封顶、`batch_invalid`、判断行格式、D4 与 D15 保留）。
+  - 第 3 层验收待做：这是同家族差异，按 6.7.0 规则要做。椰椰还有其他改动要放进 7.0.0 一起发，说明书第二部分到时要补，所以第 3 层等说明书定稿后只做一次。
+  - 版本字段：主代理把 `plugin/.claude-plugin/plugin.json` 与 `.claude-plugin/marketplace.json` 都改为 `7.0.0`。
+  - 暂停：按椰椰 2026-12-05 的指示，步骤 3（推送）、4（两侧更新）、5（加载行为对照）暂缓，等其他改动并入后再发。
