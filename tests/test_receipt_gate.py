@@ -93,6 +93,10 @@ def case_3_no_receipt_blocks():
         assert r.returncode == 2, "expected exit 2, got %s" % r.returncode
         assert r.stderr, "expected non-empty stderr"
         assert "orphan.json" in r.stderr, "stderr should name the spec: %r" % r.stderr
+        assert (
+            "If you finish the contract yourself, delete the pending spec file, tell the user, "
+            "and run the contract's Verification yourself."
+        ) in r.stderr, r.stderr
 
 
 def case_4_false_still_blocks():

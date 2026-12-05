@@ -1,6 +1,18 @@
 {
-  "description": "Receipt gate and route gate. The receipt gate is a Stop hook that blocks claiming completion while a spec under .fable-advisor/pending/ lacks a complete receipt and no runner is in flight for it. The route gate is a PreToolUse hook that denies an Agent whose subagent_type starts with fable-advisor:, and a SendMessage to such an agent, when the route line does not match the agent file and the Claude Code routing profile. Both fail open without python; pending specs are re-checked once python is available.",
+  "description": "Receipt gate and route gate. The receipt gate is a Stop hook that blocks claiming completion while a spec under .fable-advisor/pending/ lacks a complete receipt and no runner is in flight for it. The route gate is a PreToolUse hook that denies an Agent whose subagent_type starts with fable-advisor:, and a SendMessage to such an agent, when the route line does not match the agent file and the Claude Code routing profile. Both fail open without python; pending specs are re-checked once python is available. The SessionStart hook injects the delegation card on startup, clear, and compaction for interactive sessions and fails open without python.",
   "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "payload=$(cat); if py -c 'pass' >/dev/null 2>&1; then R=py; elif python3 -c 'pass' >/dev/null 2>&1; then R=python3; elif python -c 'pass' >/dev/null 2>&1; then R=python; else R=; fi; if [ -n \"$R\" ]; then printf '%s' \"$payload\" | \"$R\" \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.py\"; else echo 'fable-advisor SessionStart skipped: python runtime missing (fail open)' >&2; printf '%s\\n' '{}'; fi",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [

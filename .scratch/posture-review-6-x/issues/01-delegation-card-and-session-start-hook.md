@@ -1,6 +1,6 @@
 # 01 — 判断卡、开场注入钩子、回执门提示语
 
-Status: ready-for-agent
+Status: resolved
 
 上游：[spec](../spec.md)；[ADR 0038](../../../docs/adr/0038-per-unit-delegation-judgment.md) 决策 1–10、15、19、20 有约束力。
 
@@ -107,3 +107,4 @@ Status: ready-for-agent
 ## Comments
 
 - 2026-12-05 契约 A 验收通过。执行：同模派发，`opus-5-5[high]`。第 3 层验收由插件 `advisor` 做（codex 车道报告模式，`gpt-6.2-sol[medium]`，回执 `complete`）。它给出三项阻断：判断行没写明要写在回复里；缺少「全程编排」的效力和「访谈定稿」时点；返工条件缺「需要车道上下文」一支。同一会话返工一轮后三项都已修好，由主代理逐项核对。终稿 2,991 字符；`test_zh_mirror.py` 20/20、`test_shipped_wording.py` 51/51 通过。按预算删去三项，都不在验收标准里：「其余自写改动不另设审查」、委派前端时取 Claude 候选、判断行的示例原因。余量只剩 9 个字符，以后要往判断卡加内容，得先删。
+- 2026-12-05 契约 B 验收通过。执行：codex 车道 `worker`，`gpt-6.2-sol[medium]`（提交值，未观测），在从 `25b1688` 建的独立工作树里跑；回执 `complete`。四项检查：`test_session_start.py` 8/8、`test_receipt_gate.py` 12/12、`test_route_gate.py` 45/45、`hooks.json` 能解析。主代理通读了钩子与全部差异（第 1 层；作者是 GPT，读者是 Claude）。主代理在 Windows `py` 启动器下复跑 `test_session_start.py`，8/8。车道用临时副本确认了两条断言会在该失败时失败：判断卡 3,001 字符时失败，拨盘与档案不一致时失败。跳过条件按探针结论实现：`CLAUDE_CODE_ENTRYPOINT` 以 `sdk-` 开头时不注入。真实会话里的注入留给 spec 的「加载行为对照」。

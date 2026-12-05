@@ -74,7 +74,9 @@ def main():
             "`node <plugin-root>/scripts/run-grok.mjs`) --spec .fable-advisor/pending/<file> --cwd <repo> "
             "as a background Bash call, then end the turn; the harness wakes the session when it exits. "
             "If the task was re-routed or abandoned, delete the pending spec file "
-            "and disclose that to the user before finishing."
+            "and disclose that to the user before finishing. "
+            "If you finish the contract yourself, delete the pending spec file, tell the user, "
+            "and run the contract's Verification yourself."
         )
         sys.exit(2)
     print("{}")
