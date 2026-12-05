@@ -1,6 +1,6 @@
 # 02 — 准则散文改写
 
-Status: ready-for-agent
+Status: resolved
 
 上游：[spec](../spec.md)；[ADR 0038](../../../docs/adr/0038-per-unit-delegation-judgment.md) 决策 1、6–9、11–14、19、20 有约束力；[ADR 0039](../../../docs/adr/0039-review-severity-and-mechanical-checks.md) 决策 1–3、6 有约束力。依赖工单 01 契约 A（判断卡）验收通过。执行者：同模派发（`AGENTS.md`「Delegation boundary by artifact class」）。
 
@@ -70,3 +70,17 @@ Status: ready-for-agent
 - `grep -rn -i "posture" plugin/` 与 `grep -rn "姿态" docs/zh/` 的每个命中都与决策 7 一致：它们说的是声明的姿态或「Posture is relative to a dispatch」，没有一处在讲按任务件选择。
 
 ## Comments
+
+- 2026-12-05 第一轮验收：插件 `advisor`（codex 车道报告模式，`gpt-6.2-sol[medium]`）结论 `ACCEPT-WITH-REWORK`。第 1–4、6–7、11–13、15–17 项通过；第 5、8–10、14 项有阻断，已发返工票（同一会话第 2 次）。主代理据此做了两项调整：
+  - Files 扩展：加上 `plugin/agents/explorer-md.md`、`explorer-h.md`、`explorer-xh.md` 及其 `docs/zh/agents/` 孪生。理由是它们的描述复写了 `explorer` 判据，违背判断卡唯一规则源（ADR 0038 决策 5），而本工单要的结果就是判断卡唯一。
+  - 定了一条规则：高风险验收的 `crux` 路由用 `basis=user-declaration`，`ref` 引用路由档案的高风险验收行。理由是这一行是椰椰声明的取值；路由行格式、依据种类和 `route-gate.py` 都不改。
+- 2026-12-05 验收通过。返工一轮后四组阻断都已修好，由主代理逐项读行核对：
+  - R1 和 `suggestion` 的自修限于没有声明编排姿态时（`SKILL.md:107`、`:139`）；
+  - `runners.md:11` 和 `lanes-cursor.md:16` 与共用工作区的四个条件一致；
+  - 验收时连同 `git status --porcelain -- <Files>` 列出的新文件一起读（`SKILL.md:151`、`:171`）；
+  - `advisor-{h,md,xh}` 和 `explorer-*` 改为指向判断卡；
+  - 高风险验收的依据写进 `SKILL.md:89`；
+  - 自写差异以主代理的验证输出代替回执；
+  - 有 `blocking` 发现时裁决不能是 `ACCEPT`。
+
+  检查结果：`test_zh_mirror` 20/20、`test_shipped_wording` 53/53、`test_route_gate` 45/45、`test_gate_list_parity` 10/10（车道已确认任一边删掉关键词时会失败）、`test_session_start` 8/8。`test_runner_contract` 的 `idle diagnostic` 又间歇失败一次，同工单 04 的记录。留给工单 03 和 06：`plugin.json:4` 的姿态描述（工单 06）。

@@ -22,7 +22,7 @@ A background subagent can be corrected while it runs. `SendMessage` to the `agen
 
 For a claude-lane subagent, the reuse window (SKILL.md "Session reuse") counts from the timestamp of the last assistant record in its `subagents/agent-<id>.jsonl`.
 
-Contracts that run at the same time each run in their own working directory (`git worktree add`), with the claude-lane contract's Files and Verification commands pointing into it.
+Contracts that run at the same time share one working directory only under the four conditions in SKILL.md "Parallelism"; otherwise each runs in its own working directory (`git worktree add`), with the claude-lane contract's Files and Verification commands pointing into it. While a working directory is shared, the main agent does not commit, stage or switch branches in it, and acceptance reads the contract's Files: their path-scoped `git diff` plus the new untracked files `git status --porcelain -- <Files>` lists.
 
 ## The route and the preamble
 

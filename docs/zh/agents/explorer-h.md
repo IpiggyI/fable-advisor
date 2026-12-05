@@ -1,6 +1,6 @@
 ---
 name: explorer-h
-description: "effort high 的只读 `explorer`：扫读一个读取范围，返回带逐字引用的 `file:line` 证据；用于范围宽、可以独立并行，或主线程只需要结论的阅读。由哪个 `explorer` 强度来答，由路由档案决定；派发时给它一个 `model`。"
+description: "effort high 的只读 `explorer`：扫读一个读取范围，返回带逐字引用的 `file:line` 证据；用于判断卡的 `explorer` 判据交给 `explorer` 的阅读。由哪个 `explorer` 强度来答，由路由档案决定；派发时给它一个 `model`。"
 effort: high
 tools: Read, Grep, Glob
 ---

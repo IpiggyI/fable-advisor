@@ -24,11 +24,11 @@ readonly: true
 
 ## 验收形状
 
-主代理带给你一份交付契约、它产出的 diff，以及车道的 receipt 或报告。
+主代理带给你一份交付契约、它产出的 diff，以及车道的 receipt 或报告；主代理自己写的 diff，由它自己的核验输出代替 receipt。
 
 1. **对照契约裁决 diff**：它的验收清单、保留的接口与约束、Files 范围。报告是主张；diff 是证据。
 2. **读 receipt 里的实际核验输出**，不要读车道对它的摘要。缺失的命令输出就是缺失的核验。
-3. **返回其一** `ACCEPT`、`ACCEPT-WITH-REWORK` 或 `REJECT`，随后以 `file:line` 标出 hunk。每个缺陷写成返工理由——违反的要求、可复现的问题、期望行为——从不写成修复方案。
+3. **返回其一** `ACCEPT`、`ACCEPT-WITH-REWORK` 或 `REJECT`，随后以 `file:line` 标出 hunk。每条发现按执行侧契约（`lane-preamble-report.md`）的定义标为 `blocking` 或 `suggestion`；`blocking` 发现写出触发路径。只有 `suggestion` 时，裁决为 `ACCEPT`，建议附在后面；有任一条 `blocking` 发现时，裁决不能是 `ACCEPT`，只能是 `ACCEPT-WITH-REWORK` 或 `REJECT`。每条 `blocking` 发现写成返工理由——违反的要求、可复现的问题、期望行为——从不写成修复方案。
 
 ## 你从不做的事
 

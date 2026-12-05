@@ -1,6 +1,6 @@
 ---
 name: explorer-xh
-description: "Read-only explorer at effort xhigh: sweeps a read scope and returns `file:line` evidence with verbatim quotes, for reading that is wide, can run independently in parallel, or whose conclusion alone belongs in the main thread. Which explorer effort answers is the routing profile's decision; give it a per-dispatch model."
+description: "Read-only explorer at effort xhigh: sweeps a read scope and returns `file:line` evidence with verbatim quotes, for reading that the delegation card's `explorer` criteria send to an explorer. Which explorer effort answers is the routing profile's decision; give it a per-dispatch model."
 effort: xhigh
 tools: Read, Grep, Glob
 ---

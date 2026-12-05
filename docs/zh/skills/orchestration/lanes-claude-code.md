@@ -22,7 +22,7 @@ Fable 作为 advisor 需要账户启用 usage credits。`fable` 派发失败时�
 
 `claude lane` 子代理的续用窗口（SKILL.md「会话续用」）从它的 `subagents/agent-<id>.jsonl` 里最后一条 assistant 记录的时刻算起。
 
-同时进行的契约各在自己的工作目录里运行（`git worktree add`），`claude lane` 契约的 Files 与 Verification 命令指向其中。
+同时进行的契约只在满足 SKILL.md「并行」里的四个条件时共用一个工作目录；否则各在自己的工作目录里运行（`git worktree add`），`claude lane` 契约的 Files 与 Verification 命令指向其中。共用期间，主代理不在该工作目录里提交、暂存或切分支；验收读契约的 Files：按路径限定的 `git diff`，加上 `git status --porcelain -- <Files>` 列出的未跟踪新文件。
 
 ## 路由与前言
 

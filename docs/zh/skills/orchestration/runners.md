@@ -8,7 +8,7 @@
 
 ## 1. 撰写 spec
 
-在 `implement` 模式下，从干净的工作树开始——`git status --porcelain` 为空。runner 用 `git status` 检测车道的变更，因此预先存在的脏状态会让空跑看起来像做了工作（见下文 `no_diff`）。
+在 `implement` 模式下，runner 是工作目录里唯一的执行者时，从干净的工作树开始——`git status --porcelain` 为空。runner 用 `git status` 检测车道的变更，因此预先存在的脏状态会让空跑看起来像做了工作（见下文 `no_diff`）。按 SKILL.md「并行」的四个条件共用的工作目录不必干净；在那里，`changed_files` 与 `no_diff` 也统计其他执行者的改动，不可信，验收按该节读契约的 Files。
 
 把五部 spec 写成 JSON，写入目标仓库的 `.fable-advisor/pending/<slug>.json`：
 
@@ -110,7 +110,7 @@ CLI 退出之后，runner 自己跑契约的检查列表 `verification`，receip
 
 CLI 车道验收 = `error_class: complete`、非空 session id、可对照工作树抽查的核验输出，**并且** diff 通过 [SKILL.md](SKILL.md) 中的分层验收。缺失或非 complete 的 receipt 即未完成。第 3 层是 `advisor` 的验收形状；由哪种填充来答，是填充表中 `advisor` 那一行。
 
-把 `.fable-advisor/` 加入目标仓库的 `.gitignore`——receipt 内嵌命令输出。receipt 按 spec 哈希键控，因此带不同 spec 文件的并行 runner 调用不会在 receipt 上碰撞——但同一工作树上的两个执行者会互相覆盖对方的改动，不同的 pending 文件名不是隔离。一次「挑选更强 diff」的竞速需要每位选手一个隔离工作目录（`git worktree add`），各自持有自己的 pending spec 并收到自己的 receipt，runner 的 `--cwd` 指向该 worktree。同时进行的契约用同样的隔离：各在自己的工作目录里运行（`git worktree add`），runner 的 `--cwd` 指向其中。worktree 的 `.fable-advisor/receipts/` 存着它的 receipt 与核验日志，所以删除 worktree 之前，先把它们另存出来。
+把 `.fable-advisor/` 加入目标仓库的 `.gitignore`——receipt 内嵌命令输出。receipt 按 spec 哈希键控，因此带不同 spec 文件的并行 runner 调用不会在 receipt 上碰撞——但在同一工作树上改同一批文件的两个执行者会互相覆盖对方的改动，不同的 pending 文件名不是隔离。一次「挑选更强 diff」的竞速需要每位选手一个隔离工作目录（`git worktree add`），各自持有自己的 pending spec 并收到自己的 receipt，runner 的 `--cwd` 指向该 worktree。同时进行的契约只在满足 SKILL.md「并行」里的四个条件时共用一个工作目录；否则各在自己的工作目录里运行（`git worktree add`），runner 的 `--cwd` 指向其中。共用的工作目录里，`changed_files` 与 `no_diff` 统计其中的全部改动，不只是这条车道的：验收读契约的 Files（按路径限定的 `git diff`，加上 `git status --porcelain -- <Files>` 列出的未跟踪新文件）；共用期间，主代理不在那里提交、暂存或切分支。worktree 的 `.fable-advisor/receipts/` 存着它的 receipt 与核验日志，所以删除 worktree 之前，先把它们另存出来。
 
 ### receipt gate（仅 Claude Code）
 
