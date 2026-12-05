@@ -23,24 +23,24 @@ Write the five-part spec as JSON to `.fable-advisor/pending/<slug>.json` in the 
 
 The route keys are required on both runners:
 
-- `role` — implement mode takes `worker`; report mode takes `explorer` or `advisor`.
-- `tier` — `mainstay`, `crux` or `rescue`. The runners reject `same-model`: same-model dispatch is a claude-lane dial.
-- `basis` — `{"kind": …, "ref": …}`, required above `mainstay` and optional at it: a kind SKILL.md accepts for the role and tier, and a non-empty ref.
-- The dial, `model` with `effort`, sits in the profile's cell for that role and tier, taken as the union of the Claude Code and Cursor tables, because a runner runs on both hosts. The codex runner checks the effective dial: an omitted `model` or `effort` counts as its omission default below. The grok runner requires both `model` and `effort` (see "Grok deltas").
+- `role` — the runner checks it against `mode`.
+- `tier` — the runners reject `same-model`: same-model dispatch is a claude-lane dial.
+- `basis` — `{"kind": …, "ref": …}`, required above `mainstay` and optional at it, with its shape and kind checked by the runner.
+- The runner checks the dial, `model` with `effort`, against the union of the Claude Code and Cursor tables' cells for that role and tier, because a runner runs on both hosts. The codex runner checks the effective dial: an omitted `model` or `effort` counts as its omission default below. The grok runner requires both `model` and `effort` (see "Grok deltas").
 
 A spec whose route fails these checks is rejected as `spec_invalid` before the CLI starts. The checks verify that a basis is present and well formed, not that it is true.
 
 The tuning fields are optional and fail-loud — an out-of-range value or unknown top-level key is rejected as `spec_invalid`, never silently coerced. The receipt records the values the runner submitted to the CLI.
 
-- `model` — `gpt-6.2-astra` (default) or `gpt-6.2-sol`, or one of the older `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`; the codex catalog is a static whitelist, so any other name is `spec_invalid`. An older model runs as requested and the receipt names it, but the route check reads it as the profile model it stands in for: `gpt-6-astra` as `gpt-6.2-astra`, `gpt-6.1-sol` and `gpt-6.1-terra` as `gpt-6.2-sol`.
-- `effort` — `model_reasoning_effort`: `low | medium | high | xhigh | max`. When omitted, the runner submits a per-model default: `gpt-6.2-astra` and `gpt-6-astra` → `medium`, `gpt-6.2-sol`, `gpt-6.1-sol` and `gpt-6.1-terra` → `high`; these are the runner's omission defaults, not the profile's. Which dial a task gets is the fill table's call.
+- `model` — `gpt-6.2-astra` (default) or `gpt-6.2-sol`, or one of the older `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`. An older model runs as requested and the receipt names it, but the route check reads it as the profile model it stands in for: `gpt-6-astra` as `gpt-6.2-astra`, `gpt-6.1-sol` and `gpt-6.1-terra` as `gpt-6.2-sol`.
+- `effort` — `model_reasoning_effort`. When omitted, the runner submits a per-model default: `gpt-6.2-astra` and `gpt-6-astra` → `medium`, `gpt-6.2-sol`, `gpt-6.1-sol` and `gpt-6.1-terra` → `high`; these are the runner's omission defaults, not the profile's. Which dial a task gets is the fill table's call.
 - `title` — optional; verbatim plain text. The runner writes the first prompt line as `[车道] ` followed by the title; when the title is absent, the slug (the spec file's basename without `.json`) takes its place. The CLI's session list shows this line as the session name, and the marker tells a lane session apart from an ordinary one. The user is its reader: the title is one noun phrase in the user's language, made only of words that describe the session goal, with no numbers or punctuation, at most 12 Chinese characters or 6 English words not counting the marker, for example "Token renewal API". Every other detail goes in the five parts.
 - `service_tier` — omit for Codex's own default; `"fast"` is Codex's speed mode: about 1.5× faster at about 2.5× the ChatGPT credit consumption, with no loss of intelligence. It does not apply on API-key billing.
 - `profile` — omit by default; set it only when the user explicitly asks for a Codex profile. The runner passes `--profile <name>` right after `exec`, so Codex layers `$CODEX_HOME/<name>.config.toml` (for example, the provider that profile names) on top of the base config, on fresh and resumed runs alike.
 - `idle_timeout_sec` — the silence deadline (default 600 s): how long after the *last* event a stalled CLI child is killed. A lane that keeps emitting events runs as long as it takes; only silence is cut, and that path skips verification, so a lane cut here loses its verification evidence entirely.
 - `timeout_sec` — an optional absolute cap on the whole run; no default, so omitting it leaves the run uncapped. Set it only when the current request sets a time limit; a value from a project memory or note does not count.
 - `resume_session_id` — a prior codex session id; see "Rework tickets" below.
-- `mode` — `implement` (default) or `report`; see "Report mode" below.
+- `mode` — defaults to `implement`; see "Report mode" below.
 
 **No model switch.** The runner never switches models. A failure before a session exists (`preparation_stalled`, or `codex_failed` with no session id yet) is tried once and reported: the receipt carries that error class, with `model_requested` and `model_used` both the requested model. The main agent re-routes it per the re-routing rule in [SKILL.md](SKILL.md).
 
@@ -135,7 +135,7 @@ Every reuse of a lane session happens only within the lane's reuse window (SKILL
 - Precedence in report mode: `unexpected_diff` (a tree the lane dirtied) first, then `empty_report`, then `complete`. `git_status_failed` is not in this list.
 - In Claude Code, the receipt gate applies as usual: a report-mode pending spec without a `complete` receipt blocks the session like any other.
 
-An unknown `mode` value is `spec_invalid`. The pending/receipt flow, the wait protocol, and `resume_session_id` are unchanged.
+The pending/receipt flow, the wait protocol, and `resume_session_id` are unchanged.
 
 ## Grok deltas (Claude Code only)
 
@@ -146,9 +146,62 @@ node "<plugin-root>/scripts/run-grok.mjs" --spec .fable-advisor/pending/<slug>.j
 ```
 
 - Spec keys: the five parts plus the required `role`, `tier`, `model` and `effort`, `basis` above `mainstay`, and the optional `mode`, `title`, `idle_timeout_sec`, `timeout_sec`, and `resume_session_id` only.
-- `effort` — required, whitelist `low | medium | high | xhigh`; a value outside it is `spec_invalid`. The runner cannot know the CLI's own default, so without an explicit `effort` it could not check the dial; a spec that omits it is rejected as `spec_invalid` before the CLI starts. The receipt records the value the runner submitted to the CLI, never the value the CLI ran with. This is how a grok worker's dial is set without changing lane.
-- `model` — required, for the same reason; a spec that omits it is rejected as `spec_invalid` before the CLI starts. When the catalog is readable, `model` is also validated against every entry `grok models` lists — a model not in the catalog is `spec_invalid`. An unreadable catalog is not `grok_unavailable`: the runner logs a diagnostic, skips the catalog check, and the real run decides availability.
+- `effort` — required. The runner cannot know the CLI's own default, so without an explicit `effort` it could not check the dial; a spec that omits it is rejected as `spec_invalid` before the CLI starts. The receipt records the value the runner submitted to the CLI, never the value the CLI ran with. This is how a grok worker's dial is set without changing lane.
+- `model` — required, for the same reason; a spec that omits it is rejected as `spec_invalid` before the CLI starts. When the catalog is readable, `model` is also validated against every entry `grok models` lists. An unreadable catalog is not `grok_unavailable`: the runner logs a diagnostic, skips the catalog check, and the real run decides availability.
 - Error classes mirror the codex lane's (`grok_unavailable | grok_failed | …`, plus `no_diff`, `unexpected_diff`, `empty_report`, and `git_status_failed`). The receipt carries the same `role` / `tier` / `basis` / `lane_finished_at` / `model_requested` / `model_used` / `fallback_reason` / `resumed_from` / `end_to_close_ms` / `max_idle_ms` / `idle_timeout_sec` / `timeout_sec` fields (`fallback_reason` is always null: neither runner switches models), and additionally records `usage` and `total_cost_usd` from grok's end event. `grok_session_id` is injected by the runner (`--session-id`), not sniffed from the stream.
+
+## The batch scheduler
+
+When one batch holds two or more runner contracts, the main agent can hand them to `scripts/run-batch.mjs` (the **batch scheduler**) instead of starting each runner as its own background call; the main session then wakes once, when the scheduler exits. The scheduler starts each contract once the contracts it needs have `complete` receipts, caps how many run at once, isolates the contracts marked for it, collects the receipts and runs the batch's wide checks. Starting each runner as its own background call stays valid for parallel lanes (see "Waiting through Bash"). A single runner contract runs through its runner directly.
+
+Write each contract's spec to `.fable-advisor/pending/<id>.json` as in section 1. Write the manifest outside `.fable-advisor/pending/`, because the receipt gate reads every `.json` file there as a spec; `.fable-advisor/batches/<batch name>.json` works. Then run the scheduler itself as a background Bash call (see "Waiting through Bash"):
+
+```bash
+node "<plugin-root>/scripts/run-batch.mjs" --batch ".fable-advisor/batches/<batch name>.json" --cwd "$(pwd)"
+```
+
+The scheduler calls `run-codex.mjs` or `run-grok.mjs` with `--spec` and `--cwd` for each contract, and exits once, after every contract and wide check has finished.
+
+**The manifest** is JSON:
+
+```json
+{
+  "contracts": [
+    {"spec": ".fable-advisor/pending/api.json", "runner": "codex", "needs": [], "isolate": false},
+    {"spec": ".fable-advisor/pending/client.json", "runner": "grok", "needs": [], "isolate": true}
+  ],
+  "wide_checks": [
+    {"name": "full-suite", "command": "npm test", "covers": ["api"]}
+  ],
+  "max_parallel": 2
+}
+```
+
+- `contracts` — required. `spec` is a file directly in `.fable-advisor/pending/`, and its basename without `.json` is the contract's id. `runner` is `codex` or `grok`. `needs` lists the ids that must have `complete` receipts first; `[]` for none. `isolate` is `true` or `false`, and is required.
+- `wide_checks` — required; `[]` for none. Each entry has a `name` (a plain file name), a shell `command` and the ids it `covers`.
+- `max_parallel` — optional positive integer, default 2.
+
+**Validation.** A malformed manifest makes the batch `batch_invalid`: no lane starts, the batch receipt carries the cause in `reason`, and the scheduler exits non-zero. This covers a dependency cycle, an unknown id, a missing spec file, an invalid `runner`, two contracts whose specs are byte-identical (they would share one receipt and one running marker), and two non-isolated contracts whose Files intersect. A report-mode contract's `files` is its read scope and counts in this check too. The Files check compares concrete paths and directory prefixes only. A wildcard in Files is not expanded, so an overlap it covers goes undetected.
+
+**Shared and isolated contracts.** Non-isolated contracts run in the main working directory, at the same time when the schedule allows. Of the four conditions in SKILL.md "Parallelism", the scheduler enforces two: Files that do not intersect, and no report-mode runner alongside, so a non-isolated report-mode contract never runs at the same time as another non-isolated contract. Contention for a build lock, an output directory or a version-control operation, and Verification commands that overwrite another contract's files, stay the main agent's call; such a contract gets `isolate: true`. An isolated contract runs alongside any other, in a worktree the scheduler creates at `.fable-advisor/worktrees/<id>` with `git worktree add --detach` from `HEAD`, so uncommitted changes in the main working directory are not in it. After its runner exits, the scheduler copies its receipt and verification logs into the main working directory's `.fable-advisor/receipts/`, and on `complete` deletes its pending spec there. The worktree is kept, and the main agent merges its diff, then removes the worktree before its id is used again: `git worktree add` fails on an existing path, and the contract becomes `scheduler_failed`. `needs` orders contracts by `complete` receipts only: a contract starts once the contracts it needs have `complete` receipts, before the main agent has accepted them. A contract that needs another's accepted result, such as an accepted interface, does not go into the same batch; it is dispatched after that acceptance. `needs` carries changes only between non-isolated contracts, which share the main working directory. An isolated contract sees only `HEAD`, and no contract sees an isolated contract's changes until the main agent merges them.
+
+**Failures.** When a contract's receipt is not `complete`, the contracts that need it do not start and are recorded as `blocked`; independent contracts keep running.
+
+**Wide checks** run one after another once every contract has finished, in the main working directory. A wide check runs only when every contract it `covers` is `complete`; otherwise it is `skipped`, with the reason. Its full output goes to `.fable-advisor/batches/<batch name>/<name>.log`. A wide check does not see an isolated contract's changes until the main agent merges them, so a check meant to cover those changes runs after the merge. A scheduler wide check counts as the batch check of SKILL.md "Run each check once" only when every contract it covers is then accepted without rework, because the accepted code is then the code the check ran on, and evidence holds while the code behind it is unchanged (the last paragraph of that section). After a rework of a covered contract, the wide check runs again as that section says: the failing test files first, then the wide check once after the batch's last rework lands.
+
+**The batch receipt** is `.fable-advisor/batches/<batch name>.receipt.json`; the batch name is the manifest's file name without its extension. It records:
+
+- `status` — `complete`, `partial`, `batch_invalid` or `interrupted`.
+- `contracts` — for each contract, `id`, `error_class`, `receipt_path` and `worktree_path` (null for a non-isolated contract). `error_class` is the runner receipt's class, or one of the scheduler's own: `batch_invalid`, `blocked`, `interrupted`, `marker_conflict` (a fresh running marker for the same spec already existed), `no_receipt` (the runner exited without writing a receipt) or `scheduler_failed`.
+- `wide_checks` — for each check, `name`, `status` (`passed`, `failed` or `skipped`), `exit_code`, `log_path` and `reason`.
+
+The exit code is 0 only when every contract is `complete` and every wide check `passed`; a skipped wide check makes the batch `partial`.
+
+**The receipt gate.** While the batch runs, the scheduler refreshes a running marker in the main working directory for each queued contract. Just before a non-isolated contract's runner starts, the scheduler removes that marker, and the runner keeps its own. An isolated contract's marker is refreshed until its runner exits; it then stays on disk, no longer refreshed, until the receipt is copied back. A fresh marker lets the turn end, and the harness wakes the session when the scheduler exits. When the scheduler finds a fresh running marker for a contract's spec at the start, it records `marker_conflict`: the contract does not run, its pending spec stays, and the existing marker belongs to the runner that holds it. After the scheduler exits, a contract without a `complete` receipt keeps its pending spec, and the receipt gate blocks once no fresh marker covers it, until the main agent deals with it.
+
+**Interrupts.** On SIGINT or SIGTERM the scheduler forwards SIGINT to its runners, which stop their CLIs as in section 3, stops a running wide check, starts no further contract and writes an `interrupted` batch receipt.
+
+**Acceptance.** The batch receipt and each runner receipt are evidence for their own contracts. Each contract's acceptance stays the main agent's (section 4), and so does merging an isolated contract's diff from its worktree.
 
 ## Dispatch, not probes
 

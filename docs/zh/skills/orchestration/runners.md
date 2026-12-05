@@ -23,24 +23,24 @@
 
 路由键在两条 runner 上都必填：
 
-- `role` — `implement` 模式取 `worker`；`report` 模式取 `explorer` 或 `advisor`。
-- `tier` — `mainstay`、`crux` 或 `rescue`。runner 拒绝 `same-model`：同模派发是 `claude lane` 的拨盘。
-- `basis` — `{"kind": …, "ref": …}`，高于 `mainstay` 时必填，在 `mainstay` 可省略：种类是 SKILL.md 对该角色、该档位接受的一种，`ref` 非空。
-- 拨盘，即 `model` 加 `effort`，必须出现在档案里该角色、该档位的格里；格取 Claude Code 表与 Cursor 表的并集，因为 runner 在两个宿主上都会运行。codex runner 校验有效拨盘：省略的 `model` 或 `effort` 按下文的省略默认值计。grok runner 要求 `model` 与 `effort` 都显式写出（见「Grok 差异」）。
+- `role` — runner 对照 `mode` 检查它。
+- `tier` — runner 拒绝 `same-model`：同模派发是 `claude lane` 的拨盘。
+- `basis` — `{"kind": …, "ref": …}`，高于 `mainstay` 时必填，在 `mainstay` 可省略，形状与种类由 runner 检查。
+- runner 对照 Claude Code 表与 Cursor 表里该角色、该档位两格的并集检查拨盘（`model` 加 `effort`），因为 runner 在两个宿主上都会运行。codex runner 校验有效拨盘：省略的 `model` 或 `effort` 按下文的省略默认值计。grok runner 要求 `model` 与 `effort` 都显式写出（见「Grok 差异」）。
 
 路由未通过这些校验的 spec，在 CLI 启动之前被拒绝为 `spec_invalid`。校验只查依据存在且格式合规，不查真假。
 
 调谐字段可选，且失败即响——越界值或未知顶层键会被拒绝为 `spec_invalid`，从不被静默强制转换。receipt 记录 runner 提交给 CLI 的值。
 
-- `model` — `gpt-6.2-astra`（默认）或 `gpt-6.2-sol`，或较旧的 `gpt-6-astra`、`gpt-6.1-sol`、`gpt-6.1-terra` 之一；codex 目录是静态白名单，因此其他名字都是 `spec_invalid`。较旧的型号按原样运行，receipt 也记它，但路由校验把它当作它所替代的档案型号：`gpt-6-astra` 当作 `gpt-6.2-astra`，`gpt-6.1-sol` 与 `gpt-6.1-terra` 当作 `gpt-6.2-sol`。
-- `effort` — `model_reasoning_effort`：`low | medium | high | xhigh | max`。省略时，runner 按型号提交默认值：`gpt-6.2-astra` 与 `gpt-6-astra` → `medium`，`gpt-6.2-sol`、`gpt-6.1-sol` 与 `gpt-6.1-terra` → `high`；这是 runner 的省略默认，不是档案的默认。一个任务用哪个拨盘，由填充表决定。
+- `model` — `gpt-6.2-astra`（默认）或 `gpt-6.2-sol`，或较旧的 `gpt-6-astra`、`gpt-6.1-sol`、`gpt-6.1-terra` 之一。较旧的型号按原样运行，receipt 也记它，但路由校验把它当作它所替代的档案型号：`gpt-6-astra` 当作 `gpt-6.2-astra`，`gpt-6.1-sol` 与 `gpt-6.1-terra` 当作 `gpt-6.2-sol`。
+- `effort` — `model_reasoning_effort`。省略时，runner 按型号提交默认值：`gpt-6.2-astra` 与 `gpt-6-astra` → `medium`，`gpt-6.2-sol`、`gpt-6.1-sol` 与 `gpt-6.1-terra` → `high`；这是 runner 的省略默认，不是档案的默认。一个任务用哪个拨盘，由填充表决定。
 - `title` — 可选；原文纯文本。runner 把提示第一行写成 `[车道] ` 加标题；省略标题时，用 spec 文件去掉 `.json` 的基名代替标题。CLI 的会话列表把这一行显示为会话名，标识让用户区分车道会话和普通会话。它的读者是用户：标题用用户的语言写一个名词短语，只由描述会话目标的词组成，不含数字编号和标点，不计标识不超过 12 个汉字或 6 个英文词，例如「令牌续期接口」。其余信息都写进五个部分。
 - `service_tier` — 省略则用 Codex 自己的默认；`"fast"` 是 Codex 的速度模式：大约快 1.5 倍，ChatGPT credit 消耗大约为 2.5 倍，智力不损失。不适用于 API-key 计费。
 - `profile` — 默认省略；只在用户明确要求使用某个 Codex profile 时填写。runner 把 `--profile <name>` 紧接在 `exec` 之后传入，Codex 据此在基础配置之上叠加 `$CODEX_HOME/<name>.config.toml`（例如该 profile 指定的供应商）；新会话与续接会话都如此。
 - `idle_timeout_sec` — 静默截止（默认 600 秒）：*最后*一个事件之后多久杀掉停滞的 CLI 子进程。一直在吐事件的车道要跑多久就跑多久；被切断的只有静默，而该路径会跳过核验，因此在这里被切断的车道会完全失去它的核验证据。
 - `timeout_sec` — 对整次运行的可选绝对上限；无默认值，省略即不设上限。只在当前请求给出时限时才写；项目记忆或笔记里的取值不算。
 - `resume_session_id` — 先前的 codex session id；见下文「返工票」。
-- `mode` — `implement`（默认）或 `report`；见下文「报告模式」。
+- `mode` — 默认 `implement`；见下文「报告模式」。
 
 **不换型号。** runner 从不换型号。会话建立之前的失败（`preparation_stalled`，或尚无 session id 的 `codex_failed`）只尝试一次并报告：receipt 带该错误类，`model_requested` 与 `model_used` 都是请求的型号。主代理按 [SKILL.md](SKILL.md) 的改道规则处理。
 
@@ -135,7 +135,7 @@ receipt 由机械强制执行：插件 Stop hook（**receipt gate**）在 `.fabl
 - 报告模式下的优先级：先 `unexpected_diff`（车道弄脏的树），再 `empty_report`，然后 `complete`。`git_status_failed` 不在此列。
 - 在 Claude Code 中，receipt gate 照常适用：没有 `complete` receipt 的 report-mode pending spec 与其他任何 pending 一样阻塞会话。
 
-未知的 `mode` 值是 `spec_invalid`。pending/receipt 流程、等待协议和 `resume_session_id` 不变。
+pending/receipt 流程、等待协议和 `resume_session_id` 不变。
 
 ## Grok 差异（仅 Claude Code）
 
@@ -146,9 +146,62 @@ node "<plugin-root>/scripts/run-grok.mjs" --spec .fable-advisor/pending/<slug>.j
 ```
 
 - Spec 键：五个部分，加上必填的 `role`、`tier`、`model` 与 `effort`，高于 `mainstay` 时必填的 `basis`，以及可选的 `mode`、`title`、`idle_timeout_sec`、`timeout_sec` 和 `resume_session_id`。
-- `effort` — 必填，白名单 `low | medium | high | xhigh`；越界值是 `spec_invalid`。runner 无从得知 CLI 自己的默认值，不显式写 `effort` 就无法校验拨盘；省略它的 spec 在 CLI 启动之前被拒绝为 `spec_invalid`。receipt 记录 runner 提交给 CLI 的值，从不是 CLI 实际跑的值。这就是在不换车道的情况下给 grok `worker` 设定拨盘的方式。
-- `model` — 必填，理由相同；省略它的 spec 在 CLI 启动之前被拒绝为 `spec_invalid`。当目录可读时，`model` 还要对照 `grok models` 列出的每一个条目校验——不在目录中的模型是 `spec_invalid`。目录不可读不是 `grok_unavailable`：runner 记录一条诊断、跳过目录校验，由真正的运行决定可用性。
+- `effort` — 必填。runner 无从得知 CLI 自己的默认值，不显式写 `effort` 就无法校验拨盘；省略它的 spec 在 CLI 启动之前被拒绝为 `spec_invalid`。receipt 记录 runner 提交给 CLI 的值，从不是 CLI 实际跑的值。这就是在不换车道的情况下给 grok `worker` 设定拨盘的方式。
+- `model` — 必填，理由相同；省略它的 spec 在 CLI 启动之前被拒绝为 `spec_invalid`。当目录可读时，`model` 还要对照 `grok models` 列出的每一个条目校验。目录不可读不是 `grok_unavailable`：runner 记录一条诊断、跳过目录校验，由真正的运行决定可用性。
 - 错误类镜像 `codex lane`（`grok_unavailable | grok_failed | …`，外加 `no_diff`、`unexpected_diff`、`empty_report` 和 `git_status_failed`）。receipt 携带同样的 `role` / `tier` / `basis` / `lane_finished_at` / `model_requested` / `model_used` / `fallback_reason` / `resumed_from` / `end_to_close_ms` / `max_idle_ms` / `idle_timeout_sec` / `timeout_sec` 字段（`fallback_reason` 恒为 null：两条 runner 都不换型号），并额外记录 grok 结束事件中的 `usage` 与 `total_cost_usd`。`grok_session_id` 由 runner 注入（`--session-id`），而非从流中嗅探。
+
+## 批次调度器
+
+同一批里有两份以上 runner 契约时，主代理可以把它们交给 `scripts/run-batch.mjs`（**批次调度器**，`batch scheduler`），不必把每个 runner 各作为一次后台调用启动；这样主会话只在调度器退出时被唤醒一次。一份契约在它需要的契约都拿到 `complete` receipt 后启动；调度器限制同时运行的数量，隔离标了隔离的契约，收集 receipt，并跑这一批的宽检查。并行车道仍可以把每个 runner 各作为一次后台调用启动（见「经 Bash 等待」）。只有一份 runner 契约时，直接用对应的 runner 跑。
+
+按第 1 节把每份契约的 spec 写到 `.fable-advisor/pending/<id>.json`。清单写在 `.fable-advisor/pending/` 以外，因为 receipt gate 把那里的每个 `.json` 文件都当作 spec；可以写在 `.fable-advisor/batches/<批次名>.json`。然后把调度器本身作为一次后台 Bash 调用运行（见「经 Bash 等待」）：
+
+```bash
+node "<plugin-root>/scripts/run-batch.mjs" --batch ".fable-advisor/batches/<批次名>.json" --cwd "$(pwd)"
+```
+
+调度器为每份契约调用 `run-codex.mjs` 或 `run-grok.mjs`，参数为 `--spec` 与 `--cwd`；所有契约和宽检查都结束后，调度器退出一次。
+
+**清单**是 JSON：
+
+```json
+{
+  "contracts": [
+    {"spec": ".fable-advisor/pending/api.json", "runner": "codex", "needs": [], "isolate": false},
+    {"spec": ".fable-advisor/pending/client.json", "runner": "grok", "needs": [], "isolate": true}
+  ],
+  "wide_checks": [
+    {"name": "full-suite", "command": "npm test", "covers": ["api"]}
+  ],
+  "max_parallel": 2
+}
+```
+
+- `contracts` — 必填。`spec` 是直接位于 `.fable-advisor/pending/` 下的文件，文件名去掉 `.json` 就是契约的 id。`runner` 取 `codex` 或 `grok`。`needs` 列出必须先拿到 `complete` receipt 的 id；没有时写 `[]`。`isolate` 取 `true` 或 `false`，必填。
+- `wide_checks` — 必填；没有时写 `[]`。每项有 `name`（一个普通文件名）、一条 shell `command`，以及它覆盖的 id 列表 `covers`。
+- `max_parallel` — 可选，正整数，默认 2。
+
+**校验。** 清单不合规时，批次为 `batch_invalid`：不启动任何车道，批次 receipt的 `reason` 写明原因，调度器以非零码退出。不合规包括：依赖成环；引用了未知的 id；spec 文件不存在；`runner` 取值不合法；两份契约的 spec 字节完全相同（它们会共用同一份 receipt 和同一个运行中标记）；两份非隔离契约的 Files 相交。报告模式契约的 `files` 是它的读取范围，同样参与这项检查。Files 相交检查只比较具体路径和目录前缀。Files 里的通配符不展开，所以通配符覆盖的重叠查不出来。
+
+**共用与隔离。** 非隔离契约在主工作目录里运行，调度允许时同时运行。SKILL.md「并行」的四个条件里，调度器守住两个：Files 不相交；没有报告模式的 runner 同时运行，所以一份非隔离的报告模式契约从不与另一份非隔离契约同时运行。争用构建锁、输出目录或版本控制操作，以及 Verification 命令覆盖另一份契约正在改的文件，仍由主代理判断；这样的契约设 `isolate: true`。隔离契约可以与任何契约同时运行，它在调度器用 `git worktree add --detach` 从 `HEAD` 建在 `.fable-advisor/worktrees/<id>` 的工作树里运行，所以主工作目录里未提交的改动不在其中。它的 runner 退出后，调度器把 receipt 与核验日志复制到主工作目录的 `.fable-advisor/receipts/`，receipt 为 `complete` 时删除主工作目录里它的 pending spec。工作树保留不删，由主代理合并它的 diff；合并之后、同一 id 再次使用之前，主代理删除这个工作树，因为 `git worktree add` 遇到已存在的路径会失败，该契约记为 `scheduler_failed`。`needs` 只按 `complete` receipt 决定先后：一份契约在它需要的契约拿到 `complete` receipt 后就启动，这时主代理还没有验收那些契约。需要另一份契约验收后的结果（例如验收过的接口）的契约，不和它放进同一批，而是在那次验收之后再派发。`needs` 只在非隔离契约之间传递改动，因为它们共用主工作目录。隔离契约只看到 `HEAD`；主代理合并之前，任何契约都看不到隔离契约的改动。
+
+**失败。** 一份契约的 receipt 不是 `complete` 时，依赖它的契约不启动，记为 `blocked`；彼此独立的契约继续运行。
+
+**宽检查**在所有契约结束后，在主工作目录里逐项运行。一项宽检查只在它 `covers` 的契约全部 `complete` 时运行；否则记为 `skipped`，并写明原因。它的完整输出写进 `.fable-advisor/batches/<批次名>/<name>.log`。主代理合并之前，宽检查看不到隔离契约的改动，所以要覆盖这些改动的检查在合并之后运行。调度器跑的宽检查，只有在它覆盖的契约随后都验收通过、没有返工时，才算 SKILL.md「每条检查只跑一次」里的那次批次检查，因为这时验收的代码就是检查跑过的代码，而证据在其背后的代码未变时持续有效（见那一节最后一段）。覆盖的契约返工之后，宽检查按那一节重跑：先跑失败的测试文件，这一批最后一次返工落地之后，宽检查再跑一次。
+
+**批次 receipt**是 `.fable-advisor/batches/<批次名>.receipt.json`；批次名是清单文件名去掉扩展名。它记录：
+
+- `status` — `complete`、`partial`、`batch_invalid` 或 `interrupted`。
+- `contracts` — 每份契约的 `id`、`error_class`、`receipt_path` 与 `worktree_path`（非隔离契约为 null）。`error_class` 是 runner receipt 的错误类，或调度器自己的取值之一：`batch_invalid`、`blocked`、`interrupted`、`marker_conflict`（同一 spec 已有新鲜的运行中标记）、`no_receipt`（runner 退出时没有写 receipt）或 `scheduler_failed`。
+- `wide_checks` — 每项检查的 `name`、`status`（`passed`、`failed` 或 `skipped`）、`exit_code`、`log_path` 与 `reason`。
+
+只有全部契约 `complete` 且全部宽检查 `passed` 时，退出码才为 0；有一项宽检查 `skipped`，批次就是 `partial`。
+
+**receipt gate。** 批次运行期间，调度器在主工作目录里为每份排队中的契约刷新运行中标记。非隔离契约的 runner 启动之前，调度器删除这份标记，由 runner 自己维护标记。隔离契约的标记一直刷新到它的 runner 退出；此后标记留在磁盘上、不再刷新，直到 receipt 复制回来为止。新鲜标记允许本轮结束，调度器退出时宿主会唤醒会话。调度器开始时发现某份契约的 spec 已有新鲜的运行中标记，就记为 `marker_conflict`：这份契约不运行，它的 pending spec 保留，已有的标记属于持有它的 runner。调度器退出后，没有 `complete` receipt 的契约仍留着 pending spec；一旦没有新鲜标记覆盖它，receipt gate 就阻止结束，直到主代理处理它。
+
+**中断。** 收到 SIGINT 或 SIGTERM 时，调度器向它的 runner 转发 SIGINT，runner 按第 3 节停止各自的 CLI；调度器停止正在运行的宽检查，不再启动新契约，并写 `interrupted` 批次 receipt。
+
+**验收。** 批次 receipt与每份 runner receipt 都只是各自契约的证据。每份契约的验收仍归主代理（第 4 节），把隔离契约的 diff 从工作树合并过来也归主代理。
 
 ## 派发，而非探测
 
