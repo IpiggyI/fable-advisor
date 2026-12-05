@@ -87,6 +87,23 @@ Status: ready-for-agent
 
 ## 探针结果
 
-（待填）
+2026-12-05，Claude Code 2.1.337，WSL 与 Windows（Git Bash）各跑一次，结果一致。探针插件有两个 `SessionStart` 条目：一个匹配 `startup|clear|compact`，转储并注入标记；一个不带匹配条件，只转储。另有一个 `SubagentStart` 条目，只转储。插件用 `--plugin-dir` 加载。依据是转储文件和会话记录里的 `api-request` 与 `api-request-blob` 条目。
+
+1. **注入可行。** 交互会话启动时，钩子收到 `source=startup`，`startup|clear|compact` 匹配成功。`additionalContext` 以一条 system 消息进入请求，正文为 `SessionStart hook additional context: <文本>`。它和第一条用户消息在同一轮，排在用户文字之后、`# Environment` 段之前。Sonnet 5.5 能逐字引用这段文字（两侧都试过）。Haiku 5.5 两次答「没有」，但请求记录里有这段文字，说明是模型漏看，不是没有注入。`/compact` 与 `/clear` 都以对应的 `source` 触发注入。`/clear` 之后的 `session_id` 是新的。
+2. **非交互会话能区分，但只能靠环境变量。** `claude -p` 也触发 `SessionStart`，`source=startup`。它的 stdin 字段与交互会话完全相同（`session_id`、`transcript_path`、`cwd`、`scratchpad_dir`、`hook_event_name`、`source`、`model`）。环境变量有两处不同：
+   - `CLAUDE_CODE_ENTRYPOINT`：交互会话是 `cli`，`-p` 会话是 `sdk-cli`；
+   - `CLAUDE_CODE_SESSION_ATTENDED`：交互会话是 `1`，`-p` 会话是 `0`。
+
+   父进程已经设了 `CLAUDE_CODE_ENTRYPOINT=cli` 与 `CLAUDE_CODE_SESSION_ATTENDED=1` 时，`-p` 照样把它们改写成 `sdk-cli` 与 `0`，所以从主会话里起的 `claude -p` 也会被识别。按 SDK 的方式启动（预设 `CLAUDE_CODE_ENTRYPOINT=sdk-ts`，用 `--input-format stream-json`）时，钩子看到的仍是 `sdk-ts`，`CLAUDE_CODE_SESSION_ATTENDED=0`。
+3. **定时任务走 `-p`。** `claude-scheduler` 的 `config/harnesses.json` 用 `claude -p -n <标题> ... --output-format text` 启动，提示词经 stdin 传入。`scripts/agent-core.ps1` 的 `Invoke-AgentProcess` 用 `System.Diagnostics.ProcessStartInfo` 启动进程，不经 SDK。第 2 步的字段能覆盖它。
+4. **子代理不触发 `SessionStart`。** 派出子代理时只触发 `SubagentStart`，没有新的 `SessionStart` 记录。子代理自己报告上下文里没有标记。
+5. **恢复会话后判断卡仍在。** `--resume <id>` 与 `--continue` 都以 `source=resume` 触发 `SessionStart`。带匹配条件的注入条目不触发，只有不带匹配条件的条目触发。恢复后的第一个请求仍带着原来那条含标记的 system 消息（两侧都核对了同一个 blob 的 hash）。匹配条件不需要加 `resume`。
+6. **Windows 差异。** 钩子在 Git Bash 下运行，`py` 启动器可用。`CLAUDE_PLUGIN_ROOT` 是正斜杠的 Windows 路径，形如 `C:/Users/<用户>/...`。
+
+**跳过条件（ADR 0038 决策 15）：** `CLAUDE_CODE_ENTRYPOINT` 以 `sdk-` 开头时不注入，输出 `{}`。这一条覆盖 `claude -p`（`sdk-cli`）、定时任务（走 `-p`）和 SDK 启动（`sdk-ts` 等）。子代理不触发 `SessionStart`，不需要条件。变量缺失或取其他值（`cli`，以及未测的 IDE 与桌面入口）时照常注入。`CLAUDE_CODE_SESSION_ATTENDED` 也能区分这几类会话，但它的取值规则在其他入口上没有核对过，所以不作为条件。
+
+**未覆盖：** IDE 扩展与桌面应用的 `CLAUDE_CODE_ENTRYPOINT` 取值没有测；按上面的条件，它们只要不以 `sdk-` 开头就会注入。
 
 ## Comments
+
+- 2026-12-05 契约 A 验收通过。执行：同模派发，`opus-5-5[high]`。第 3 层验收由插件 `advisor` 做（codex 车道报告模式，`gpt-6.2-sol[medium]`，回执 `complete`）。它给出三项阻断：判断行没写明要写在回复里；缺少「全程编排」的效力和「访谈定稿」时点；返工条件缺「需要车道上下文」一支。同一会话返工一轮后三项都已修好，由主代理逐项核对。终稿 2,991 字符；`test_zh_mirror.py` 20/20、`test_shipped_wording.py` 51/51 通过。按预算删去三项，都不在验收标准里：「其余自写改动不另设审查」、委派前端时取 Claude 候选、判断行的示例原因。余量只剩 9 个字符，以后要往判断卡加内容，得先删。

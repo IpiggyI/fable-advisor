@@ -1,6 +1,6 @@
 # Fable Advisor routing profile
 
-This user routing profile was declared on 2026-11-17. It is anchored to `grok-4.7`, `gpt-6.2-sol`, `gpt-6.2-astra`, `haiku-5-5`, `sonnet-5-5`, `opus-5-5`, `fable-5-2`, and Cursor's `composer-2.5-fast`. Re-evaluate an entry when any model it involves changes generation. `fable-advisor:orchestration` consumes this profile and owns orchestration behaviour, including tier entry and the escalation ladder. A running session keeps the old profile until it restarts.
+This user routing profile was declared on 2026-12-05. It is anchored to `grok-4.7`, `gpt-6.2-sol`, `gpt-6.2-astra`, `haiku-5-5`, `sonnet-5-5`, `opus-5-5`, `fable-5-2`, and Cursor's `composer-2.5-fast`. Re-evaluate an entry when any model it involves changes generation. `fable-advisor:orchestration` consumes this profile and owns orchestration behaviour, including tier entry and the escalation ladder. A running session keeps the old profile until it restarts.
 
 ## Tiers and choosing inside a cell
 
@@ -34,6 +34,7 @@ Both expire at the next model generation change; re-evaluate the table then.
 ## Advisor mapping
 
 - Acceptance shape: `mainstay` at its default, `gpt-6.2-sol[medium]`.
+- When the diff touches files concerning money or billing, permissions and login, sending messages externally, or critical data writes or data migration, the acceptance shape uses `crux`, `gpt-6.2-sol[xhigh]`.
 - Decision shape: `mainstay` at the effort after its default, `gpt-6.2-sol[high]`.
 - A verdict that reports low confidence: `crux`.
 - `rescue`: only on my declaration.

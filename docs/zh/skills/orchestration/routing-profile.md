@@ -1,6 +1,6 @@
 # Fable Advisor 路由档案
 
-本用户路由档案于 2026-11-17 声明。锚定 `grok-4.7`、`gpt-6.2-sol`、`gpt-6.2-astra`、`haiku-5-5`、`sonnet-5-5`、`opus-5-5`、`fable-5-2` 与 Cursor 的 `composer-2.5-fast`。任一相关模型换代时重估对应条目。`fable-advisor:orchestration` 读取本档案并拥有编排行为，包括档位准入与升级梯。运行中的会话重启之前仍用旧档案。
+本用户路由档案于 2026-12-05 声明。锚定 `grok-4.7`、`gpt-6.2-sol`、`gpt-6.2-astra`、`haiku-5-5`、`sonnet-5-5`、`opus-5-5`、`fable-5-2` 与 Cursor 的 `composer-2.5-fast`。任一相关模型换代时重估对应条目。`fable-advisor:orchestration` 读取本档案并拥有编排行为，包括档位准入与升级梯。运行中的会话重启之前仍用旧档案。
 
 ## 档位与格内选择
 
@@ -34,6 +34,7 @@
 ## advisor 映射
 
 - 验收形状：`mainstay` 的默认，`gpt-6.2-sol[medium]`。
+- diff 涉及钱或计费、权限与登录、对外发消息、关键数据写入或数据迁移的文件时，验收形状用 `crux`，`gpt-6.2-sol[xhigh]`。
 - 决策形状：`mainstay` 默认之后的那一档强度，`gpt-6.2-sol[high]`。
 - verdict 自报低置信度：`crux`。
 - `rescue`：只凭我的声明。

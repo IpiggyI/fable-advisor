@@ -1,6 +1,6 @@
 # 04 — 路由档案加高风险验收行
 
-Status: ready-for-agent
+Status: resolved
 
 上游：[spec](../spec.md)；[ADR 0039](../../../docs/adr/0039-review-severity-and-mechanical-checks.md) 决策 4 有约束力。执行者：普通 `worker`，因为路由档案记录的是椰椰声明的取值（`AGENTS.md`「User routing profile」）。解读已经椰椰确认（spec「椰椰的决定」第 4 项）。
 
@@ -21,3 +21,5 @@ Status: ready-for-agent
 **Verification**：`python3 tests/test_routing_profile_parity.py`；`python3 tests/test_shipped_wording.py`；`python3 tests/test_route_gate.py`；`python3 tests/test_runner_contract.py`。
 
 ## Comments
+
+- 2026-12-05 验收通过。执行：claude 车道 `worker`，`sonnet-5-5[high]`，在独立工作树里改，差异已应用到主工作区。四项检查中，`test_routing_profile_parity.py` 29/29、`test_shipped_wording.py` 49/49、`test_route_gate.py` 45/45 通过。`test_runner_contract.py` 有间歇失败：车道跑 4 次失败 1 次，主代理复跑 3 次失败 1 次，失败的都是 `idle diagnostic` 用例（`max_idle_ms` 与 `end_to_close_ms` 的时间断言）。失败时另一条 codex 车道在并发运行；本工单只改两份 md，不涉及 runner。这条间歇失败留给批次全量测试复核。
