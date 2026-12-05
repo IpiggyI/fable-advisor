@@ -1,6 +1,6 @@
 # fable-advisor
 
-A Claude Code / Cursor plugin that ships a role pool (explorer / worker / advisor at `mainstay` / `crux` / `rescue` tiers) reached through the grok, codex, claude and handoff lanes; any model can run the main agent, and a posture (orchestrating or implementing) decides whether it edits deliverables itself — see [ADR 0014](docs/adr/0014-role-pool-posture.md). This is a fork of [`DannyMac180/fable-advisor`](https://github.com/DannyMac180/fable-advisor) carrying local hardening commits — see [ADR 0001](docs/adr/0001-upstream-sync-fork.md) before syncing upstream.
+A Claude Code / Cursor plugin that ships a role pool (explorer / worker / advisor at `mainstay` / `crux` / `rescue` tiers) reached through the grok, codex, claude and handoff lanes; any model can run the main agent, which judges for each work unit who does it, itself or a role through a lane, by the delegation card the plugin injects at session start; a posture exists only as a declaration that overrides that judgment — see [ADR 0038](docs/adr/0038-per-unit-delegation-judgment.md). This is a fork of [`DannyMac180/fable-advisor`](https://github.com/DannyMac180/fable-advisor) carrying local hardening commits — see [ADR 0001](docs/adr/0001-upstream-sync-fork.md) before syncing upstream.
 
 ## Agent skills
 
@@ -28,6 +28,10 @@ Write the version manual (`docs/manuals/<version>.html`) → version bump (two f
 
 Canonical copies of the user-level Cursor `preToolUse` gate and Task pin rule live under `cursor-hooks/` (not `plugin/hooks/`). See `docs/agents/cursor-lane-gate.md`.
 
+### Delegation card
+
+The card the SessionStart hook injects lives at `plugin/skills/orchestration/delegation-card.md` (at most 3,000 characters, checked by `tests/test_session_start.py`), with its Chinese twin `docs/zh/skills/orchestration/delegation-card.md` under "Chinese mirror of runtime docs". It is the one rule source for the delegation defaults, the `explorer` criteria and the decision-type gate list; `tests/test_gate_list_parity.py` keeps the gate trigger copy in `SKILL.md`'s description in step with it.
+
 ### User routing profile
 
 The profile ships inside the plugin: `plugin/skills/orchestration/routing-profile.md`, with its Chinese translation as the mirror twin `docs/zh/skills/orchestration/routing-profile.md`. The skill reads it directly; there is no live copy, and no instruction outside the plugin names it. See [ADR 0023](docs/adr/0023-routing-profile-in-plugin.md).
@@ -36,12 +40,12 @@ Edit that file (a deliverable under `plugin/**`), then release and update both s
 
 ### Delegation boundary by artifact class
 
-Per [ADR 0013](docs/adr/0013-delivery-contract-not-build-instructions.md) and [ADR 0014](docs/adr/0014-role-pool-posture.md), in the **orchestrating posture** the main agent never edits deliverables, whatever the size — they go through a `worker`; coordination artifacts it writes directly in either posture. In the implementing posture (no upstream task artifact, or the user said so) the main agent may edit deliverables itself. In this repo:
+This repo declares no standing posture. The main agent judges each work unit by the delegation card ([ADR 0038](docs/adr/0038-per-unit-delegation-judgment.md)) and names in each judgment line who changes the deliverable. The boundary below binds only when the user declares "orchestrate throughout" for a session or task: then the main agent never edits deliverables, whatever the size — they go through a `worker` ([ADR 0013](docs/adr/0013-delivery-contract-not-build-instructions.md)). Coordination artifacts the main agent writes directly, with or without a declaration. In this repo:
 
-- Deliverables (worker only while orchestrating): `plugin/**`, `tests/**`, `cursor-hooks/**`, `scripts/**`, `README.md`, `docs/zh/**`, `docs/manuals/**`.
+- Deliverables (only through a `worker` under a declared "orchestrate throughout"): `plugin/**`, `tests/**`, `cursor-hooks/**`, `scripts/**`, `README.md`, `docs/zh/**`, `docs/manuals/**`.
 - Coordination artifacts (main agent may write): `.scratch/**`, `docs/adr/**`, `CONTEXT.md`, `AGENTS.md`, `CLAUDE.md`, `docs/agents/**`, `docs/upstream-sync/**`, `.agent-discuss/**`, `.fable-advisor/**`, and the two version fields named in `docs/agents/plugin-release.md`.
 
-In the orchestrating posture, the doctrine prose under `plugin/skills/**` (except `routing-profile.md`) and `plugin/agents/**` goes through same-model dispatch. The artifact class triggers it, not how central the text feels. The routing profile records the user's declared values, so a profile edit goes through an ordinary `worker`.
+Whenever the doctrine prose under `plugin/skills/**` (except `routing-profile.md`) and `plugin/agents/**` is delegated, it goes through same-model dispatch. The artifact class triggers it, not how central the text feels. The routing profile records the user's declared values, so a profile edit goes through an ordinary `worker`.
 
 ### Chinese mirror of runtime docs
 
