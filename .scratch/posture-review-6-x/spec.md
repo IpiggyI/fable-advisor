@@ -69,7 +69,9 @@ Status: ready-for-agent
 
 ## Batch checks
 
-- **全量测试。** 命令：`for t in tests/test_*.py; do python3 "$t" || echo "FAIL $t"; done`，以及 Windows 侧的 `node tests/test_runner_lifecycle_windows.cjs`。覆盖工单 01–06；执行者：主代理；时点：01–06 全部验收之后、工单 07 之前。结果：pending。
+- **全量测试。** 命令：`for t in tests/test_*.py; do python3 "$t" || echo "FAIL $t"; done`，以及 Windows 侧的 `node tests/test_runner_lifecycle_windows.cjs`。覆盖工单 01–06；执行者：主代理；时点：01–06 全部验收之后、工单 07 之前。结果：**passed**（2026-12-05，提交 `3049202`）。
+  - WSL：全部 13 个 `tests/test_*.py` 都通过。第一次全量跑时，`test_runner_lifecycle.py` 的 `pipes: codex drain` 失败一次：那份回执的 `finished_at`（18:15:38.446）早于 `started_at`（18:15:38.682），是墙钟回拨。本任务没改 runner 代码，也没改这个测试（`git diff 76e64b5 HEAD` 对两者为空）。单独复跑一次，30 个 PASS，退出码 0。另外，`test_runner_contract.py` 的 `idle diagnostic` 在实施期间间歇失败过三次（工单 04、02 记录），这次全量跑 25/25 通过。这两处都是先前就有的时间类间歇失败，不归因于本批。
+  - Windows：原生 Node 下，`tests/test_runner_lifecycle_windows.cjs` 6 个 PASS，`tests/test_batch_lifecycle_windows.cjs` 1 个 PASS，两者退出码都是 0。
 - **加载行为对照。** 这一项依赖模型行为，测试替代不了。发布并完成两侧更新后，在新会话里核对：
   - Claude Code（WSL 与 Windows 各一次）：开场上下文里有判断卡；交一个接口定死的独立后端模块，看到判断行加 `codex` 派发；交一个前端小改，看到 `who=self` 的判断行，并且没有加载编排技能。
   - `claude -p` 会话：按工单 01 的结论，注入或不注入。
