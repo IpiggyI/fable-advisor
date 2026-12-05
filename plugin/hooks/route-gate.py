@@ -691,7 +691,9 @@ def emit_deny(reason):
 
 def main():
     try:
-        reason = evaluate(sys.stdin.read())
+        # The harness writes hook input as UTF-8; the locale encoding (GBK on a
+        # Chinese Windows) mis-decodes it and breaks the JSON.
+        reason = evaluate(sys.stdin.buffer.read().decode("utf-8"))
     except Exception as exc:
         reason = "unexpected error: %s" % exc
     if reason:

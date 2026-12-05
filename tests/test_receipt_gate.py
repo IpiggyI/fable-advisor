@@ -13,17 +13,20 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOOK = os.path.join(REPO_ROOT, "plugin", "hooks", "receipt-gate.py")
 
 
-def run_hook(cwd, stdin_payload):
+def run_hook(cwd, stdin_payload, extra_env=None):
     """Run receipt-gate.py with the given stdin (str or dict). Returns CompletedProcess."""
     if isinstance(stdin_payload, dict):
         stdin_text = json.dumps(stdin_payload)
     else:
         stdin_text = stdin_payload
+    env = os.environ.copy()
+    env.update(extra_env or {})
     return subprocess.run(
         [sys.executable, HOOK],
         input=stdin_text,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        env=env,
         cwd=cwd,
     )
 
@@ -182,6 +185,16 @@ def case_11_marker_covers_only_its_spec():
         assert "inflight.json" not in r.stderr, r.stderr
 
 
+def case_12_utf8_stdin_under_gbk_locale_blocks():
+    """UTF-8 stdin with CJK text before an escaped quote, GBK locale → exit 2 naming the spec"""
+    with tempfile.TemporaryDirectory() as tmp:
+        write_pending_spec(tmp, "orphan.json", b'{"task":"orphan"}')
+        payload = json.dumps({"cwd": tmp, "last_assistant_message": '中"x'}, ensure_ascii=False)
+        r = run_hook(tmp, payload, {"PYTHONIOENCODING": "gbk:surrogateescape"})
+        assert r.returncode == 2, "expected exit 2, got %s stdout=%r" % (r.returncode, r.stdout)
+        assert "orphan.json" in r.stderr, r.stderr
+
+
 CASES = [
     ("1: no pending dir → exit 0", case_1_no_pending_dir),
     ("2: complete receipt → exit 0", case_2_complete_receipt),
@@ -194,6 +207,7 @@ CASES = [
     ("9: fresh running marker → exit 0", case_9_fresh_marker_allows_stop),
     ("10: stale running marker → exit 2", case_10_stale_marker_blocks),
     ("11: marker covers only its own spec → exit 2 naming the orphan", case_11_marker_covers_only_its_spec),
+    ("12: UTF-8 stdin under a GBK locale → exit 2", case_12_utf8_stdin_under_gbk_locale_blocks),
 ]
 
 

@@ -1,6 +1,6 @@
 # 0036 — explorer 只用 Claude，grok 后移，默认按擅长点委派
 
-- **Status**: accepted（2026-11-17 椰椰的要求；未发布，随 6.7.0 发布）
+- **Status**: accepted（2026-11-17 椰椰的要求；未发布，随 6.7.0 发布；决策 5 的后端默认已被 [ADR 0038](./0038-per-unit-delegation-judgment.md) 决策 2 提升为委派默认）
 - **Date**: 2026-11-17
 - **影响范围**:
   - `plugin/skills/orchestration/routing-profile.md` 与 `docs/zh/` 孪生：锚点列表、格内选择各条、型号排名表、价格行、Claude Code 填充表的 explorer 行与两张表的 worker 行、Cursor 部分的 explorer 说明句。

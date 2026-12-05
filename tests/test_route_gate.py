@@ -91,7 +91,7 @@ def run_hook(payload, plugin_root, extra_env=None):
         [sys.executable, HOOK],
         input=text,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         env=env,
         cwd=plugin_root,
     )
@@ -684,6 +684,15 @@ def case_bad_stdin():
         assert_deny(run_hook("not json", fx.plugin), "stdin is not valid JSON")
 
 
+def case_utf8_stdin_under_gbk_locale():
+    """UTF-8 stdin with CJK text before an escaped quote still parses under a GBK locale."""
+    with fixture() as fx:
+        line = route("explorer", "mainstay", "haiku-5-5[medium]")
+        payload = agent_call(line + '\n中"x', "fable-advisor:explorer-md", model="haiku")
+        text = json.dumps(payload, ensure_ascii=False)
+        assert_allow(run_hook(text, fx.plugin, {"PYTHONIOENCODING": "gbk:surrogateescape"}))
+
+
 def case_hooks_json():
     with open(HOOKS_JSON, encoding="utf-8") as handle:
         data = json.load(handle)
@@ -741,6 +750,7 @@ CASES = [
     ("32: unreadable agent file denies", case_unreadable_agent),
     ("33: TaskStop allows", case_taskstop),
     ("34: unparseable stdin denies", case_bad_stdin),
+    ("34b: UTF-8 stdin parses under a GBK locale", case_utf8_stdin_under_gbk_locale),
     ("35: hooks.json PreToolUse matcher", case_hooks_json),
 ]
 

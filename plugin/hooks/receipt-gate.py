@@ -31,7 +31,9 @@ def runner_in_flight(cwd, digest):
 
 def main():
     try:
-        data = json.load(sys.stdin)
+        # The harness writes hook input as UTF-8; the locale encoding (GBK on a
+        # Chinese Windows) mis-decodes it and breaks the JSON.
+        data = json.loads(sys.stdin.buffer.read().decode("utf-8"))
     except Exception:
         print("{}")
         return
