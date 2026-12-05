@@ -28,13 +28,15 @@ Status: ready-for-agent
 
 ## 计划
 
+**实施时的工作规则。** 实施期间按现行 6.7.0 插件与本仓库现行 `AGENTS.md` 工作。ADR 0038、0039 描述的是要交付的新行为，7.0.0 发布之前不用于实施本身：判断卡、逐单元判断、收尾修补、用自带 `advisor` 工具代替插件 `advisor`，都不能作为本任务跳过 `worker`、同模派发或插件 `advisor` 的理由。
+
 执行者按现行规则（6.7.0）定：本目录是上游任务件，所以 `plugin/**` 的改动经 `worker`；`plugin/skills/**`（`routing-profile.md` 除外）与 `plugin/agents/**` 的准则散文经同模派发（`AGENTS.md`「Delegation boundary by artifact class」）。
 
 | 工单 | 内容 | 执行者 | 依赖 |
 |---|---|---|---|
 | [01](issues/01-delegation-card-and-session-start-hook.md) | 判断卡、开场注入钩子、回执门提示语 | 探针：主代理；判断卡：同模派发；钩子与测试：`codex` 车道 `worker` | 开工前置 |
 | [02](issues/02-doctrine-rewrite.md) | 准则散文改写 | 同模派发 | 01 的判断卡验收 |
-| [03](issues/03-trim-mechanically-enforced-prose.md) | 删减机械检查守住的散文 | 清单：`explorer`；删减：同模派发 | 02 |
+| [03](issues/03-trim-mechanically-enforced-prose.md) | 删减机械检查守住的散文；`runners.md` 写调度器用法 | 清单：`explorer`；删减与用法：同模派发 | 02、05 |
 | [04](issues/04-routing-profile-high-risk-acceptance.md) | 路由档案加高风险验收行 | 普通 `worker`（claude 车道） | 无 |
 | [05](issues/05-batch-scheduler.md) | 批次调度器 `run-batch.mjs` | `codex` 车道 `worker` | 开工前置 |
 | [06](issues/06-readme-manifest-agents.md) | `README.md`、`plugin.json` 描述、`AGENTS.md` | `README.md` 与 `plugin.json`：`worker`；`AGENTS.md`：主代理 | 02、05 |
@@ -46,19 +48,15 @@ Status: ready-for-agent
 
 ## 开工前置
 
-- **先提交一次，所有车道在从这次提交建的工作树里跑。**
-  - runner 用 `git status --porcelain` 判断改动（`plugin/scripts/run-codex.mjs:634`），未跟踪的文件也算在内。主工作区里有不属于本任务的未跟踪文件（`ONBOARDING.md`、`outputs/` 等），所以在主工作区里 `no_diff` 永远不会触发，验收也难以归因。
-  - 只从 `HEAD` 建工作树也不行：本任务的 ADR、词条、spec 和工单都还没提交，车道读不到它们；工单 01 契约 B 要改的 `receipt-gate.py` 里，还带着尚未提交的 UTF-8 修复。
-  - 所以需要椰椰授权一次提交，范围如下：
-    - UTF-8 修复：`plugin/hooks/route-gate.py`、`plugin/hooks/receipt-gate.py`、`tests/test_route_gate.py`、`tests/test_receipt_gate.py`；
-    - `docs/adr/0038-per-unit-delegation-judgment.md`、`docs/adr/0039-review-severity-and-mechanical-checks.md`，以及 ADR 0008、0013、0014、0022、0030、0036 的状态行反向指针；
-    - `CONTEXT.md`；
-    - 本目录的 `spec.md`、`issues/`、`evidence/scripts/`。
-  - 以下文件经椰椰决定脱敏后不入库（原列出的风险）：
-    - `problem-report.md`：里面写有公司客户项目名和 Windows 用户路径。`.scratch/` 是入库的，发布时会推送到 `origin`。不入库的话，ADR 0038、0039 指向它的链接在别的克隆里会失效。
-    - `evidence/scripts/`：里面写有两侧的本机路径。
-    - `docs/多模型协助.md`：第三方文章的副本，建议不入库；两份 ADR 已注明它未入库。
-  - 先前就存在的 `.scratch/tiers-and-routing-6-0/issues/05`、`06` 改动以及其他未跟踪文件不属于本任务，不放进这次提交。
+- **已完成：** 2026-12-05 的提交 `fe95a72`（本地 `main`，未推送），内容为 UTF-8 修复、ADR 0038 与 0039 及反向指针、`CONTEXT.md`、本目录的 spec 与工单。
+- **runner 车道（`codex`、`grok`）在独立工作树里跑**，工作树用 `git worktree add` 从包含当前 spec 与工单的提交建。理由：runner 用 `git status --porcelain` 判断改动（`plugin/scripts/run-codex.mjs:634`），未跟踪的文件也算在内；主工作区里有不属于本任务的未跟踪文件，`no_diff` 不会触发，验收也难以归因。`fe95a72` 里是修订前的版本；2026-12-05 冷读修订（本节、「计划」、「椰椰的决定」第 5 项，工单 01、02、03、05、07）提交之后才满足这一条。
+- **经 Agent 工具派发的 claude 车道（同模派发、`worker`、`explorer`）在主工作区工作**；两份契约同时运行时，各用自己的工作树（`lanes-claude-code.md` 第 25 行）。
+- **runner 产出合回主工作区。** runner 契约验收通过后，主代理把工作树的差异（含新建文件）应用到主工作区，再派发依赖它的工单。依赖方在主工作区工作时，不需要为此提交。
+- **必须先提交的一处：** 工单 01 契约 B（`codex`）的钩子读取契约 A 的判断卡，所以契约 A 验收后要先提交判断卡及其孪生，再为契约 B 建工作树。探针结果写进契约 B 正文，不靠这次提交传递。
+- **提交授权。** 以上提交按「椰椰的决定」第 6 项执行，不必逐次询问；推送仍需椰椰当次授权。
+- **runner 车道看不到未提交的修改。** runner 车道按路径读工作树里的工单。主代理在工单里新写的内容（工单 01 的探针结果、工单 03 的删减清单），写进契约正文交给车道；或者先提交再派发，提交需椰椰当次授权。
+- **只在本机、不入库的文件**（椰椰决定，已写进本地 `.git/info/exclude`）：`problem-report.md` 与 `evidence/scripts/`（均已脱敏）、`docs/多模型协助.md`。实施不需要它们，工作树里也没有它们。
+- 先前就存在的 `.scratch/tiers-and-routing-6-0/issues/05`、`06` 改动和其他未跟踪文件不属于本任务，不提交，也不改。
 
 ## 椰椰的决定（2026-12-05）
 
@@ -66,6 +64,8 @@ Status: ready-for-agent
 2. 本仓库 `AGENTS.md` 不保留常设的「全程编排」声明；工单 06 的协调件部分按此改写。
 3. 探针区分不了非交互会话时，判断卡照常注入（ADR 0038 决策 15）。
 4. ADR 0039 决策 4 的解读成立：常规验收保持 `gpt-6.2-sol[medium]`，高风险文件升到 `crux`。
+5. 版本号 7.0.0（major）已确认：椰椰选定调度器与核心改动「同版 7.0.0」，满足 `docs/agents/plugin-release.md` 对 major 版本须经用户确认的要求。
+6. 本任务范围内的提交授权（2026-12-05）：执行者可以在本地 `main` 上提交本任务的产出，不必逐次询问。范围是各工单 Files 与协调件列出的路径和本目录；不含 `problem-report.md`、`evidence/`、`docs/多模型协助.md` 与 `.scratch/tiers-and-routing-6-0/`。推送到 `origin`、两侧更新与发布仍需椰椰当次授权。
 
 ## Batch checks
 

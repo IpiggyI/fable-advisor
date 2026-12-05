@@ -2,7 +2,7 @@
 
 Status: ready-for-agent
 
-上游：[spec](../spec.md)；[ADR 0038](../../../docs/adr/0038-per-unit-delegation-judgment.md) 决策 17；流程见 `docs/agents/plugin-release.md`。依赖工单 01–06 验收通过，以及 spec「Batch checks」的全量测试通过。
+上游：[spec](../spec.md)；[ADR 0038](../../../docs/adr/0038-per-unit-delegation-judgment.md) 决策 17；流程见 `docs/agents/plugin-release.md`。版本号 7.0.0（major）已经椰椰确认（spec「椰椰的决定」第 5 项）。依赖工单 01–06 验收通过，以及 spec「Batch checks」的全量测试通过。
 
 ## 步骤
 

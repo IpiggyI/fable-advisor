@@ -6,9 +6,9 @@ Status: ready-for-agent
 
 ## 第一步：探针（主代理，写契约 B 之前）
 
-1. **插件钩子能否注入。** 用临时插件目录声明一个 `SessionStart` 钩子：它把 stdin 与环境变量写进转储文件，并以 `additionalContext` 注入一段标记文本。在交互会话里确认模型能看到这段标记。加载方式优先用 `claude --plugin-dir <临时目录>`；如果这个参数不存在，就用本地测试 marketplace。
+1. **插件钩子能否注入。** 用临时插件目录声明一个 `SessionStart` 钩子：它把 stdin 与环境变量写进转储文件，并以 `additionalContext` 注入一段标记文本。在交互会话里确认模型能看到这段标记。加载方式用 `claude --plugin-dir <临时目录>`（参数已确认存在）。交互会话用 `tmux` 启动并发送输入（本机已安装 `tmux`），不需要椰椰操作。
 2. **`claude -p` 下是否触发。** 对比交互与非交互两种会话的钩子输入（`source` 等字段）和环境变量（候选：`CLAUDE_CODE_ENTRYPOINT`），找出能区分两者的字段。
-3. **定时任务怎么启动 claude。** 读 Windows 侧 `claude-scheduler` 仓库里调用 claude 的脚本，确认它走 `-p` 还是 SDK，以及第 2 步找到的字段能否覆盖它。
+3. **定时任务怎么启动 claude。** 读 Windows 侧 `claude-scheduler` 仓库（在 Windows 用户主目录下）里调用 claude 的脚本，确认它走 `-p` 还是 SDK，以及第 2 步找到的字段能否覆盖它。
 4. **子代理开场是否触发。** 在探针会话里派一个子代理，看转储文件有没有新增记录。
 5. **恢复会话后判断卡还在不在。** 匹配条件不含 `resume`。用 `--resume` 和 `--continue` 恢复一个注入过判断卡的会话，确认判断卡仍在上下文里；不在的话，在匹配条件里加上 `resume`。
 6. WSL 与 Windows（Git Bash）各跑一次。
@@ -26,12 +26,12 @@ Status: ready-for-agent
    - 重新判断的时点（决策 4）。
    - `explorer` 判据：取 `SKILL.md`「Cost discipline」现有的三条。
    - 决策类型门五项（逐字取自 `SKILL.md`「Decision-type gate」）加排除项（决策 10）。
-   - 自写改动的 Tier 3 审查（决策 8）；收尾修补与改道步骤（决策 9）。
+   - 自写改动的 Tier 3 审查（决策 8）；收尾修补只写一句（决策 9），改道的具体步骤写在 `SKILL.md`（工单 02 第 5 条），因为只有派过 runner 契约才会用到，那时技能已经加载。
    - 声明的三种来源，以及「工作流技能与任务件不声明姿态，工作流技能决定怎么做，本卡决定谁来做」（决策 7）。
    - `mainstay` 档 `explorer` 的完整派发写法（决策 19）：`fable-advisor:explorer-md` 加 `model: haiku`；第一行路由行 `Route: role=explorer tier=mainstay dial=haiku-5-5[medium]`；第二行指示先读 `{plugin_root}/skills/orchestration/lane-preamble-report.md`，`{plugin_root}` 由钩子替换。
    - 决策咨询用宿主自带的 `advisor` 工具，验收与跨厂商意见用插件 `advisor`；宿主没有自带工具时都派插件 `advisor`（决策 20）。
    - 其余派发、续派、验收与派插件 `advisor` 时才加载 `fable-advisor:orchestration`（决策 6）。
-2. 英文文件不超过 3,000 个字符，按 `len(text)` 计。
+2. 英文文件不超过 3,000 个字符，按 `len(text)` 计。写不下时先压缩措辞，再把只在技能已加载时才用得到的内容改为指向 `SKILL.md` 的一句；三类清单、判断行格式、`explorer` 派发写法不能移出。
 3. 遵守 `AGENTS.md`「Wording of shipped text」与「Canonical notation」：不写 ADR 编号、日期、历史；型号写锚定 id。
 4. 中文孪生与英文逐段语义一致，术语按 `CONTEXT.md`「委派判断」一节。
 
@@ -44,6 +44,8 @@ Status: ready-for-agent
 **Verification**：`python3 -c "print(len(open('plugin/skills/orchestration/delegation-card.md',encoding='utf-8').read()))"` 输出不超过 3000；`python3 tests/test_zh_mirror.py`；`python3 tests/test_shipped_wording.py`。
 
 ## 契约 B：钩子、回执门提示语与测试（`codex` 车道 `worker`，在契约 A 验收与探针之后）
+
+派发前先提交契约 A 的判断卡及其孪生，工作树从这次提交建（spec「开工前置」）。探针结果写进本契约正文。
 
 **Objective**：验收标准：
 

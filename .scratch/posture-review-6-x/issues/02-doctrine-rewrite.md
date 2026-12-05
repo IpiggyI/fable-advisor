@@ -39,16 +39,15 @@ Status: ready-for-agent
     - 审查发现分 `blocking` 与 `suggestion`，含触发路径要求与后果清单（ADR 0039 决策 1）。
     - 同一份改动最多审两轮，之后交用户（ADR 0039 决策 3）。
     - 验收拨盘由路由档案「Advisor mapping」决定（工单 04 加高风险行）。
-11. **交付契约写法**加入「要一起改的同类」（ADR 0039 决策 6）：搜齐并列同类；要改的写进 Objective 与 Files；不改的写进 Constraints 并附理由。
-12. **`runners.md` 新增批次调度器用法**：何时用、后台 Bash 调用、读批次回执、每份契约的验收仍归主代理。接口以工单 05 为准。
-13. **`lane-preamble.md` 第 1 行**改为：判断卡与委派默认不约束车道自己的契约，车道实现自己的契约。委派深度规则不变。
-14. **`lane-preamble-report.md` 第 5 行**改为：`advisor` 的每条发现标 `blocking` 或 `suggestion`，`blocking` 写出触发路径。
-15. **`plugin/agents/advisor-l.md`、`advisor-md.md`、`advisor-h.md`、`advisor-xh.md` 的裁决格式**改为：每条发现标级别；只有 `suggestion` 时裁决为 `ACCEPT`。
-16. **`lanes-cursor.md` 与 `lanes-other-hosts.md`：**
+11. **「The delivery contract」一节**加入「要一起改的同类」（ADR 0039 决策 6）：搜齐并列同类；要改的写进 Objective 与 Files；不改的写进 Constraints 并附理由。
+12. **`lane-preamble.md` 第 1 行**改为：判断卡与委派默认不约束车道自己的契约，车道实现自己的契约。委派深度规则不变。
+13. **`lane-preamble-report.md` 第 5 行**改为：`advisor` 的每条发现标 `blocking` 或 `suggestion`，`blocking` 写出触发路径。
+14. **`plugin/agents/advisor-l.md`、`advisor-md.md`、`advisor-h.md`、`advisor-xh.md` 的裁决格式**改为：每条发现标级别；只有 `suggestion` 时裁决为 `ACCEPT`。
+15. **`lanes-cursor.md` 与 `lanes-other-hosts.md`：**
     - `lanes-cursor.md` 第 10 行的「in the orchestrating posture」改为声明的编排姿态。
     - `lanes-other-hosts.md` 写明：宿主不执行插件的 `SessionStart` 时，加载技能后先读 `delegation-card.md`。
-17. **以上每个文件的 `docs/zh/` 孪生同步。**
-18. **遵守 `AGENTS.md`「Wording of shipped text」与「Canonical notation」。**
+16. **以上每个文件的 `docs/zh/` 孪生同步。**
+17. **遵守 `AGENTS.md`「Wording of shipped text」与「Canonical notation」。**
 
 **Files**：
 - `plugin/skills/orchestration/` 下：`SKILL.md`、`runners.md`、`lanes-claude-code.md`、`lanes-cursor.md`、`lanes-other-hosts.md`、`lane-preamble.md`、`lane-preamble-report.md`。
@@ -68,6 +67,6 @@ Status: ready-for-agent
 **Verification**：
 - `python3 tests/test_zh_mirror.py`；`python3 tests/test_shipped_wording.py`；`python3 tests/test_route_gate.py`；`python3 tests/test_gate_list_parity.py`。
 - `grep -rn "existing upstream task artifact" plugin/ docs/zh/` 无命中。
-- `grep -rn -i "posture" plugin/ docs/zh/` 的每个命中都与决策 7 一致：它们说的是声明的姿态或「Posture is relative to a dispatch」，没有一处在讲按任务件选择。
+- `grep -rn -i "posture" plugin/` 与 `grep -rn "姿态" docs/zh/` 的每个命中都与决策 7 一致：它们说的是声明的姿态或「Posture is relative to a dispatch」，没有一处在讲按任务件选择。
 
 ## Comments

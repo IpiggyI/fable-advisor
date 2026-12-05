@@ -27,7 +27,12 @@ Status: ready-for-agent
    - 车道结束后，把回执与验证日志复制回主工作区的 `.fable-advisor/receipts/`。spec 字节相同，所以哈希也相同。
    - 回执为 `complete` 时，删除主工作区的待处理 spec。
    - 工作树保留不删，路径写进批次回执。合并差异由主代理负责。
-6. **运行标记。** 调度器为它持有的每份主工作区待处理 spec，按 runner 的同一规则刷新 `.fable-advisor/running/<sha256>.json`，包括还在排队、尚未启动的 spec。这样回执门在排队期间放行停止。陈旧时间与 `MARKER_STALE_MS` 一致。
+6. **运行标记。** runner 以独占方式创建标记：标记已存在且新鲜时，runner 不写回执，直接以退出码 1 结束（`run-codex.mjs` 的 `claimMarker` 与 `acquireRunningMarker`，`run-grok.mjs` 相同）。回执门只看主工作区的标记，并且只按文件修改时间判断新鲜（`plugin/hooks/receipt-gate.py:27`），不读标记内容。所以：
+   - 排队中的契约：调度器在主工作区写 `.fable-advisor/running/<sha256>.json`，内容含 `"runner": "batch"` 和调度器的 `pid`，并按心跳刷新，让回执门在排队期间放行停止。
+   - 非隔离契约启动前：调度器先删除自己写的那份标记（只删 `runner` 为 `batch` 且 `pid` 是自己的），再启动 runner，由 runner 自己创建并维护标记。
+   - 隔离契约：runner 的标记写在工作树里，所以调度器在整个运行期间继续刷新主工作区的那份标记，直到回执复制回主工作区为止。
+   - runner 退出后，调度器不再刷新这份契约的标记；被挡下的契约也不刷新。这样回执门会提示主代理处理没有 `complete` 回执的契约。
+   - 陈旧时间与 `MARKER_STALE_MS` 一致。
 7. **失败策略：**
    - 一份契约的回执不是 `complete` 时，依赖它的契约不再启动，记为 `blocked`；彼此独立的契约继续跑。
    - 被挡下的契约不刷新运行标记，于是回执门会提示主代理处理它。
@@ -45,7 +50,7 @@ Status: ready-for-agent
 **Interfaces**：
 - `run-codex.mjs`、`run-grok.mjs`、`plugin/hooks/receipt-gate.py` 的行为不变。
 - 回执与运行标记的路径和格式与 runner 一致。
-- 工单 02 在 `runners.md` 里按本工单第 1–9 条写用法。
+- 工单 03 在 `runners.md` 里按本工单第 1–10 条写用法。
 
 **Constraints**：
 - 只用 Node 内置模块。
