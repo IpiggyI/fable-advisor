@@ -1,15 +1,18 @@
 # Fable Advisor
 
-**A role pool with postures. Any model can run the main agent.**
+**A role pool with per-unit delegation judgment. Any model can run the main agent.**
 
 Claude Code and Cursor let the session and its subagents run on different models. This plugin is a **role pool**: three roles (`explorer` / `worker` / `advisor`) at three tiers (`mainstay` / `crux` / `rescue`), reached through four lanes named by mechanism. The main agent — whichever model is running the session — owns requirements, decomposition, delivery contracts, routing, and acceptance.
 
-Two **postures** describe the main agent's relation to deliverables, and they differ in exactly one rule:
+For each work unit (a ticket, a change within one module, a wide read, a repair after a lane hands back) the main agent judges who does it: itself, or a role through a lane. Units may mix in one session. The **delegation card** is the one rule source; the plugin injects it at session start through a SessionStart hook, which skips sessions whose `CLAUDE_CODE_ENTRYPOINT` starts with `sdk-`. It sets three delegation defaults:
 
-- **Orchestrating posture**: deliverables change only through a worker. The main agent (the architect, in this posture) writes contracts, dispatches, and accepts.
-- **Implementing posture**: the main agent may edit deliverables directly — and may still dispatch any role.
+- A self-contained module with a fixed interface, unrelated to pages or UI (backend, algorithms, data processing, performance): a `worker` on the `codex` lane, with the main agent setting interface and acceptance.
+- Reading that is wide, can run independently in parallel, or whose conclusion alone belongs in the main thread: an `explorer`.
+- Two or more independent parallelizable parts: delegate.
 
-Model identity never selects posture: a user declaration or an upstream instruction wins; with neither, an existing upstream task artifact (issue, spec, task file) means orchestrating, otherwise implementing.
+Edits, review fixes, few-dozen-line changes and page-coupled features stay with the main agent. At the start of each unit it writes a **judgment line** in its reply, `Unit: <name> who=<self|explorer|worker|advisor> basis=<basis>`, and re-judges when a new unit or ticket starts, scope reaches another module or repo, a plan or interview is settled, plan mode ends, a wide read is about to start, or a lane hands back.
+
+A **posture** is only a declaration, and an override of that judgment: the user in this session, the dispatcher's contract, or a repo instruction file can declare it. "Orchestrate throughout" means deliverables change only through a worker; "do it yourself this time" lets the main agent edit deliverables directly. Workflow skills and task artifacts declare no posture.
 
 | Role | Permissions | Returns |
 |---|---|---|
@@ -28,9 +31,9 @@ A **lane** answers how a vendor is reached; roles and tiers answer what is dispa
 | claude lane | Claude subagents: one agent file per (role, effort) — `explorer-md`, `explorer-h`, `explorer-xh`, `worker-md`, `worker-h`, `worker-xh`, `advisor-l`, `advisor-md`, `advisor-h`, `advisor-xh`; no external CLI | the file fixes the effort, the per-dispatch `model` picks the fill |
 | handoff lane | Any harness you pick | `.fable-advisor/handoff/<slug>.md`, run by hand — never routed here unless you declare it |
 
-**Spend judgment where it is scarce. Keep volume out of the main agent's context. In the orchestrating posture every deliverable change has a reader other than its author.** For high-stakes work, race two fills on the same spec and pick the stronger diff.
+**Spend judgment where it is scarce. Keep volume out of the main agent's context. Every correctness-critical deliverable change has a reader other than its author.** For high-stakes work, race two fills on the same spec and pick the stronger diff.
 
-The plugin ships the **orchestration skill** — posture and the delegation boundary, the role × tier × lane pool, two-stage routing (pick (role, tier), then choose inside that cell of the fill table), the five-part delivery contract, the **decision-type gate**, the escalation ladder (next tier on a capability failure), and the verification rules that keep lanes honest.
+The plugin ships the **orchestration skill** — the delegation card and declared postures, the role × tier × lane pool, two-stage routing (pick (role, tier), then choose inside that cell of the fill table), the five-part delivery contract, the **decision-type gate**, the escalation ladder (next tier on a capability failure), and the verification rules that keep lanes honest. The batch scheduler `scripts/run-batch.mjs` runs several pending contracts in dependency order and wakes the main session once.
 
 ## Install
 
@@ -50,7 +53,7 @@ claude plugin update fable-advisor@fable-advisor
 
 **Companion installer.** After every plugin update, from this checkout run `python3 scripts/install-user-level.py --home <dir>`: it copies the Cursor pin rule and the Cursor gate script onto their live paths, and warns when `~/.cursor/hooks.json` lacks the gate entry; `--check` compares only.
 
-**Lite mode — one file, 30 seconds.** Don't want the full pattern? Copy [`plugin/agents/advisor-h.md`](plugin/agents/advisor-h.md) into `~/.claude/agents/`. You get advisor consults at the decision-type gate without the orchestration layer (see "Implementing posture" below).
+**Lite mode — one file, 30 seconds.** Don't want the full pattern? Copy [`plugin/agents/advisor-h.md`](plugin/agents/advisor-h.md) into `~/.claude/agents/`. You get advisor consults at the decision-type gate without the orchestration layer (see "When the main agent does the work itself" below).
 
 ## Requirements
 
@@ -66,24 +69,26 @@ Model resolution order in Claude Code (v2.1.251+): per-invocation `model` parame
 
 ## Use it
 
-Ask for work. The orchestration skill selects posture, then routes:
+Ask for work. The main agent judges each unit by the delegation card, then routes what it delegates:
 
 ```
 Add rate limiting to our public API. Design it, delegate the
 implementation, and verify the evidence before you call it done.
 ```
 
-In the orchestrating posture the main agent writes the spec, picks a fill from the fill table (rate limiting touches concurrency — a good case for racing two fills and picking the stronger diff), and applies tiered acceptance when the `WORKER REPORT` comes back: it checks each criterion against the report's claim, the lane's check evidence, and the path-scoped `git diff <file>` of the files that carry the Objective's behaviour, because tests prove only the assertions they cover; an advisor reads a diff too large to read, and as the stakes rise the advisor's acceptance review is added. Only then does it report done.
+For a delegated unit the main agent writes the spec, picks a fill from the fill table (rate limiting touches concurrency — a good case for racing two fills and picking the stronger diff), and applies tiered acceptance when the `WORKER REPORT` comes back: it checks each criterion against the report's claim, the lane's check evidence, and the path-scoped `git diff <file>` of the files that carry the Objective's behaviour, because tests prove only the assertions they cover; an advisor reads a diff too large to read. Correctness-critical work (a correctness-critical diff the main agent wrote itself included), same-family diffs and a user request for review get Tier 3: the plugin advisor's acceptance review (see "Verification" in [`SKILL.md`](plugin/skills/orchestration/SKILL.md)). Only then does it report done.
 
-**Escalation.** R1: a failed acceptance gets a rework ticket (same session within the lane's reuse window, same dial; never a hand fix) or a corrected contract. R2: the rework ticket fails too and the cause is capability — a capability failure moves to the next tier (`mainstay` → `crux` → `rescue` → user) in a fresh session under a takeover contract, choosing the model by the task, not below the failed model's rank unless no other candidate exists; the same model must raise effort, and effort names never compare across models. R3: a model is raised at most once, counted by full model id. R4: a major execution problem (repeated tool failures, runaway, a reserved item touched) may skip the rework ticket, counting as a capability failure.
+**Review severity.** Every acceptance finding is `blocking` (it names a concrete trigger path and a consequence such as a violated criterion, lost data, a wrong result or a crash) or `suggestion`; only `blocking` findings fail acceptance and enter a rework ticket. Tier 3 gives one contract, or one self-written unit, at most two advisor acceptance rounds; when the second round still has `blocking` findings, the main agent stops and gives the user the remaining `blocking` findings and the options: accept with the known problems, continue the rework, or change the plan.
+
+**Escalation.** R1: a failed acceptance gets a rework ticket (same session within the lane's reuse window, same dial) or a corrected contract; a local defect whose context is already in the main thread may instead be repaired by the main agent as a new unit, with its judgment line, unless an orchestrating posture is declared (the exact rule is R1 in [`SKILL.md`](plugin/skills/orchestration/SKILL.md), "Escalation"). R2: the rework ticket fails too and the cause is capability — a capability failure moves to the next tier (`mainstay` → `crux` → `rescue` → user) in a fresh session under a takeover contract, choosing the model by the task, not below the failed model's rank unless no other candidate exists; the same model must raise effort, and effort names never compare across models. R3: a model is raised at most once, counted by full model id. R4: a major execution problem (repeated tool failures, runaway, a reserved item touched) may skip the rework ticket, counting as a capability failure.
 
 To make the doctrine always-on, add to your project's `CLAUDE.md`:
 
 ```
 Spend judgment where it is scarce; keep volume out of this context.
-In the orchestrating posture, deliverables go through a worker.
-Dispatch explorer / worker / advisor at a tier from the fill table.
-At the decision-type gate, consult an `advisor-*` agent and act on its verdict.
+Judge each work unit by the delegation card; for a unit you delegate, dispatch
+explorer / worker / advisor at a tier from the fill table.
+At the decision-type gate, consult an advisor and act on its verdict.
 ```
 
 ## Using it in Cursor
@@ -97,24 +102,22 @@ See [ADR 0010](docs/adr/0010-dual-harness-single-source.md), [ADR 0011](docs/adr
 
 ## Decision-type gate
 
-Consult the advisor at these decision types. The list binds any main agent, at any tier, in either posture — no mechanical enforcement, no per-diff review:
+The decision types at which the main agent consults the advisor, and the value changes excluded from them, are listed in the delegation card ([`delegation-card.md`](plugin/skills/orchestration/delegation-card.md), "Decision-type gate"). The list binds any main agent, at any tier, with or without a declared posture; no mechanical enforcement, no per-diff review.
 
-- committing to an architecture, data migration, API shape, or refactor strategy
-- overturning an established plan
-- changing a public interface or a cross-module dependency
-- relaxing acceptance criteria
-- the same problem failing twice
+Where the host has a built-in `advisor` tool, a consult uses it; the acceptance shape and any cross-vendor opinion go to the plugin `advisor`, and so do consults on a host without the built-in tool.
 
-These all take the **decision** shape: pass the decision, the constraints, and the options considered. The advisor's **acceptance** shape is reached through the orchestration skill's **Tier 3**. Every `advisor-*` agent is a read-only skeptic: it reads your actual code and returns a verdict in under 300 words. The four `advisor-*` files carry one effort each (`low`, `medium`, `high`, `xhigh`); which advisor dial answers is the routing profile's decision. It never implements. Act on the verdict or surface the disagreement; never silently ignore it. Running it from any session still pays: it sees the code fresh, without your conversation's accumulated assumptions.
+A consult takes the **decision** shape: pass the decision, the constraints, and the options considered. The advisor's **acceptance** shape is reached through the orchestration skill's **Tier 3**. Every plugin `advisor-*` agent is a read-only skeptic: it reads your actual code and returns a verdict in under 300 words. The four `advisor-*` files carry one effort each (`low`, `medium`, `high`, `xhigh`); which advisor dial answers is the routing profile's decision. It never implements. Act on the verdict or surface the disagreement; never silently ignore it. Running it from any session still pays: it sees the code fresh, without your conversation's accumulated assumptions.
 
-## Implementing posture
+## When the main agent does the work itself
 
-When no upstream task artifact exists and you have not declared orchestrating, the main agent may edit deliverables itself — and still dispatch explorer, worker, or advisor, and still consult the advisor at the decision-type gate.
+With no posture declared, the main agent edits what the delegation card leaves with it, and still dispatches explorer, worker, or advisor where a default applies, and still consults the advisor at the decision-type gate. A correctness-critical self-written change gets Tier 3 acceptance by a context-clean plugin `advisor`.
 
 ```
 Migrate our checkout sessions from Postgres to Redis — plan it,
 consult your advisor before committing, then implement.
 ```
+
+Here the main agent fixes the plan and the interface first; a self-contained backend module under that fixed interface is then a `worker` on the `codex` lane by default. Declare "orchestrate throughout" to send every deliverable change through a worker, or "do it yourself this time" to override the delegation defaults.
 
 ## FAQ
 
@@ -124,7 +127,7 @@ consult your advisor before committing, then implement.
 
 **Why not just run everything on one model?** You can. Volume is still most of a session's tokens, and lanes keep that volume out of the main agent's context. Spend judgment where it is scarce — on contracts, routing, and acceptance — and let workers type.
 
-**Upgrading from an earlier version?** **v6.7.0** retires `gpt-6-luna` from the codex whitelist (a spec naming it is `spec_invalid`), keeps `gpt-6-astra`, `gpt-6.1-sol` and `gpt-6.1-terra` as older models that the route check reads as their profile stand-ins, and moves the profile anchors to `gpt-6.2-astra`, `gpt-6.2-sol` and `fable-5-2`. **v6.2.0** changes the dispatch format: runner specs require `role` and `tier`, plus `basis` above `mainstay`, and grok specs also require `model` and `effort` (an older spec without them is `spec_invalid`); role-pool `Agent` prompts and `SendMessage` messages open with a `Route:` line, which a `PreToolUse` hook checks. **v6.0.0** is breaking: routing profile columns are renamed `light`/`standard`/`senior` → `mainstay`/`crux`/`rescue`, with first-round entry and next-tier escalation replacing the first-round pool and senior gate; the codex whitelist is now `gpt-6-astra` (default) / `gpt-6-luna` / `gpt-6-sol`, and `gpt-5.6-*` are `spec_invalid`; the codex runner no longer falls back from `gpt-6-astra` to `gpt-6-luna` — it reports the failure and the main agent re-routes; `fallback_reason` stays in receipts and is always null; the routing profile now ships inside the plugin (`plugin/skills/orchestration/routing-profile.md`) and the skill no longer reads a caller-named profile ([ADR 0023](docs/adr/0023-routing-profile-in-plugin.md)); it also ships the unreleased 5.3.0 batch ([ADR 0019](docs/adr/0019-report-mode-skips-git-status-failed.md): report mode no longer raises `git_status_failed`; [ADR 0020](docs/adr/0020-one-executor-per-check-list.md): the runner is the single executor of a contract's verification list, expensive checks batched); run the companion installer (`python3 scripts/install-user-level.py`) after updating; see [ADR 0021](docs/adr/0021-tiers-mainstay-crux-rescue.md). **v5.2.0** is backward compatible: spec gains optional `title` (first prompt line; slug when absent; the `[fable-advisor] <slug>` line is gone); receipts gain `dirty_baseline`; report mode prepends `lane-preamble-report.md`; `gpt-5.6-sol` is back on the codex whitelist; dial notation is `model[a*, b, c]` (the `|` form is retired); `light` and `standard` are the first-round pool and `senior` is gated; run the companion installer after updating. v5.0.0 is breaking: session modes that followed from model identity are retired in favour of postures; the three old lane names become grok lane, codex lane, and claude lane (see [ADR 0014](docs/adr/0014-role-pool-posture.md)); the `implementer` agent is removed and `worker` is added; runner specs gain grok `effort` and `mode` (`implement` | `report`) on both runners, with report-mode error classes `unexpected_diff` and `empty_report`; the Cursor gate now checks only for an explicit non-inherit pin. Also breaking, without a version bump to signal it: the `subagent_type`s `fable-advisor:worker` and `fable-advisor:fable-advisor` no longer exist, and dispatching either old name returns `Agent type not found` — the retired `worker` was `effort: medium` with `model: opus` pre-pinned, so its same-dial replacement is `fable-advisor:worker-md` (also medium, but it pre-pins no model — give the model per dispatch); use `fable-advisor:worker-h` instead if you want the fill table's default worker dial. `fable-advisor:advisor-h` replaces `fable-advisor` with identical values. Agent files load only when a session starts, so restart the session after upgrading. The 4.2.0 line remains on branch `feature/v4-architect-mode`.
+**Upgrading from an earlier version?** **v7.0.0** is breaking: with no declaration, the default changes from choosing a posture by task artifact to per-unit delegation judgment. A delegation card is injected at session start (the SessionStart hook skips sessions whose `CLAUDE_CODE_ENTRYPOINT` starts with `sdk-`) and holds the three delegation defaults, the judgment line, the declaration sources and the decision-type gate list; `scripts/run-batch.mjs` is new: it runs several pending contracts in dependency order, runs each listed wide check once after every contract that check covers is complete (a wide check whose contracts did not all complete is recorded as skipped), and wakes the main session once; and acceptance findings are `blocking` or `suggestion`, with at most two advisor acceptance rounds per contract. **v6.7.0** retires `gpt-6-luna` from the codex whitelist (a spec naming it is `spec_invalid`), keeps `gpt-6-astra`, `gpt-6.1-sol` and `gpt-6.1-terra` as older models that the route check reads as their profile stand-ins, and moves the profile anchors to `gpt-6.2-astra`, `gpt-6.2-sol` and `fable-5-2`. **v6.2.0** changes the dispatch format: runner specs require `role` and `tier`, plus `basis` above `mainstay`, and grok specs also require `model` and `effort` (an older spec without them is `spec_invalid`); role-pool `Agent` prompts and `SendMessage` messages open with a `Route:` line, which a `PreToolUse` hook checks. **v6.0.0** is breaking: routing profile columns are renamed `light`/`standard`/`senior` → `mainstay`/`crux`/`rescue`, with first-round entry and next-tier escalation replacing the first-round pool and senior gate; the codex whitelist is now `gpt-6-astra` (default) / `gpt-6-luna` / `gpt-6-sol`, and `gpt-5.6-*` are `spec_invalid`; the codex runner no longer falls back from `gpt-6-astra` to `gpt-6-luna` — it reports the failure and the main agent re-routes; `fallback_reason` stays in receipts and is always null; the routing profile now ships inside the plugin (`plugin/skills/orchestration/routing-profile.md`) and the skill no longer reads a caller-named profile ([ADR 0023](docs/adr/0023-routing-profile-in-plugin.md)); it also ships the unreleased 5.3.0 batch ([ADR 0019](docs/adr/0019-report-mode-skips-git-status-failed.md): report mode no longer raises `git_status_failed`; [ADR 0020](docs/adr/0020-one-executor-per-check-list.md): the runner is the single executor of a contract's verification list, expensive checks batched); run the companion installer (`python3 scripts/install-user-level.py`) after updating; see [ADR 0021](docs/adr/0021-tiers-mainstay-crux-rescue.md). **v5.2.0** is backward compatible: spec gains optional `title` (first prompt line; slug when absent; the `[fable-advisor] <slug>` line is gone); receipts gain `dirty_baseline`; report mode prepends `lane-preamble-report.md`; `gpt-5.6-sol` is back on the codex whitelist; dial notation is `model[a*, b, c]` (the `|` form is retired); `light` and `standard` are the first-round pool and `senior` is gated; run the companion installer after updating. v5.0.0 is breaking: session modes that followed from model identity are retired in favour of postures; the three old lane names become grok lane, codex lane, and claude lane (see [ADR 0014](docs/adr/0014-role-pool-posture.md)); the `implementer` agent is removed and `worker` is added; runner specs gain grok `effort` and `mode` (`implement` | `report`) on both runners, with report-mode error classes `unexpected_diff` and `empty_report`; the Cursor gate now checks only for an explicit non-inherit pin. Also breaking, without a version bump to signal it: the `subagent_type`s `fable-advisor:worker` and `fable-advisor:fable-advisor` no longer exist, and dispatching either old name returns `Agent type not found` — the retired `worker` was `effort: medium` with `model: opus` pre-pinned, so its same-dial replacement is `fable-advisor:worker-md` (also medium, but it pre-pins no model — give the model per dispatch); use `fable-advisor:worker-h` instead if you want the fill table's default worker dial. `fable-advisor:advisor-h` replaces `fable-advisor` with identical values. Agent files load only when a session starts, so restart the session after upgrading. The 4.2.0 line remains on branch `feature/v4-architect-mode`.
 
 **Why Grok and GPT-family lanes in a Claude plugin?** Vendor diversity. Models from one family share blind spots; an independent implementation from a different lineage catches what same-family review misses. The main agent can be any model — the lanes are producers, reached by mechanism, not a ranking of who should run the session.
 

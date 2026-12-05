@@ -23,3 +23,4 @@ Status: resolved
 ## Comments
 
 - 2026-12-05 验收通过。执行：claude 车道 `worker`，`sonnet-5-5[high]`，在独立工作树里改，差异已应用到主工作区。四项检查中，`test_routing_profile_parity.py` 29/29、`test_shipped_wording.py` 49/49、`test_route_gate.py` 45/45 通过。`test_runner_contract.py` 有间歇失败：车道跑 4 次失败 1 次，主代理复跑 3 次失败 1 次，失败的都是 `idle diagnostic` 用例（`max_idle_ms` 与 `end_to_close_ms` 的时间断言）。失败时另一条 codex 车道在并发运行；本工单只改两份 md，不涉及 runner。这条间歇失败留给批次全量测试复核。
+- 2026-12-05 补做第 3 层验收。`sonnet-5-5` 和主代理同属 Claude 家族，按 6.7.0 的「同家族差异」规则本应走第 3 层，首次验收时漏了。这次由插件 `advisor` 做（codex 车道报告模式，`gpt-6.2-sol[medium]`，和工单 06 合在一次），结论 `ACCEPT`：三项标准都满足，两套解析器读出的候选表在提交前后一致。

@@ -28,3 +28,5 @@ Status: ready-for-agent
 - `AGENTS.md` 的「Agent skills」下加一行判断卡的位置：判断卡与它的中文孪生同样适用「Chinese mirror of runtime docs」。
 
 ## Comments
+
+- 2026-12-05 契约（`worker`）部分验收通过。执行：claude 车道 `worker`，`sonnet-5-5[high]`，在独立工作树里改。第 3 层验收由插件 `advisor` 做（codex 车道报告模式，`gpt-6.2-sol[medium]`），给出四项阻断：决策门复述弱化了触发条件，也没写咨询入口；判断行、返工和第 3 层的概述不全；升级说明里写的「一次宽检查」与调度器的行为不符；注入条件写成了「交互会话」。同一会话返工一轮，四项都改为逐字引用或指向源文件，由主代理逐行核对（两轮封顶那句与 `SKILL.md:177` 一致）。`test_shipped_wording.py` 53/53，`plugin.json` 能解析。README 的「Implementing posture」一节改名为「When the main agent does the work itself」。协调件部分（`AGENTS.md`）待工单 03 验收后由主代理写。
