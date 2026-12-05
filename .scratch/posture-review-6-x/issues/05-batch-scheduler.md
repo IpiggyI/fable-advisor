@@ -1,6 +1,6 @@
 # 05 — 批次调度器 `run-batch.mjs`
 
-Status: ready-for-agent
+Status: resolved
 
 上游：[spec](../spec.md)；[ADR 0038](../../../docs/adr/0038-per-unit-delegation-judgment.md) 决策 13、14 有约束力。执行者：`codex` 车道 `worker`。接口是固定的，模块独立，和页面无关。
 
@@ -60,3 +60,7 @@ Status: ready-for-agent
 **Verification**：`python3 tests/test_batch_scheduler.py`。它至少覆盖以下情况：依赖顺序；并发上限；成环与 Files 相交时报 `batch_invalid`；失败后依赖方被挡、独立方继续；排队期间运行标记新鲜；隔离契约的回执复制回主工作区；宽检查只跑一次；中断。另外运行 `python3 tests/test_runner_lifecycle.py`、`python3 tests/test_receipt_gate.py`。
 
 ## Comments
+
+- 2026-12-05 验收通过。执行：codex 车道 `worker`，`gpt-6.2-sol[medium]`（提交值，未观测），在独立工作树里跑；回执 `complete`，三项检查都通过：`test_batch_scheduler.py` 6 组、`test_runner_lifecycle.py`、`test_receipt_gate.py` 12/12。第 3 层验收由 claude 车道 `advisor` 做（`opus-5-5[medium]`，跨厂商），结论 ACCEPT，没有阻断。主代理在 Windows 原生 Node 下复跑 `tests/test_batch_lifecycle_windows.cjs`，结果 PASS。Windows 下调度器经 IPC 把 SIGINT 转进 runner 进程（`--import` 注入），所以 runner 不用改。车道新加了一条：两份契约的 spec 字节完全相同时报 `batch_invalid`，因为它们会共用同一份回执和标记。
+- 交给工单 03 写进 `runners.md` 用法的行为（`advisor` 建议项）：宽检查在主工作区运行，看不到隔离契约在工作树里的改动，所以覆盖隔离契约的宽检查要等主代理合并差异之后再跑才有意义（`run-batch.mjs` 宽检查一段）；报告模式契约和非隔离契约之间串行执行（`canShare`）；Files 里的通配符不展开，相交检查只对具体路径和目录前缀有效。
+- 测试缺口（建议项，未返工）：没有用例断言 runner 退出后不再刷新标记，也没有用例断言隔离契约从 runner 退出到回执复制回来之间标记仍在、隔离契约不参与 Files 相交检查。Windows 用例在进程内触发 SIGINT，没有覆盖控制台按 Ctrl+C 的路径。
