@@ -28,7 +28,7 @@ Status: ready-for-agent
 
 ## 计划
 
-**实施时的工作规则。** 实施期间按现行 6.7.0 插件与本仓库现行 `AGENTS.md` 工作。ADR 0038、0039 描述的是要交付的新行为，7.0.0 发布之前不用于实施本身：判断卡、逐单元判断、收尾修补、用自带 `advisor` 工具代替插件 `advisor`，都不能作为本任务跳过 `worker`、同模派发或插件 `advisor` 的理由。
+**实施时的工作规则。** 实施期间按现行 6.7.0 插件与本仓库现行 `AGENTS.md` 工作。ADR 0038、0039 描述的是要交付的新行为，7.0.0 发布之前不用于实施本身：判断卡、逐单元判断、收尾修补、用自带 `advisor` 工具代替插件 `advisor`，都不能作为本任务跳过 `worker`、同模派发或插件 `advisor` 的理由。例外：工单 09 按该工单「执行规则与单元」指定执行者（椰椰 2026-12-06 决定，见工单 09）。
 
 执行者按现行规则（6.7.0）定：本目录是上游任务件，所以 `plugin/**` 的改动经 `worker`；`plugin/skills/**`（`routing-profile.md` 除外）与 `plugin/agents/**` 的准则散文经同模派发（`AGENTS.md`「Delegation boundary by artifact class」）。
 
@@ -40,7 +40,8 @@ Status: ready-for-agent
 | [04](issues/04-routing-profile-high-risk-acceptance.md) | 路由档案加高风险验收行 | 普通 `worker`（claude 车道） | 无 |
 | [05](issues/05-batch-scheduler.md) | 批次调度器 `run-batch.mjs` | `codex` 车道 `worker` | 开工前置 |
 | [06](issues/06-readme-manifest-agents.md) | `README.md`、`plugin.json` 描述、`AGENTS.md` | `README.md` 与 `plugin.json`：`worker`；`AGENTS.md`：主代理 | 02、05 |
-| [07](issues/07-release-7-0-0.md) | 版本说明书与发布 | 说明书：`worker`；版本字段：主代理；推送与两侧更新：椰椰当次授权 | 01–06 与批次检查 |
+| [07](issues/07-release-7-0-0.md) | 版本说明书与发布 | 说明书：`worker`；版本字段：主代理；推送与两侧更新：椰椰当次授权 | 01–06、09 与批次检查 |
+| [09](issues/09-prose-delegation-and-traceability.md) | 文字类改动的委派边界与制度化追溯 | 按工单 09「执行规则与单元」 | 无 |
 | [08](issues/08-global-entry.md) | 全局入口改写（仓外） | 椰椰 | 07 发布后 |
 
 - 隔离：每份契约都在从「开工前置」那次提交建的独立 `git worktree` 里跑。01 的钩子契约、04、05 改的文件互不相交，可以并行。02 与 03 改同一批 md，必须先后进行。
@@ -72,15 +73,19 @@ Status: ready-for-agent
 - **全量测试。** 命令：`for t in tests/test_*.py; do python3 "$t" || echo "FAIL $t"; done`，以及 Windows 侧的 `node tests/test_runner_lifecycle_windows.cjs`。覆盖工单 01–06；执行者：主代理；时点：01–06 全部验收之后、工单 07 之前。结果：**passed**（2026-12-05，提交 `3049202`）。
   - WSL：全部 13 个 `tests/test_*.py` 都通过。第一次全量跑时，`test_runner_lifecycle.py` 的 `pipes: codex drain` 失败一次：那份回执的 `finished_at`（18:15:38.446）早于 `started_at`（18:15:38.682），是墙钟回拨。本任务没改 runner 代码，也没改这个测试（`git diff 76e64b5 HEAD` 对两者为空）。单独复跑一次，30 个 PASS，退出码 0。另外，`test_runner_contract.py` 的 `idle diagnostic` 在实施期间间歇失败过三次（工单 04、02 记录），这次全量跑 25/25 通过。这两处都是先前就有的时间类间歇失败，不归因于本批。
   - Windows：原生 Node 下，`tests/test_runner_lifecycle_windows.cjs` 6 个 PASS，`tests/test_batch_lifecycle_windows.cjs` 1 个 PASS，两者退出码都是 0。
+  - 工单 09 的单元 4–6 改动钩子、runner 与调度器，落地后本项连同 Windows 两份 `.cjs` 重跑。结果：pending。
 - **加载行为对照。** 这一项依赖模型行为，测试替代不了。发布并完成两侧更新后，在新会话里核对：
   - Claude Code（WSL 与 Windows 各一次）：开场上下文里有判断卡；交一个接口定死的独立后端模块，看到判断行加 `codex` 派发；交一个前端小改，看到 `who=self` 的判断行，并且没有加载编排技能。
   - `claude -p` 会话：按工单 01 的结论，注入或不注入。
   - Grok Build：是否执行插件的 `SessionStart`；不执行时，按技能描述加载。
+  - 台账（工单 09）：两侧 `~/.fable-advisor/telemetry.jsonl` 出现 `session_start` 记录；跑一次 runner 后出现 `runner_receipt`，它的 `main_session_id` 等于主会话 id。
 
-  执行者：Claude Code 两项由主代理负责；`claude -p` 由主代理负责；Grok Build 由椰椰负责。结果：pending。
+  执行者：Claude Code 两项由主代理负责；`claude -p` 由主代理负责；台账一项由主代理负责；Grok Build 由椰椰负责。结果：pending。
+- **判断卡字符数基线（工单 09，ADR 0041 复盘口径表条件 0038-6）。** 工单 07 改版本字段时，记下 `plugin/skills/orchestration/delegation-card.md` 的字符数（按 `tests/test_session_start.py` 的计法），写在本项结果里。执行者：主代理。结果：pending。
 
 ## Comments
 
 - 2026-12-06 跨厂商独立评审验收（Gemini 4 Carbon High，范围 `76e64b5..ca1ff32`）：结论 `ACCEPT-WITH-REWORK`（3 项 `blocking`、5 组 `suggestion`；工单 03 宽检查分歧支持主代理保留规则）。问题清单已记入 [review.md](review.md)，待椰椰统一安排修复。
 - 2026-12-06 制度化追溯方案已确认记录（自动台账 `~/.fable-advisor/telemetry.jsonl`、现场打点 `flags.jsonl` 与正典复盘脚本，拟并入 `7.0.0` 同版发布）：按「先记录不动手」写入 [traceability-plan.md](traceability-plan.md)。
 - 2026-12-06 全量测试重跑（评审修复之后，`run-batch.mjs` 与测试有改动，`3049202` 的记录失效）：**passed**。WSL 13 个 `tests/test_*.py` 退出码都是 0，完整输出在 [evidence/full-tests-2026-12-06.log](evidence/full-tests-2026-12-06.log)。Windows 原生 Node 下 `tests/test_runner_lifecycle_windows.cjs` 6 个 PASS、`tests/test_batch_lifecycle_windows.cjs` 1 个 PASS，退出码都是 0（在 Windows 临时目录里的 `plugin/`、`tests/` 副本上跑，跑完已删除）。修复结果见 [review.md](review.md) 第六节。
+- 2026-12-06 按磁盘独立参照源划分委派边界已确认记录（无磁盘参照源的立源型文字由主代理亲写，立源落盘后再将镜像同步、多源说明书或模块实现委派车道，多源综合长文不低于 `crux` 或同模派发，本仓 `AGENTS.md` 同模范围扩至 `README.md` 与 `docs/manuals/**`）：按「先记录不动手」写入 [prose-delegation-plan.md](prose-delegation-plan.md)。

@@ -1,6 +1,6 @@
 # 0039 — 审查发现分阻断与建议两级、两轮封顶、按风险选验收强度；机械检查守住的规则从散文删减；契约写明要一起改的同类
 
-- **Status**: accepted（2026-12-05 椰椰选定；未发布，与 [ADR 0038](./0038-per-unit-delegation-judgment.md) 同版随 7.0.0 发布）
+- **Status**: accepted（2026-12-05 椰椰选定；未发布，与 [ADR 0038](./0038-per-unit-delegation-judgment.md) 同版随 7.0.0 发布；复盘条件 1–4 的数据来源与判定规则见 [ADR 0041](./0041-telemetry-and-audit.md)「复盘口径表」）
 - **Date**: 2026-12-05
 - **影响范围**:
   - `plugin/skills/orchestration/SKILL.md`：「Verification」（Tier 3、审查轮数）、「Rework tickets」、交付契约的 Objective / Files / Constraints 写法；以及删减清单列出的段落。
