@@ -66,7 +66,7 @@ fs.writeFileSync(manifest, JSON.stringify({contracts, max_parallel: 1, wide_chec
 async function run() {
   const child = spawn(process.execPath, ['--require', preload, batch, '--batch', manifest, '--cwd', cwd], {
     stdio: ['ignore', 'ignore', 'pipe'],
-    env: {...process.env, BATCH_EVENTS: events, BATCH_RUNNER_PID: runnerPid},
+    env: {...process.env, HOME: tmp, USERPROFILE: tmp, BATCH_EVENTS: events, BATCH_RUNNER_PID: runnerPid},
   });
   let stderr = '';
   child.stderr.on('data', (data) => stderr += data);

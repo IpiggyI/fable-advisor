@@ -1,4 +1,5 @@
 """Prune expired session files and inject the delegation card for non-SDK entrypoints."""
+from contextlib import suppress
 import hashlib
 import json
 import os
@@ -82,6 +83,8 @@ def prune(cwd):
 
 
 def main():
+    payload = None
+    card_status = "error"
     try:
         payload = json.loads(sys.stdin.buffer.read().decode("utf-8"))
         try:
@@ -94,6 +97,7 @@ def main():
 
         if os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk-"):
             print("{}")
+            card_status = "skipped"
             return
 
         plugin_root = Path(__file__).resolve().parents[1]
@@ -105,11 +109,31 @@ def main():
                 "additionalContext": card.replace("{plugin_root}", plugin_root.as_posix()),
             },
         }))
+        card_status = "injected"
     except Exception as exc:
         print("{}")
         print("fable-advisor SessionStart skipped: %s: %s" % (
             type(exc).__name__, ascii(str(exc)),
         ), file=sys.stderr)
+    finally:
+        try:
+            from telemetry import append_event
+
+            data = payload if isinstance(payload, dict) else {}
+            config_dir = os.environ.get("CLAUDE_CONFIG_DIR")
+            fields = {
+                key: data.get(key) if isinstance(data.get(key), str) else None
+                for key in ("session_id", "cwd", "source")
+            }
+            fields.update(
+                entrypoint=os.environ.get("CLAUDE_CODE_ENTRYPOINT"),
+                config_dir=Path(config_dir).name if config_dir is not None else "default",
+                card=card_status,
+            )
+            append_event("session_start", fields)
+        except (Exception, SystemExit):
+            with suppress(OSError):
+                os.write(2, b"fable-advisor telemetry append failed\n")
 
 
 if __name__ == "__main__":

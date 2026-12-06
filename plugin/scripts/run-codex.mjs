@@ -805,7 +805,34 @@ async function emitReceipt(state) {
   }
 
   process.stdout.write(json);
+  await recordReceipt(receipt);
   return receipt.error_class === "complete" ? 0 : 1;
+}
+
+async function recordReceipt(receipt) {
+  try {
+    const { appendEvent } = await import("./telemetry.mjs");
+    const {
+      spec_hash, cwd, codex_session_id, resumed_from, role, tier, basis, model_used,
+      effort, mode, error_class, started_at, finished_at, changed_files, verification, report,
+    } = receipt;
+    const fields = {
+      spec_hash, cwd, lane: "codex", lane_session_id: codex_session_id, resumed_from,
+      role, tier, basis: typeof basis?.kind === "string" ? basis.kind : null,
+      model_used, effort, mode, error_class, started_at, finished_at, changed_files,
+      verification_passed: verification.length ? verification.every(({ exit_code }) => exit_code === 0) : null,
+    };
+    if (mode === "report" && role === "advisor") {
+      fields.verdict = report.match(/\b(?:ACCEPT-WITH-REWORK|REJECT|ACCEPT)\b/)?.[0] ?? null;
+      const markers = report.matchAll(/^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\*\*|`|\[)?(blocking|suggestion)(?:\*\*|`|\]|[ \t]*:|[ \t]*$)/gim);
+      fields.blocking_count = 0;
+      fields.suggestion_count = 0;
+      for (const [, marker] of markers) fields[`${marker.toLowerCase()}_count`] += 1;
+    }
+    await appendEvent("runner_receipt", fields);
+  } catch {
+    diagnostic("telemetry append failed");
+  }
 }
 
 async function loadSpec(specPath, state) {

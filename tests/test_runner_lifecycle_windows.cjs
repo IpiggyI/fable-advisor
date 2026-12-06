@@ -72,7 +72,8 @@ async function run(killMode) {
   const pids = path.join(dir, 'pids');
   const started = Date.now();
   const child = spawn(process.execPath, [runner, '--spec', specPath, '--cwd', cwd], {
-    env:{...process.env, NODE_OPTIONS:'--require=' + preload, FIXTURE:fixture, PIDS:pids,
+    env:{...process.env, HOME:tmp, USERPROFILE:tmp,
+      NODE_OPTIONS:'--require=' + preload, FIXTURE:fixture, PIDS:pids,
          KILL_MODE:killMode},
     stdio:['ignore','pipe','pipe'],
   });

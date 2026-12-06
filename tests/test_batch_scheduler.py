@@ -119,7 +119,8 @@ class Batch:
         self.process = subprocess.Popen(
             ["node", str(self.scheduler), "--batch", self.manifest.name, "--cwd", str(self.cwd)],
             cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            env={**os.environ, "EVENTS": str(self.events_path), "CONTROLS": str(self.controls)},
+            env={**os.environ, "HOME": str(self.root), "USERPROFILE": str(self.root),
+                 "EVENTS": str(self.events_path), "CONTROLS": str(self.controls)},
         )
 
     def finish(self, status):
@@ -289,7 +290,8 @@ def case_marker(isolate):
         os.utime(marker, (old, old))
         wait_for(lambda: marker.stat().st_mtime > old + 180, "batch marker was not refreshed")
         gate = subprocess.run(["python3", str(GATE)], input=json.dumps({"cwd": str(fixture.cwd)}),
-                              capture_output=True, text=True)
+                              capture_output=True, text=True,
+                              env={**os.environ, "HOME": str(fixture.root), "USERPROFILE": str(fixture.root)})
         assert gate.returncode == 0, gate.stderr
         if isolate:
             worktree = fixture.cwd / ".fable-advisor/worktrees/job"
@@ -327,7 +329,8 @@ def case_marker_after_exit():
         time.sleep(0.5)
         assert not marker.exists(), "marker refreshed after its runner exited"
         gate = subprocess.run(["python3", str(GATE)], input=json.dumps({"cwd": str(fixture.cwd)}),
-                              capture_output=True, text=True)
+                              capture_output=True, text=True,
+                              env={**os.environ, "HOME": str(fixture.root), "USERPROFILE": str(fixture.root)})
         assert gate.returncode == 2, (gate.returncode, gate.stdout, gate.stderr)
         fixture.allow_finish("holder")
         receipt = fixture.finish("partial")

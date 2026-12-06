@@ -21,14 +21,15 @@ def run_hook(cwd, stdin_payload, extra_env=None):
         stdin_text = stdin_payload
     env = os.environ.copy()
     env.update(extra_env or {})
-    return subprocess.run(
-        [sys.executable, HOOK],
-        input=stdin_text,
-        capture_output=True,
-        encoding="utf-8",
-        env=env,
-        cwd=cwd,
-    )
+    with tempfile.TemporaryDirectory() as home:
+        return subprocess.run(
+            [sys.executable, HOOK],
+            input=stdin_text,
+            capture_output=True,
+            encoding="utf-8",
+            env={**env, "HOME": home, "USERPROFILE": home},
+            cwd=cwd,
+        )
 
 
 def write_pending_spec(tmpdir, name, content):

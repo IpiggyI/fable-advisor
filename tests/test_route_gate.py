@@ -81,14 +81,15 @@ def run_hook(payload, plugin_root, extra_env=None):
         text = json.dumps(payload)
     else:
         text = payload
-    return subprocess.run(
-        [sys.executable, HOOK],
-        input=text,
-        capture_output=True,
-        encoding="utf-8",
-        env=env,
-        cwd=plugin_root,
-    )
+    with tempfile.TemporaryDirectory() as home:
+        return subprocess.run(
+            [sys.executable, HOOK],
+            input=text,
+            capture_output=True,
+            encoding="utf-8",
+            env={**env, "HOME": home, "USERPROFILE": home},
+            cwd=plugin_root,
+        )
 
 
 def assert_allow(result):

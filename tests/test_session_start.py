@@ -30,7 +30,7 @@ def run_hook(payload=STARTUP, entrypoint="cli", plugin_root=PLUGIN_ROOT, extra_e
             [sys.executable, str(plugin_root / HOOK_PATH)],
             input=payload,
             capture_output=True,
-            env=env,
+            env={**env, "HOME": tmp, "USERPROFILE": tmp},
             cwd=tmp if cwd is None else cwd,
         )
 

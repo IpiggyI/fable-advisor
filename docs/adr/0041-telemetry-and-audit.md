@@ -45,7 +45,7 @@
 
 **每条记录都有的字段**：`v`；`event`；`ts`（UTC 的 ISO 8601，到毫秒，以 `Z` 结尾）；`plugin_version`（读插件根目录 `.claude-plugin/plugin.json` 的 `version`，读不到记 `null`）。
 
-**写入规则**：一条记录序列化为一行 JSON，以一次追加写入整行（含换行）。单行按 UTF-8 不超过 4,096 字节。超长时从列表字段的末尾截断（`changed_files`、`blocked_specs`、`contracts`、`wide_checks`），再截断长字符串（`reason`、`note`），并在 `truncated` 里列出被截断的字段名；不拆成多行。
+**写入规则**：一条记录序列化为一行 JSON，以一次追加写入整行（含换行）。单行按 UTF-8 不超过 4,096 字节。超长时从列表字段的末尾截断（`changed_files`、`blocked_specs`、`contracts`、`wide_checks`），再截断长字符串（先 `reason`、`note`，仍超长时按长度从长到短截断其余字符串字段，`event` 与 `ts` 除外），并在 `truncated` 里列出被截断的字段名；不拆成多行。
 
 | 事件 | 写入方 | 写入时机 | 字段 |
 |---|---|---|---|

@@ -8,6 +8,7 @@ session model. A tier above mainstay requires a basis of an allowed kind.
 Unreadable or unparseable stdin, profile, or agent file is a deny. Print a
 deny decision, or print nothing to allow.
 """
+from contextlib import suppress
 import json
 import os
 import re
@@ -503,13 +504,14 @@ def role_of_name(agent_name):
     return agent_name.split("-", 1)[0]
 
 
-def check_agent(data, env):
+def check_agent(data, env, target):
     tool_input = data.get("tool_input")
     if not isinstance(tool_input, dict):
         return "tool_input is missing"
     agent_name = role_pool_name(tool_input.get("subagent_type"))
     if agent_name is None:
         return None
+    target["subagent_type"] = tool_input["subagent_type"]
     parsed, route_err = classify_route(tool_input.get("prompt"))
     root = plugin_root(env)
     table, err = load_profile(root)
@@ -606,7 +608,7 @@ def target_reason(reason, dial):
     return "%s; target dial is %s" % (reason, dial)
 
 
-def check_send(data, env):
+def check_send(data, env, target):
     tool_input = data.get("tool_input")
     if not isinstance(tool_input, dict):
         return "tool_input is missing"
@@ -618,14 +620,18 @@ def check_send(data, env):
     meta_path = meta_path_for(data.get("transcript_path"), to)
     if meta_path is None or not os.path.isfile(meta_path):
         if AGENT_ID_RE.fullmatch(to):
+            target["subagent_type"] = None
             return "target record agent-%s.meta.json is missing" % to
         return None
+    target["subagent_type"] = None
     meta, err = read_meta(meta_path)
     if err:
         return err
     agent_name = role_pool_name(meta.get("agentType"))
     if agent_name is None:
+        target.clear()
         return None
+    target["subagent_type"] = meta["agentType"]
     root = plugin_root(env)
     table, err = load_profile(root)
     if err:
@@ -660,7 +666,7 @@ def check_send(data, env):
         parsed, role, dial, model, session_model, session_error, agent_name, table), dial)
 
 
-def evaluate(raw):
+def evaluate(raw, target):
     try:
         data = json.loads(raw)
     except json.JSONDecodeError:
@@ -669,10 +675,16 @@ def evaluate(raw):
         return "stdin is not a JSON object"
     tool = data.get("tool_name")
     if tool == "Agent":
-        return check_agent(data, os.environ)
-    if tool == "SendMessage":
-        return check_send(data, os.environ)
-    return None
+        check = check_agent
+    elif tool == "SendMessage":
+        check = check_send
+    else:
+        return None
+    try:
+        return check(data, os.environ, target)
+    finally:
+        if target:
+            target["payload"] = data
 
 
 def emit_deny(reason):
@@ -690,14 +702,34 @@ def emit_deny(reason):
 
 
 def main():
+    target = {}
     try:
         # The harness writes hook input as UTF-8; the locale encoding (GBK on a
         # Chinese Windows) mis-decodes it and breaks the JSON.
-        reason = evaluate(sys.stdin.buffer.read().decode("utf-8"))
+        reason = evaluate(sys.stdin.buffer.read().decode("utf-8"), target)
     except Exception as exc:
         reason = "unexpected error: %s" % exc
     if reason:
         emit_deny(reason)
+    if target:
+        try:
+            from telemetry import append_event
+
+            payload = target["payload"]
+            tool = payload["tool_name"]
+            session_id = payload.get("session_id")
+            route_key = "prompt" if tool == "Agent" else "message"
+            parsed, _ = classify_route(payload["tool_input"].get(route_key))
+            role, tier, dial, kind, _ = parsed or (None,) * 5
+            append_event("route_gate", {
+                "session_id": session_id if isinstance(session_id, str) else None,
+                "tool_name": tool, "subagent_type": target["subagent_type"],
+                "role": role, "tier": tier, "dial": dial, "basis": kind,
+                "decision": "deny" if reason else "allow", "reason": reason,
+            })
+        except (Exception, SystemExit):
+            with suppress(OSError):
+                os.write(2, b"fable-advisor telemetry append failed\n")
 
 
 if __name__ == "__main__":

@@ -75,13 +75,14 @@ def run_runner(runner, cwd, spec, path_dir, env_extra=None, *, pending=False, ti
     env["PATH"] = os.pathsep.join((str(path_dir), str(Path(sys.executable).parent)))
     if env_extra:
         env.update(env_extra)
-    result = subprocess.run(
-        [NODE, str(runner), "--spec", str(spec_path), "--cwd", str(cwd)],
-        capture_output=True,
-        text=True,
-        env=env,
-        timeout=timeout,
-    )
+    with tempfile.TemporaryDirectory() as home:
+        result = subprocess.run(
+            [NODE, str(runner), "--spec", str(spec_path), "--cwd", str(cwd)],
+            capture_output=True,
+            text=True,
+            env={**env, "HOME": home, "USERPROFILE": home},
+            timeout=timeout,
+        )
     receipt = None
     if result.stdout.strip():
         receipt = json.loads(result.stdout)
@@ -1016,6 +1017,8 @@ def case_interrupted_receipt_and_process_tree():
                 spec_path.write_bytes(raw)
                 env = os.environ.copy()
                 env.update({
+                    "HOME": tmp,
+                    "USERPROFILE": tmp,
                     "PATH": os.pathsep.join((str(bin_dir), str(Path(sys.executable).parent))),
                     "STREAM_MODE": mode,
                     "READY": str(ready),
