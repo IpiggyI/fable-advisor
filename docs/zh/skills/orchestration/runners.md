@@ -61,7 +61,7 @@ node "<plugin-root>/scripts/run-codex.mjs" --spec .fable-advisor/pending/<slug>.
 
 runner 工作期间，在 `.fable-advisor/running/<spec_hash>.json` 维护一个运行中标记（runner、pid、spec 路径、开始时间、阶段 `preparing | cli | verifying`、事件数、`session_id`），每 60 秒刷新一次。每次刷新同时向 stderr 写一行进度，例如 `[run-codex] running 4m00s; phase cli; 132 events; last event 0m12s ago`。runner 在它观察到的每条退出路径上都删除该标记；180 秒未刷新的标记属于已死的 runner。在标记仍新鲜的 spec 上启动的 runner 以状态 1 退出，不写 receipt，也不启动 CLI：同一份 spec 同一时间最多只有一个 runner。
 
-超时或中断停止 CLI 的进程树时，先发 SIGINT，让 CLI 收好会话记录；五秒宽限期过后再发 SIGKILL（Windows 上用 `taskkill`）；这条路径上的每一处等待都有自己的收尾期限。若诊断说明尚未观察到退出，恢复会话或派发另一个写入任务前，先确认并停止存活进程；失败 receipt 不证明进程树已清理。
+超时或中断会停止 CLI 的进程树。在 POSIX 上，runner 先发 SIGINT，让 CLI 收好会话记录；五秒宽限期过后再发 SIGKILL。在 Windows 上，它立即运行 `taskkill /T /F`，因此 CLI 没有机会收好会话记录。这条路径上的每一处等待都有自己的收尾期限。若诊断说明尚未观察到退出，恢复会话或派发另一个写入任务前，先确认并停止存活进程；失败 receipt 不证明进程树已清理。
 
 让 runner 自己跑完，总是比杀掉它更便宜。CLI 子进程以 detached 方式运行，处在它自己的进程组中。runner 捕获 SIGTERM 与 SIGINT，停止子进程树并写下一份 `interrupted` receipt；对 runner 的一次 SIGKILL 会留下 CLI 继续运行、继续改动仓库，且完全没有 receipt。
 
@@ -118,7 +118,7 @@ receipt 由机械强制执行：插件 Stop hook（**receipt gate**）在 `.fabl
 
 返工票是一份新的五部 pending 文件，携带 `resume_session_id` —— 被返工那次运行的 `codex_session_id`。runner 调用 `codex exec resume <id>`，因此车道保留它已经付过的上下文；receipt 记录 `resumed_from`，其 session id 等于被恢复的那个。Objective = 缺陷，Files = 原范围，Verification = 能覆盖失败用例和修复波及范围的最小可运行检查——里面不写修复方案（形态见 [SKILL.md](SKILL.md)）。返工票也失败时，归因决定（SKILL.md「升级」）：契约缺口在修正契约下保留 `resume_session_id`，以返工上限为限（SKILL.md「返工上限」）；能力失败则按 SKILL.md 升级梯升到下一档、新会话——省略 `resume_session_id`，并把原契约、先前车道的报告及其 receipt 交给接管契约。
 
-runner 检查续用窗口（SKILL.md「会话续用」；取值是路由档案「会话续用窗口」一节里 `codex lane` 那一条）。窗口从 `--cwd` 下 `codex_session_id` 等于被续接 id 的最新一份 receipt 的 `lane_finished_at` 算起。没有这样的 receipt，或已超出窗口时，spec 在 CLI 启动之前判为 `spec_invalid`，除非 `allow_stale_reuse_reason` 带有 SKILL.md「会话续用」要求的超窗说明。隔离批次契约的 receipt 会复制到主工作目录，所以在主工作目录里续接它。
+runner 检查续用窗口（SKILL.md「会话续用」；取值是路由档案「会话续用窗口」一节里 `codex lane` 那一条）。窗口从 `--cwd` 下 `codex_session_id` 等于被续接 id 的各份 receipt 中最晚的 `lane_finished_at` 算起；没有有效 `lane_finished_at` 时间戳的 receipt 不计入。没有这样的 receipt，或已超出窗口时，spec 在 CLI 启动之前判为 `spec_invalid`。`allow_stale_reuse_reason` 带有 SKILL.md「会话续用」要求的超窗说明的 spec 跳过这项检查；runner 只检查这份说明非空；它是否满足那些要求，仍由主代理判断。隔离批次契约的 receipt 会复制到主工作目录，所以在主工作目录里续接它。
 
 ## 报告模式
 
@@ -126,11 +126,11 @@ runner 检查续用窗口（SKILL.md「会话续用」；取值是路由档案�
 
 - CLI 以只读工具集运行；`files` 是读取范围，可为空；`verification` 可为空。
 - CLI 由报告前言交代，而不是 `worker` 前言。
-- 工作树无变更是正常结果，且为 `complete`；receipt 额外携带 `mode` 与 `report`（CLI 的最终消息，即车道的答案）。
+- 工作树无变更是正常结果，不是 `no_diff`；receipt 额外携带 `mode` 与 `report`（CLI 的最终消息，即车道的答案）。
 - 开跑前干净、跑完后脏的工作树是错误类 `unexpected_diff`，绝不是 `complete`：只读角色写了文件是失败，不是彩头。当 `dirty_baseline` 为 `true` 时不判 `unexpected_diff`；`empty_report` 与 `complete` 的判定照常，`changed_files` 仍记录运行后的观察值。此时只读工具集是唯一防线。
 - 运行后的 `git status` 失败在报告模式下不是 `git_status_failed`。`dirty_baseline` 保持开跑前那次检查的记录（那次也失败时为 `null`，例如没有 git 仓库的树）。`empty_report` 与 `complete` 照常判定。只读工具集是写保护。
 - 收集到的报告文本为空或仅空白，是错误类 `empty_report`，绝不是 `complete`：只读角色什么都没说，就还没有作答。pending spec 保留。git 不可用时这条仍然成立。
-- 报告模式下的优先级：先 `unexpected_diff`（车道弄脏的树），再 `empty_report`，然后 `complete`。`git_status_failed` 不在此列。
+- 报告模式下的优先级：先 `unexpected_diff`（车道弄脏的树），再 `verification_failed`（列出的某条检查失败），再 `empty_report`，然后 `complete`。`git_status_failed` 不在此列。
 - receipt gate 照常适用：没有 `complete` receipt 的 report-mode pending spec 与其他任何 pending 一样阻塞会话。
 
 pending/receipt 流程、等待协议和 `resume_session_id` 与 implement 模式相同。
@@ -182,7 +182,7 @@ node "<plugin-root>/scripts/run-batch.mjs" --batch ".fable-advisor/batches/<批�
 
 只有全部契约 `complete` 且全部宽检查 `passed` 时，退出码才为 0；有一项宽检查 `skipped`，批次就是 `partial`。
 
-**receipt gate。** 批次运行期间，每份排队中或运行中的契约在主工作目录里都有新鲜的运行中标记，所以本轮可以结束，调度器退出时宿主会唤醒会话。调度器开始时发现某份契约的 spec 已有新鲜的运行中标记，就记为 `marker_conflict`：这份契约不运行，它的 pending spec 保留，已有的标记属于持有它的 runner。调度器退出后，没有 `complete` receipt 的契约仍留着 pending spec；一旦没有新鲜标记覆盖它，receipt gate 就阻止结束，直到主代理处理它。
+**receipt gate。** 批次运行期间，调度器在主工作目录里为每份排队中的契约刷新一个运行中标记。非隔离契约的 runner 启动前一刻，调度器删除那个标记；runner 的 spec 通过校验后，runner 取得自己的标记，`spec_invalid` 的 runner 不取标记。隔离契约的标记一直归调度器，直到它的 runner 退出。新鲜标记允许本轮结束，调度器退出时宿主会唤醒会话；结束请求落在 runner 取得标记之前的短暂间隙里时，会被阻止一次，批次运行期间再次结束本轮即可成功。调度器开始时发现某份契约的 spec 已有新鲜的运行中标记，就记为 `marker_conflict`：这份契约不运行，它的 pending spec 保留，已有的标记属于持有它的 runner。调度器退出后，没有 `complete` receipt 的契约仍留着 pending spec；一旦没有新鲜标记覆盖它，receipt gate 就阻止结束，直到主代理处理它。
 
 **中断。** 收到 SIGINT 或 SIGTERM 时，调度器向它的 runner 转发 SIGINT，runner 按第 3 节停止各自的 CLI；调度器停止正在运行的宽检查，不再启动新契约，并写 `interrupted` 批次 receipt。
 

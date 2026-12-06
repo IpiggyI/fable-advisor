@@ -13,8 +13,8 @@ ORCHESTRATION = os.path.join(REPO_ROOT, "plugin", "skills", "orchestration")
 
 CAPS = {
     "SKILL.md": 30500,
-    "runners.md": 29100,
-    "lanes-claude-code.md": 6900,
+    "runners.md": 29900,
+    "lanes-claude-code.md": 7200,
     "routing-profile.md": 5200,
 }
 

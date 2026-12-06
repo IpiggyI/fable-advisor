@@ -1,6 +1,6 @@
 # 10 — 姿态退役、残留清理与文字精简（并入 7.0.0）
 
-Status: ready-for-agent
+Status: ready-for-human
 
 上游：[review.md](../review.md) 第九节（2026-12-06 椰椰确认的合并定案，唯一对账基准）、第七节与第八节（条目来源）；[ADR 0043](../../../docs/adr/0043-posture-retirement-and-code-over-prose.md)。椰椰 2026-12-06 的指令：按第九节第 4 小节第 1–5 步推进；全部测试与插件内部第 3 层复核通过后停下，交跨厂商会话终验；不重写 `docs/manuals/7.0.0.html`，不推送。
 
@@ -61,7 +61,18 @@ Status: ready-for-agent
 - Windows 原生 Node：`tests/test_runner_lifecycle_windows.cjs`、`tests/test_batch_lifecycle_windows.cjs`，U7：**passed**（2026-12-06，Node v24.19.0，从 WSL 经 `cmd.exe` 在 Windows 临时目录的 `plugin/`、`tests/` 副本上跑，两份退出码都是 0；代码基线 5a3a26e，其后只改 md 与新增 `tests/test_context_budget.py`，副本已删）。
 - 插件内部第 3 层复核，U7（最多两轮）：GPT 写的 C1 代码由 Claude `advisor` 审；主代理写的英文散文由 `codex` 车道报告模式的 GPT `advisor` 审。
   - C1 代码，第 1 轮（`advisor-md`，`opus-5-5[medium]`，读 5a3a26e 的差异、契约与车道回执）：**ACCEPT**，无阻断项，3 条建议。(1) CLI 以退出码 0 退出且没有事件时也判 `preparation_stalled`，原因文案却说到了 30 秒准备上限：已核实成立，主代理改为「emitted no event before it exited or reached the 30-second preparation cap」，并在 `test_runner_contract.py` 的静默退出用例里断言原因文案；换回旧文案时该断言失败。(2) 批次回执里 `wide_checks[].reason` 由「invalid batch」改为完整校验信息：没有代码读它，内容更具体，保留。(3) 路由行模板 `ref=<non-empty reference>` 含空格、不能原样粘贴：路由行的 `ref` 一直读到行尾，空格合法，模板本来就要替换，不改。
-  - 英文散文：pending。
+  - 英文散文，第 1 轮（`codex` 车道报告模式，`gpt-6.2-sol[medium]`，会话 `01a24ca2-7bc2-77d1-b57f-bc57245f4857`，读 `43dd313..6fb710c` 的英文正文差异；回执 `complete`）：**REJECT**，8 条标为阻断。主代理逐条对照代码核实：
+    1. `runners.md` 引用 SKILL.md "Escalation"，标签实为「Escalation — the ladder」：降为建议，不改。引文能唯一定位标签，C1 的 `next_action` 固定文案用同一写法。
+    2. 续用窗口段没写「没有 `lane_finished_at` 的回执不算」，也没写 runner 只查说明非空：成立（D2 新写），已补。
+    3. 报告模式优先级漏了 `verification_failed`（`run-codex.mjs` 在 `unexpected_diff` 之后先判它）：成立（7.0.0 之前的文字），已补，并把「未改动的工作树是 `complete`」改为「不是 `no_diff`」。
+    4. 超时与中断的停止路径：Windows 直接 `taskkill /T /F`，没有 SIGINT 与 5 秒宽限：成立（之前的文字），已分 POSIX 与 Windows 写。
+    5. 批次回执门段说「每个排队或运行中的契约都有新鲜标记」：成立。D1 压缩时删掉了标记交接的说明，现补回：非隔离契约的 runner 启动时以自己的标记替换调度器的，隔离契约的标记在 runner 退出前一直归调度器。
+    6. 路由门引言说拒绝信息给出修正后的路由行，而路由档案不可读时只给恢复指引：成立（D2 新写），改为「路由错误时给出……」。
+    7. 规则 3 没写同模派发跳过单元格检查：成立（之前的文字），加「除规则 5 的 `same-model` 外」。
+    8. 规则 7 说「其他会话不检查」，而形如 agentId、本会话没有记录的目标会被拒绝：成立。D2 压缩时删掉了这一句，现补回。
+  - 英文散文，第 2 轮（同一会话续接，只审第 1 轮修正的差异；回执 `complete`）：**REJECT**，3 条阻断，主代理核实都成立，都是措辞精度：(A) 续用窗口段还要写明时间戳无效的回执也不算，以及填了 `allow_stale_reuse_reason` 时整个检查跳过；(B) 批次标记交接：调度器先删标记再启动 runner，runner 规格校验通过后才取得标记，`spec_invalid` 时不取得，中间的短暂空档里停止会被阻断一次；(C) 路由门引言：读不到档位时模板按 `mainstay` 给出，派发的型号与 agent 文件推出的拨盘不在该格时，只改路由行仍会被拒绝。三处由主代理按代码改写。两轮上限已用完，没有开第三轮：这三处修正与全部改动一起交跨厂商会话终验。第 1 轮第 1 条（"Escalation" 引文）作为建议保留不改。
+- WSL 全量测试，第 3 层两轮修正之后：**passed**（2026-12-06，14 个退出码都是 0）。两轮修正只改 md 与上限表，没有改代码，Windows 两份 `.cjs` 的结果仍有效。
+- 上下文预算上限：第 1、2 轮的修正给 `runners.md`、`lanes-claude-code.md` 加了字。ADR 0043 决策 10 规定上限取「D2 定稿后的实测值加少量余量」，复核修正属于定稿，所以按最终实测重设：`runners.md` 28,956 字符，上限 29,900；`lanes-claude-code.md` 6,981 字符，上限 7,200；`SKILL.md`（29,545，上限 30,500）与 `routing-profile.md`（4,992，上限 5,200）不变。
 
 ## Comments
 
@@ -70,4 +81,4 @@ Status: ready-for-agent
 - 2026-12-06 U5（主代理）：E1 结果见 [../rule-frequency.md](../rule-frequency.md)。阈值在统计前定为「2 个及以下会话」。很少触发的两段：竞速两份填充、交接车道声明（都是 0 个会话）。
 - 2026-12-06 U4（`codex` 车道，`gpt-6.2-sol[medium]`，会话 `01a24c8f-f266-7872-a755-a9edf65ada78`，按会话治理插件 6.7.0 的 runner 运行）：回执 `verification_failed`，8 条验证里 7 条通过；`tests/test_telemetry.py` 断言旧的拒绝文案失败。原因是契约缺口：C1-1 改了拒绝文案，而该测试不在 Files 里；`tests/test_runner_lifecycle_windows.cjs` 被契约列为保留项，它的夹具仍用旧标题 `## Tiers and choosing inside a cell` 与 `explorer` 报告角色。第 1 层验收：逐条核对标准 1–7 与 11 个文件的差异，全部满足；改动没有碰进程、信号、管道与计时器。三处夹具各一行，上下文已在主线程，由主代理作为新单元修补（`test_telemetry.py:182` 期望文案；`.cjs:61` 标题改为 `## Claude Code candidates`；`.cjs:68` 角色改为 `advisor`）。合入主工作区后 8 条验证全部通过。Windows 两份 `.cjs` 留给 U7。
 - 2026-12-06 U6 英文（主代理）：按 ADR 0043 决策 3 与 E1 表裁减。竞速两份填充移进新文件 `race.md`，`SKILL.md`「Parallelism」留一行指针；交接车道声明并入车道表那一行与 `handoff-lane.md` 首段；`SKILL.md`「Session reuse」的超窗例外压缩，并写明 codex 车道把说明填进 `allow_stale_reuse_reason`。`runners.md`：spec 键表加 `allow_stale_reuse_reason`，回执键表加 `reason`、`next_action`；`no_diff` 与 `git_status_failed` 一段、`idle_timeout` 与 `timeout` 一段删去（处置由 `next_action` 给出；报告模式的 `git_status_failed` 规则「Report mode」已有）；「Rework tickets」第二段改为 runner 的窗口检查；报告模式写明 runner 拒绝其他角色。`lanes-claude-code.md`：effort 机制几段删去（第 3 行与路由门规则 6 已覆盖），路由门 8 条规则按新的拒绝信息压缩。字符数（D1 后到 D2 后）：`SKILL.md` 29,737 → 29,545，`runners.md` 29,237 → 28,162，`lanes-claude-code.md` 9,616 → 6,685。`tests/test_context_budget.py` 的上限取实测值加约 3%；人为撑大 `lanes-claude-code.md` 时该测试失败，复原后通过。spec 的判断卡字符记录改为 2,981。
-
+- 2026-12-06 交接（主代理）：第九节第 1 至 5 步完成，提交 3075cc7、77ea710、5a3a26e、326a25d、6fb710c 与第 3 层修正提交。下一步是第 6 步：跨厂商会话终验，由椰椰转交；终验通过后再按第九节处理说明书重写（另起小工单）、版本发布与推送。没有重写 `docs/manuals/7.0.0.html`，没有推送。
