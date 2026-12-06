@@ -85,7 +85,7 @@ Status: ready-for-agent
   - 台账（工单 09）：两侧 `~/.fable-advisor/telemetry.jsonl` 出现 `session_start` 记录；跑一次 runner 后出现 `runner_receipt`，它的 `main_session_id` 等于主会话 id。
 
   执行者：Claude Code 两项由主代理负责；`claude -p` 由主代理负责；台账一项由主代理负责；Grok Build 由椰椰负责。结果：pending。
-- **判断卡字符数基线（工单 09，ADR 0041 复盘口径表条件 0038-6）。** 工单 07 改版本字段时，记下 `plugin/skills/orchestration/delegation-card.md` 的字符数（按 `tests/test_session_start.py` 的计法），写在本项结果里。执行者：主代理。结果：pending。
+- **判断卡字符数基线（工单 09，ADR 0041 复盘口径表条件 0038-6）。** 工单 07 改版本字段时，记下 `plugin/skills/orchestration/delegation-card.md` 的字符数（按 `tests/test_session_start.py` 的计法），写在本项结果里。执行者：主代理。结果：**2,995 字符**（2026-12-06，发布前，判断卡最后改动于 `6663db0`，按 `tests/test_session_start.py:185` 的 `len(read_text())` 计）。发布前判断卡若再改，重记。
 
 ## Comments
 
