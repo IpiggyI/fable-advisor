@@ -37,7 +37,13 @@ This repo declares no standing posture. The main agent judges each work unit by 
 - Deliverables (only through a `worker` under a declared "orchestrate throughout"): `plugin/**`, `tests/**`, `scripts/**`, `README.md`, `docs/zh/**`, `docs/manuals/**`.
 - Coordination artifacts (main agent may write): `.scratch/**`, `docs/adr/**`, `CONTEXT.md`, `AGENTS.md`, `CLAUDE.md`, `docs/agents/**`, `docs/upstream-sync/**`, `.agent-discuss/**`, `.fable-advisor/**`, and the two version fields named in `docs/agents/plugin-release.md`.
 
-Whenever the doctrine prose under `plugin/skills/**` (except `routing-profile.md`) and `plugin/agents/**` is delegated, it goes through same-model dispatch. The artifact class triggers it, not how central the text feels. The routing profile records the user's declared values, so a profile edit goes through an ordinary `worker`.
+Whenever the doctrine prose under `plugin/skills/**` (except `routing-profile.md`) and `plugin/agents/**`, `README.md`, `docs/manuals/**` or `docs/zh/**` (except the `routing-profile.md` twin) is delegated, it goes through same-model dispatch. The artifact class triggers it, not how central the text feels, and in this repo it overrides the usual tier [ADR 0040](docs/adr/0040-prose-delegation-by-on-disk-reference.md) decision 4 gives a one-to-one sourced sync. The routing profile records the user's declared values, so a profile edit and its twin go through an ordinary `worker`. Prose with no on-disk reference stays with the main agent unless "orchestrate throughout" is declared (ADR 0040 decision 2).
+
+### Telemetry audit
+
+`scripts/audit-telemetry.py` reports the review conditions of ADR 0038 and ADR 0039 from both sides' `~/.fable-advisor/telemetry.jsonl`, `~/.fable-advisor/flags.jsonl` and Claude Code transcripts, by the criteria table in [ADR 0041](docs/adr/0041-telemetry-and-audit.md). Pass every side's home with a repeated `--home`, and map config directories to plans with `--plan`.
+
+The telemetry and flag files hold working directories and changed file paths from client projects: they stay in each home directory and never enter this repo. Audit output written into the repo uses `--redact`. Redaction replaces paths, not prose: user prompts, flag notes and judgment lines print verbatim, so read the redacted output before committing it.
 
 ### Chinese mirror of runtime docs
 

@@ -73,7 +73,11 @@ Status: ready-for-agent
 - **全量测试。** 命令：`for t in tests/test_*.py; do python3 "$t" || echo "FAIL $t"; done`，以及 Windows 侧的 `node tests/test_runner_lifecycle_windows.cjs`。覆盖工单 01–06；执行者：主代理；时点：01–06 全部验收之后、工单 07 之前。结果：**passed**（2026-12-05，提交 `3049202`）。
   - WSL：全部 13 个 `tests/test_*.py` 都通过。第一次全量跑时，`test_runner_lifecycle.py` 的 `pipes: codex drain` 失败一次：那份回执的 `finished_at`（18:15:38.446）早于 `started_at`（18:15:38.682），是墙钟回拨。本任务没改 runner 代码，也没改这个测试（`git diff 76e64b5 HEAD` 对两者为空）。单独复跑一次，30 个 PASS，退出码 0。另外，`test_runner_contract.py` 的 `idle diagnostic` 在实施期间间歇失败过三次（工单 04、02 记录），这次全量跑 25/25 通过。这两处都是先前就有的时间类间歇失败，不归因于本批。
   - Windows：原生 Node 下，`tests/test_runner_lifecycle_windows.cjs` 6 个 PASS，`tests/test_batch_lifecycle_windows.cjs` 1 个 PASS，两者退出码都是 0。
-  - 工单 09 的单元 4–6 改动钩子、runner 与调度器，落地后本项连同 Windows 两份 `.cjs` 重跑。结果：pending。
+  - 工单 09 的单元 4–6 改动钩子、runner 与调度器，落地后本项连同 Windows 两份 `.cjs` 重跑。结果：**passed**（2026-12-06，单元 4、7 提交前的工作树）。
+    - WSL：13 个 `tests/test_*.py` 全部通过（含新增的 `test_flag.py`、`test_telemetry.py`、`test_audit_telemetry.py`）。
+    - Windows 原生 Node：两份 `.cjs` 都是 PASS。
+    - Windows `py`（经 `\\wsl.localhost` 路径）：`test_telemetry.py` 9 个、`test_flag.py` 8 个、`test_route_gate.py` 45 个、`test_receipt_gate.py` 12 个都通过。`test_telemetry.py` 起初 9 个用例出错，原因是测试把 Windows 路径放进 `NODE_OPTIONS` 的双引号里，Node 把反斜杠当转义符，预载脚本加载失败；改为正斜杠路径后通过。`test_session_start.py` 的 GBK 用例、`test_runner_contract.py`（2/24 通过）和 `test_batch_scheduler.py` 在基线 `63719a7` 上同样失败，失败用例相同，原因是 Windows 缺 `git` 与 `true`、控制台为 GBK，不归因于本批。
+    - 两侧真实 home 下都没有 `~/.fable-advisor/telemetry.jsonl`，测试没有写入真实台账。
 - **加载行为对照。** 这一项依赖模型行为，测试替代不了。发布并完成两侧更新后，在新会话里核对：
   - Claude Code（WSL 与 Windows 各一次）：开场上下文里有判断卡；交一个接口定死的独立后端模块，看到判断行加 `codex` 派发；交一个前端小改，看到 `who=self` 的判断行，并且没有加载编排技能。
   - `claude -p` 会话：按工单 01 的结论，注入或不注入。

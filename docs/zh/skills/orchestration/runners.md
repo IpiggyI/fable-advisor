@@ -118,6 +118,12 @@ SessionStart 钩子删除 `.fable-advisor/` 下超过 7 天的 receipt、核验�
 
 receipt 由机械强制执行：插件 Stop hook（**receipt gate**）在 `.fable-advisor/pending/` 下任何 spec 缺少 `complete` receipt、且没有新鲜运行中标记时阻止结束。新鲜标记允许本轮结束，因为后台 runner 退出时宿主会唤醒会话。若你放弃或改道一项 pending 任务，删除其 pending 文件并显式说明——绝不让 gate 成为唯一知情者。gate 强制的是 receipt 的存在；其内容仍由你裁决。
 
+### 台账记录
+
+写出 receipt 之后，runner 向家目录的 `~/.fable-advisor/telemetry.jsonl` 追加一行 `runner_receipt`：契约哈希、工作目录、车道会话 id 与 `resumed_from`、路由（依据只记种类，从不记 `ref`）、`model_used` 与 `effort`、`mode`、`error_class`、起止时间、`changed_files`，以及验证命令是否全部通过；报告模式的 `advisor` 另记裁决与 `blocking`、`suggestion` 的条数。这一行从不包含契约正文、命令输出或报告正文。
+
+记录里的 `main_session_id` 取环境变量 `CLAUDE_CODE_SESSION_ID`。Claude Code 在它的 Bash 工具和 `!` 命令的环境里把这个变量设为会话 id，嵌套启动的 `claude` 或 `claude -p` 会设成自己的 id；所以从某个会话的 Bash 调用启动的 runner 带的是那个会话的 id，在 Claude Code 之外启动的记为 `null`。目标仓库的 `.fable-advisor/receipts/` 被删除后，这条记录仍在。台账出错从不改变 receipt、它的错误类或 runner 的退出状态；runner 最多向 stderr 写一行诊断。
+
 ## 返工票
 
 返工票是一份新的五部 pending 文件，携带 `resume_session_id` —— 被返工那次运行的 `codex_session_id`。runner 调用 `codex exec resume <id>`，因此车道保留它已经付过的上下文；receipt 记录 `resumed_from`，其 session id 等于被恢复的那个。Objective = 缺陷，Files = 原范围，Verification = 能覆盖失败用例和修复波及范围的最小可运行检查——里面不写修复方案（形态见 [SKILL.md](SKILL.md)）。返工票也失败时，归因决定（SKILL.md「升级」）：契约缺口在修正契约下保留 `resume_session_id`，以返工上限为限（SKILL.md「会话续用」）；能力失败则按 SKILL.md 升级梯升到下一档、新会话——省略 `resume_session_id`，并把原契约、先前车道的报告及其 receipt 交给接管契约。
@@ -189,6 +195,8 @@ node "<plugin-root>/scripts/run-batch.mjs" --batch ".fable-advisor/batches/<批�
 **receipt gate。** 批次运行期间，调度器在主工作目录里为每份排队中的契约刷新运行中标记。非隔离契约的 runner 启动之前，调度器删除这份标记，由 runner 自己维护标记。隔离契约的标记一直刷新到它的 runner 退出；此后标记留在磁盘上、不再刷新，直到 receipt 复制回来为止。新鲜标记允许本轮结束，调度器退出时宿主会唤醒会话。调度器开始时发现某份契约的 spec 已有新鲜的运行中标记，就记为 `marker_conflict`：这份契约不运行，它的 pending spec 保留，已有的标记属于持有它的 runner。调度器退出后，没有 `complete` receipt 的契约仍留着 pending spec；一旦没有新鲜标记覆盖它，receipt gate 就阻止结束，直到主代理处理它。
 
 **中断。** 收到 SIGINT 或 SIGTERM 时，调度器向它的 runner 转发 SIGINT，runner 按第 3 节停止各自的 CLI；调度器停止正在运行的宽检查，不再启动新契约，并写 `interrupted` 批次 receipt。
+
+**台账。** 写出批次 receipt 之后，调度器向 `~/.fable-advisor/telemetry.jsonl` 追加一行 `batch_receipt`：批次名、`status`、每份契约的 `id` 与 `error_class`、每项宽检查的 `name` 与 `status`。它的 `main_session_id` 与 runner 的规则相同（第 4 节「台账记录」）；它启动的 runner 继承它的环境，所以这些记录带同一个 id。台账出错从不改变批次 receipt 或退出码。
 
 **验收。** 批次 receipt 与每份 runner receipt 都只是各自契约的证据。每份契约的验收仍归主代理（第 4 节），把隔离契约的 diff 从工作树合并过来也归主代理。
 

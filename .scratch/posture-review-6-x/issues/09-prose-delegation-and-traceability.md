@@ -1,6 +1,6 @@
 # 09 — 文字类改动的委派边界与制度化追溯（并入 7.0.0）
 
-Status: ready-for-agent
+Status: resolved
 
 上游：[spec](../spec.md)。设计记录：[prose-delegation-plan.md](../prose-delegation-plan.md)、[traceability-plan.md](../traceability-plan.md)（含第四节「评审修订」）。两份设计记录尚未入库，工作树和别的克隆里没有它们，所以本工单内联全部有约束力的内容；设计记录只作背景，两者冲突时以本工单为准。本工单基于提交 `262a06c`：[ADR 0042](../../../docs/adr/0042-drop-grok-cursor-prune-codex-window.md) 已删除 grok 车道，runner 只剩 `run-codex.mjs`。工单 07（发布）依赖本工单验收通过。
 
@@ -183,3 +183,15 @@ Status: ready-for-agent
 ## Comments
 
 - 2026-12-06 单元 3 第 3 层验收（插件 `advisor`，`codex` 车道报告模式，`gpt-6.2-sol[medium]`，会话 `01a24c14`）。第 1 轮 `ACCEPT-WITH-REWORK`：已改「独立」参照源（只改 `SKILL.md`，判断卡按验收标准 1 的原句）、「全程编排」触发条件、`rescue` 不接受 `key-difficulty`、协调件仍由主代理写、关键规则须跨厂商验收；判为不阻断的：删去 `pages`（页面属于 UI），以及中英「写出计划」的重新判断时点差异（基线已有）。第 2 轮 `REJECT`，剩两项：档位应为「不低于 `crux`」；ADR 0040 决策 2 未写明协调件除外。两轮已满，椰椰选择按两项改、不再送审；已改 `SKILL.md`、孪生、ADR 0040 决策 2 与本工单 A2。
+- 2026-12-06 单元 5（主代理自写）：`plugin/scripts/flag.py` 与 `tests/test_flag.py` 8 个用例，WSL 与 Windows `py` 都通过；随单元 3 提交于 `6663db0`。
+- 2026-12-06 单元 6（`codex` 车道 `worker`，`gpt-6.2-sol[medium]`）：第 1 层验收通过，并用两侧真实数据加 `--redact` 跑过一次，输出无路径泄漏；提交于 `612f773`。记为 `suggestion`、未返工的两项：
+  - `NotebookEdit` 的行数按单元格计，与文本编辑的计法不同。
+  - 只出现在自由文本里、带空格的路径不在脱敏范围内（`AGENTS.md`「Telemetry audit」与 `README.md` 已写明输出提交前要读一遍）。
+- 2026-12-06 单元 4（`codex` 车道 `worker`，`gpt-6.2-sol[medium]`，会话 `01a24c11`）：返工 1 次，阻断项是台账模块导入失败或写入后的代码抛错时，路由门会放行（fail open）；返工后加了导入失败的回归测试。第 3 层验收（`claude` 车道插件 `advisor`，`opus-5-5[medium]`）结论 `ACCEPT`，5 项 `suggestion` 未返工：
+  1. `receipt-gate.py:58-60`：spec 读不出时，照样阻断，但 `blocked_specs` 为空。
+  2. 截断会波及 `reason`、`note` 以外的字符串字段；规则已写进 ADR 0041「事件格式」。
+  3. `CLAUDE_CONFIG_DIR` 为空字符串时，`config_dir` 记为 `""`。
+  4. `check_send` 在设置 `target` 之前抛错时，不写记录。
+  5. 回执门在删除 pending 之前写台账。
+- 2026-12-06 批次检查的全量测试中，`tests/test_telemetry.py` 在 Windows `py` 下 9 个用例出错。原因是 `NODE_OPTIONS` 双引号里的 Windows 路径反斜杠被 Node 当成转义符；主代理改为 `preload.as_posix()`，两侧都通过。其余 Windows `py` 失败与基线 `63719a7` 相同，详见 spec「Batch checks」。
+- 2026-12-06 单元 7（主代理自写）：`README.md`、`runners.md` 与孪生、`AGENTS.md`；`test_shipped_wording.py`、`test_zh_mirror.py` 通过。本工单单元 1–7 完成。spec「Batch checks」中的「加载行为对照」台账一项和「判断卡字符数基线」随工单 07 发布执行，仍为 pending。
