@@ -179,7 +179,8 @@ class Telemetry(unittest.TestCase):
         self.assert_record(send, "route_gate", tool_name="SendMessage", **fields)
         self.assert_record(unresolved, "route_gate", session_id="sess", tool_name="SendMessage",
                            subagent_type=None, role=None, tier=None, dial=None, basis=None,
-                           decision="deny", reason=f"target record agent-{target}.meta.json is missing")
+                           decision="deny", reason=f"target record agent-{target}.meta.json is missing; "
+                           "use an active agent id in to or dispatch a fresh agent")
 
     def test_receipt_gate(self):
         payload = {"session_id": "hook-session", "cwd": str(self.cwd)}

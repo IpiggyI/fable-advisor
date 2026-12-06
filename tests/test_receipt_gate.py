@@ -88,12 +88,17 @@ def case_2_complete_receipt():
 
 def case_3_no_receipt_blocks():
     """pending spec without receipt, stop_hook_active absent → exit 2, stderr names spec"""
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(prefix="receipt gate ") as tmp:
         write_pending_spec(tmp, "orphan.json", b'{"task":"orphan"}')
-        r = run_hook(tmp, {"cwd": tmp})
+        r = run_hook(REPO_ROOT, {"cwd": tmp}, {"CLAUDE_PLUGIN_ROOT": "wrong root"})
         assert r.returncode == 2, "expected exit 2, got %s" % r.returncode
         assert r.stderr, "expected non-empty stderr"
         assert "orphan.json" in r.stderr, "stderr should name the spec: %r" % r.stderr
+        runner = os.path.join(REPO_ROOT, "plugin", "scripts", "run-codex.mjs").replace("\\", "\\\\")
+        cwd = tmp.replace("\\", "\\\\")
+        assert r.stderr.split("`")[1::2] == [
+            'node "%s" --spec .fable-advisor/pending/orphan.json --cwd "%s"' % (runner, cwd)
+        ], r.stderr
         assert (
             "If you finish the contract yourself, delete the pending spec file, tell the user, "
             "and run the contract's Verification yourself."

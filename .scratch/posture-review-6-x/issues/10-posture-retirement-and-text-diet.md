@@ -65,5 +65,5 @@ Status: ready-for-agent
 
 - 2026-12-06 U2（主代理）：英文正文按第九节第 3 小节 (1) 与上方逐行核对表改完，21 个文件。判断卡 2,995 降到 2,981 字符。
 - 2026-12-06 U3（同模派发，`opus-5-5[high]`）：18 份孪生与 `README.md` 同步，第 1 层验收通过（抽查「声明」一节与 README 全部改动行；`test_zh_mirror` 19/19、`test_shipped_wording` 54/54；孪生里没有「姿态」「架构师」）。`README.md:141` 升级说明里描述 v5、v6 旧行为的两处 posture 保留，它们属于变更记录。删 Effort 段留下的双空行（英文与孪生各 10 个 agent 文件）由主代理当作局部修补收掉。
-- 2026-12-06 U5（主代理）：E1 结果见 [../rule-frequency.md](../rule-frequency.md)。阈值在统计前定为「2 个及以下会话」。很少触发的两段：竞速两份填充、交接车道声明（都是 0 个会话）。
+- 2026-12-06 U4（`codex` 车道，`gpt-6.2-sol[medium]`，会话 `01a24c8f-f266-7872-a755-a9edf65ada78`，按会话治理插件 6.7.0 的 runner 运行）：回执 `verification_failed`，8 条验证里 7 条通过；`tests/test_telemetry.py` 断言旧的拒绝文案失败。原因是契约缺口：C1-1 改了拒绝文案，而该测试不在 Files 里；`tests/test_runner_lifecycle_windows.cjs` 被契约列为保留项，它的夹具仍用旧标题 `## Tiers and choosing inside a cell` 与 `explorer` 报告角色。第 1 层验收：逐条核对标准 1–7 与 11 个文件的差异，全部满足；改动没有碰进程、信号、管道与计时器。三处夹具各一行，上下文已在主线程，由主代理作为新单元修补（`test_telemetry.py:182` 期望文案；`.cjs:61` 标题改为 `## Claude Code candidates`；`.cjs:68` 角色改为 `advisor`）。合入主工作区后 8 条验证全部通过。Windows 两份 `.cjs` 留给 U7。 [../rule-frequency.md](../rule-frequency.md)。阈值在统计前定为「2 个及以下会话」。很少触发的两段：竞速两份填充、交接车道声明（都是 0 个会话）。
 

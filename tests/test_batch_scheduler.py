@@ -222,6 +222,9 @@ def case_invalid(kind):
         fixture.start(max_parallel=0 if kind == "limit" else None)
         result = fixture.finish("batch_invalid")
         assert result["reason"] and fixture.events() == [], result
+        if kind == "cycle":
+            assert "dependency cycle: a, b" in result["reason"], result
+            assert "remove a needs entry on each cycle" in result["reason"], result
         if kind == "covers_isolated":
             assert "covers isolated contract a" in result["reason"], result
         assert [row["id"] for row in result["contracts"]] == ["a", "b"], result

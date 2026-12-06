@@ -180,6 +180,28 @@ def add_cells(checks, label, table, error, section, expected):
             ))
 
 
+def assert_reuse_windows():
+    result = subprocess.run(
+        ["node", "--input-type=module", "-e", r"""
+import { pathToFileURL } from "node:url";
+const { parseCodexReuseWindow } = await import(pathToFileURL(process.argv[2]));
+const forms = ["1 hour", "2 hours", "30 minutes", "1 minute"];
+console.log(JSON.stringify(forms.map((form) => parseCodexReuseWindow(
+    "# Profile\n\n- codex lane: 90 hours\n\n## Session reuse windows\n\n- codex lane: " + form
+))));
+try {
+    parseCodexReuseWindow("## Session reuse windows\n\n## Another section\n\n- codex lane: 1 hour");
+    throw new Error("Accepted a window outside its section");
+} catch (error) {
+    if (!error.message.includes("## Session reuse windows")) throw error;
+}
+""", "reuse-window-test", JS],
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == [3_600_000, 7_200_000, 1_800_000, 60_000], result.stdout
+
+
 def main():
     path = profile_arg()
     py_table, py_error = capture(lambda: parse_python(path))
@@ -191,6 +213,7 @@ def main():
                    lambda: assert_js(js_table, js_error)))
     add_cells(checks, "python claude_code", py_table, py_error, "claude_code", CLAUDE_CODE)
     add_cells(checks, "js claude_code", js_table, js_error, "claude_code", CLAUDE_CODE)
+    checks.append(("%d: codex window forms and section" % (len(checks) + 1), assert_reuse_windows))
 
     passed = 0
     failed = 0

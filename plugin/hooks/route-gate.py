@@ -189,14 +189,16 @@ def parse_route(line):
 
 def classify_route(text):
     if not isinstance(text, str) or text == "":
-        return None, "route line is missing"
+        return None, "route line is missing; add a Route line as the first line"
     lines = text.splitlines()
     line = lines[0] if lines else ""
     if line == "" or not line.startswith("Route:"):
-        return None, "route line is missing"
+        if any(candidate.startswith("Route:") for candidate in lines[1:]):
+            return None, "route line is not on the first line; move it to the first line"
+        return None, "route line is missing; add a Route line as the first line"
     parsed = parse_route(line)
     if parsed is None:
-        return None, "route line is malformed"
+        return None, "route line is malformed; replace the first line with the Route format below"
     return parsed, None
 
 
@@ -212,22 +214,22 @@ def load_profile(root):
     try:
         with open(path, encoding="utf-8") as handle:
             text = handle.read()
-    except OSError as exc:
-        return None, "routing profile unreadable: %s" % exc
+    except (OSError, UnicodeError) as exc:
+        return None, "routing profile unreadable: restore a readable UTF-8 profile at %s (%s)" % (path, exc)
     try:
         return parse_routing_profile(text), None
     except ValueError as exc:
-        return None, "routing profile unparseable: %s" % exc
+        return None, "routing profile unparseable: restore the shipped profile at %s (%s)" % (path, exc)
 
 
 def effort_from_frontmatter(text):
     if text.startswith("\ufeff"):
         text = text[1:]
     if not text.startswith("---"):
-        return None, "frontmatter is missing"
+        return None, "frontmatter is missing; start the file with --- and an effort entry"
     end = text.find("\n---", 3)
     if end < 0:
-        return None, "frontmatter is not closed"
+        return None, "frontmatter is not closed; add a closing --- line after the fields"
     for line in text[3:end].splitlines():
         if not line.startswith("effort:"):
             continue
@@ -237,20 +239,20 @@ def effort_from_frontmatter(text):
         elif raw:
             raw = raw.split()[0]
         if not raw:
-            return None, "effort is missing"
+            return None, "effort is missing; set effort to match the agent file and selected dial"
         return raw, None
-    return None, "effort is missing"
+    return None, "effort is missing; set effort to match the agent file and selected dial"
 
 
 def load_agent(root, agent_name):
     if not AGENT_NAME_RE.fullmatch(agent_name or ""):
-        return None, None, "agent name is invalid: %s" % agent_name
+        return None, None, "agent name is invalid: %s; use a shipped fable-advisor agent file name" % agent_name
     path = os.path.join(root, "agents", agent_name + ".md")
     try:
         with open(path, encoding="utf-8") as handle:
             text = handle.read()
-    except OSError as exc:
-        return None, None, "agent file unreadable: %s (%s)" % (agent_name, exc)
+    except (OSError, UnicodeError) as exc:
+        return None, None, "agent file unreadable: restore the shipped file at %s (%s)" % (path, exc)
     effort, err = effort_from_frontmatter(text)
     if err:
         return None, None, "agent file %s: %s" % (agent_name, err)
@@ -362,14 +364,15 @@ def model_token_under_force(env, session_model, session_error):
     if raw and raw.lower() != "inherit":
         return raw, None
     if session_error or not session_model:
-        return None, "session model unavailable: %s" % (session_error or "no assistant record")
+        return None, "session model unavailable (%s); dispatch after any other reply or set CLAUDE_CODE_SUBAGENT_MODEL to a legal model" % (
+            session_error or "no assistant record")
     return session_model, None
 
 
 def resolve_model(token, session_model, env):
     """Alias: session model in that family, else the redirect variable, else the anchor."""
     if not isinstance(token, str) or not token.strip():
-        return None, "model is empty"
+        return None, "model is empty; set model to a non-empty alias"
     key = token.strip().lower()
     if key in ALIAS_ANCHORS:
         if isinstance(session_model, str) and session_model.startswith(key + "-"):
@@ -378,12 +381,12 @@ def resolve_model(token, session_model, env):
         if redirected:
             model = normalize_model(redirected)
             if not model:
-                return None, "redirected model is empty"
+                return None, "redirected model is empty; set ANTHROPIC_DEFAULT_%s_MODEL to a full model id or unset it" % key.upper()
             return model, None
         return ALIAS_ANCHORS[key], None
     model = normalize_model(token)
     if not model:
-        return None, "model is empty"
+        return None, "model is empty; set model to a non-empty alias"
     return model, None
 
 
@@ -396,10 +399,10 @@ def select_agent_model(tool_input, env, session_model, session_error):
             return None, err
     else:
         if "model" not in tool_input or tool_input.get("model") in (None, ""):
-            return None, "model is required"
+            return None, "model is required; set model to a legal alias"
         raw = tool_input.get("model")
         if not isinstance(raw, str):
-            return None, "model is not a string"
+            return None, "model is not a string; set model to a string alias"
         token = raw
     return resolve_model(token, known, env)
 
@@ -414,23 +417,56 @@ def name_is_set(tool_input):
     return "name" in tool_input
 
 
-def legal_suffix(table, role, tier):
-    if tier not in TIERS or not role:
-        return ""
-    tiers = table.get("claude_code", {}).get(role)
-    if not isinstance(tiers, dict) or tier not in tiers:
-        return ""
-    return "; legal dials: %s" % ", ".join(tiers[tier])
+def suggested_tier(parsed, text):
+    if parsed is not None:
+        return parsed[1]
+    match = re.search(r"^\s*Route:[^\r\n]*?\btier=([^\s]+)", text, re.MULTILINE) if isinstance(text, str) else None
+    return match[1] if match else "mainstay"
 
 
-def with_legal_dials(reason, table, role, tier):
-    """A parsed mainstay, crux, or rescue deny names that cell's dials once."""
-    if not reason or "legal dials:" in reason:
+def route_fix(reason, table, role, tier, dial=None, same_model_dial=None, effort=None):
+    if not reason:
         return reason
-    suffix = legal_suffix(table, role, tier)
-    if not suffix:
-        return reason
-    return reason + suffix
+    if tier == "same-model" and role == "worker" and same_model_dial:
+        dials = [same_model_dial]
+        kinds = ("same-model",)
+    else:
+        tier = tier if tier in TIERS else "mainstay"
+        dials = table["claude_code"].get(role, {}).get(tier, [])
+        kinds = BASIS.get((role, tier), ())
+    if not dials:
+        return reason + "; use Route: role=<role> tier=<tier> dial=<legal dial>"
+    if dial not in dials:
+        claude_dials = [candidate for candidate in dials if not candidate.startswith("gpt-")]
+        candidates = claude_dials or dials
+        dial = next((candidate for candidate in candidates
+                     if "[" not in candidate or candidate.endswith("[%s]" % effort)), candidates[0])
+    line = "Route: role=%s tier=%s dial=%s" % (role, tier, dial)
+    if kinds:
+        line += " basis=%s ref=<non-empty reference>" % kinds[0]
+    fix = "%s; use `%s`; legal dials: %s" % (reason, line, ", ".join(dials))
+    if kinds:
+        fix += "; legal basis kinds: %s" % ", ".join(kinds)
+    return fix
+
+
+def missing_model_fix(table, role, tier, effort, env, session_model):
+    if tier == "same-model" and role == "worker":
+        if not session_model:
+            return "dispatch after any other reply, then set model to the alias for the session model"
+        models = {session_model}
+    else:
+        tier = tier if tier in TIERS else "mainstay"
+        models = set(table["claude_code"].get(role, {}).get(tier, []))
+    bare = bare_model_ids(table)
+    aliases = []
+    for alias in ALIAS_ANCHORS:
+        model, _ = resolve_model(alias, session_model, env)
+        if model and (model if tier == "same-model" else dial_for_agent(model, effort, bare)) in models:
+            aliases.append(alias)
+    if aliases:
+        return "set model to one of the aliases for this agent file and tier: %s" % ", ".join(aliases)
+    return "select an agent file and model alias that produce a listed dial; this file has no legal alias at this tier"
 
 
 def basis_error(role, tier, kind, ref):
@@ -438,62 +474,61 @@ def basis_error(role, tier, kind, ref):
         if kind is None:
             return None
         if kind not in MAINSTAY_BASIS:
-            return "basis kind %s is not allowed at mainstay; allowed: %s" % (
+            return "basis kind %s is not allowed at mainstay; omit basis and ref or set basis to one of: %s" % (
                 kind, ", ".join(MAINSTAY_BASIS))
         if ref is None or ref.strip() == "":
-            return "basis ref is empty"
+            return "basis ref is empty; set ref to a non-empty reference"
         return None
     if tier == "same-model":
         if kind != "same-model" or ref is None or ref.strip() == "":
-            return "same-model requires basis kind same-model and a non-empty ref"
+            return "set basis=same-model and ref to a non-empty reference"
         return None
     allowed = BASIS.get((role, tier))
     if allowed is None:
-        return "basis is not defined for %s at %s" % (role, tier)
+        return "basis is not defined for %s at %s; select a shipped role and tier" % (role, tier)
     if kind is None:
-        return "basis is required at %s" % tier
+        return "basis is required at %s; add basis and a non-empty ref" % tier
     if kind not in allowed:
-        return "basis kind %s is not allowed for %s at %s; allowed: %s" % (
+        return "basis kind %s is not allowed for %s at %s; set basis to one of: %s" % (
             kind, role, tier, ", ".join(allowed))
     if ref is None or ref.strip() == "":
-        return "basis ref is empty"
+        return "basis ref is empty; set ref to a non-empty reference"
     return None
 
 
 def tier_error(role, tier, dial, kind, ref, model, session_model, session_error, agent_name, table):
     if tier == "same-model":
         if not agent_name.startswith("worker-"):
-            return "same-model applies only to a worker agent"
+            return "same-model applies only to a worker agent; select a worker file or use a regular tier for this role"
         err = basis_error(role, tier, kind, ref)
         if err:
             return err
         if session_error or not session_model:
-            return "session model unavailable: %s" % (session_error or "no assistant record")
+            return "session model unavailable (%s); dispatch after any other reply before using same-model" % (
+                session_error or "no assistant record")
         if model != session_model:
-            return "same-model requires session model %s; derived model is %s" % (
+            return "same-model requires session model %s; dispatch with a model that resolves to it (currently %s)" % (
                 session_model, model)
         # The cell check is waived. The derived model still has to appear in the table.
         if model not in models_in_profile(table):
-            return "derived model %s is not in the profile" % model
+            return "derived model %s is not in the profile; use a regular tier with a listed dial" % model
         return None
     if tier not in TIERS:
-        return "tier %s is not a routing tier" % tier
+        return "tier %s is not a routing tier; set tier to mainstay, crux, or rescue" % tier
     cell = table["claude_code"].get(role, {}).get(tier)
     if cell is None:
-        return "no Claude Code cell for %s at %s" % (role, tier)
+        return "no Claude Code cell for %s at %s; select a role and tier listed in the profile" % (role, tier)
     if dial not in cell:
-        return "derived dial %s is outside %s %s; legal dials: %s" % (
-            dial, role, tier, ", ".join(cell))
+        return "derived dial %s is outside %s %s; select a model and agent file that produce a legal dial" % (dial, role, tier)
     return basis_error(role, tier, kind, ref)
 
 
 def match_route(parsed, role, dial, model, session_model, session_error, agent_name, table):
     route_role, tier, route_dial, kind, ref = parsed
     if route_role != role:
-        return "route role %s does not match agent role %s" % (route_role, role)
+        return "route role %s does not match agent role %s; set role=%s" % (route_role, role, role)
     if route_dial != dial:
-        return "route dial %s does not match derived dial %s%s" % (
-            route_dial, dial, legal_suffix(table, role, tier))
+        return "route dial %s does not match derived dial %s; match dial to the selected model and agent file" % (route_dial, dial)
     return tier_error(
         role, tier, dial, kind, ref, model, session_model, session_error, agent_name, table)
 
@@ -507,36 +542,45 @@ def role_of_name(agent_name):
 def check_agent(data, env, target):
     tool_input = data.get("tool_input")
     if not isinstance(tool_input, dict):
-        return "tool_input is missing"
+        return "tool_input is missing; send tool_input as a JSON object"
     agent_name = role_pool_name(tool_input.get("subagent_type"))
     if agent_name is None:
         return None
     target["subagent_type"] = tool_input["subagent_type"]
-    parsed, route_err = classify_route(tool_input.get("prompt"))
+    prompt = tool_input.get("prompt")
+    parsed, route_err = classify_route(prompt)
+    tier = suggested_tier(parsed, prompt)
     root = plugin_root(env)
     table, err = load_profile(root)
 
-    def finish(reason):
-        if not reason or parsed is None or table is None:
-            return reason
-        return with_legal_dials(reason, table, role_of_name(agent_name), parsed[1])
+    def finish(reason, dial=None, session_dial=None, effort=None):
+        return route_fix(reason, table, role_of_name(agent_name), tier, dial, session_dial, effort)
 
     if err:
         return err
     if name_is_set(tool_input):
-        return finish("name is set, so the agent file effort does not apply")
+        return finish("name is set, so the agent file effort does not apply; remove name",
+                      parsed[2] if parsed else None)
     role, effort, err = load_agent(root, agent_name)
     if err:
         return finish(err)
     session_model, session_error = read_session_model(data.get("transcript_path"))
     model, err = select_agent_model(tool_input, env, session_model, session_error)
+    bare = bare_model_ids(table)
+    session_dial = (dial_for_agent(session_model, effort, bare)
+                    if session_model in models_in_profile(table) else None)
     if err:
-        return finish(err)
+        if err.startswith("model is empty") and env_is_force(env):
+            err = "model is empty; set CLAUDE_CODE_SUBAGENT_MODEL to a legal model or unset it to inherit the session model"
+        elif err.startswith(("model is required", "model is not a string", "model is empty")):
+            err = err.split(";", 1)[0] + "; " + missing_model_fix(
+                table, role, tier, effort, env, session_model if not session_error else None)
+        return finish(err, session_dial=session_dial, effort=effort)
+    dial = dial_for_agent(model, effort, bare)
     if route_err:
-        return route_err
-    dial = dial_for_agent(model, effort, bare_model_ids(table))
+        return finish(route_err, dial, session_dial, effort)
     return finish(match_route(
-        parsed, role, dial, model, session_model, session_error, agent_name, table))
+        parsed, role, dial, model, session_model, session_error, agent_name, table), dial, session_dial, effort)
 
 
 def is_subscription(tool_input):
@@ -567,11 +611,11 @@ def read_meta(path):
         with open(path, encoding="utf-8") as handle:
             data = json.load(handle)
     except OSError as exc:
-        return None, "target record unreadable: %s" % exc
+        return None, "target record unreadable: restore read access to %s or dispatch a fresh agent (%s)" % (path, exc)
     except json.JSONDecodeError:
-        return None, "target record is unparseable"
+        return None, "target record is unparseable; dispatch a fresh agent and use its id for to"
     if not isinstance(data, dict):
-        return None, "target record is unparseable"
+        return None, "target record is unparseable; dispatch a fresh agent and use its id for to"
     return data, None
 
 
@@ -582,11 +626,11 @@ def target_dial(meta, meta_path, effort, bare, env, session_model, session_error
         try:
             record = last_assistant_record(jsonl)
         except OSError as exc:
-            return None, None, "subagent transcript unreadable: %s" % exc
+            return None, None, "subagent transcript unreadable: restore read access to %s or dispatch a fresh agent (%s)" % (jsonl, exc)
     if record is not None:
         model = model_of_record(record)
         if not model:
-            return None, None, "subagent assistant record has no message.model"
+            return None, None, "subagent assistant record has no message.model; dispatch a fresh agent and use its id for to"
         return model, dial_for_record(model, effort_of_record(record), bare), None
     raw = meta.get("model")
     if isinstance(raw, str) and raw.strip():
@@ -611,7 +655,7 @@ def target_reason(reason, dial):
 def check_send(data, env, target):
     tool_input = data.get("tool_input")
     if not isinstance(tool_input, dict):
-        return "tool_input is missing"
+        return "tool_input is missing; send tool_input as a JSON object"
     if is_subscription(tool_input):
         return None
     to = tool_input.get("to")
@@ -621,7 +665,7 @@ def check_send(data, env, target):
     if meta_path is None or not os.path.isfile(meta_path):
         if AGENT_ID_RE.fullmatch(to):
             target["subagent_type"] = None
-            return "target record agent-%s.meta.json is missing" % to
+            return "target record agent-%s.meta.json is missing; use an active agent id in to or dispatch a fresh agent" % to
         return None
     target["subagent_type"] = None
     meta, err = read_meta(meta_path)
@@ -643,14 +687,12 @@ def check_send(data, env, target):
     if isinstance(message, str):
         parsed, route_err = classify_route(message)
     else:
-        route_err = "message is not a string"
+        route_err = "message is not a string; set message to a string starting with a Route line"
 
-    def finish(reason, known_dial):
-        if not reason:
-            return None
-        if parsed is not None:
-            reason = with_legal_dials(reason, table, role or role_of_name(agent_name), parsed[1])
-        return target_reason(reason, known_dial)
+    def finish(reason, known_dial, same_model_dial=None):
+        fix = route_fix(reason, table, role or role_of_name(agent_name),
+                        suggested_tier(parsed, message), known_dial, same_model_dial)
+        return target_reason(fix, known_dial)
 
     if agent_err:
         return finish(agent_err, None)
@@ -660,19 +702,20 @@ def check_send(data, env, target):
         meta, meta_path, effort, bare, env, session_model, session_error)
     if err:
         return finish(err, dial)
+    same_model_dial = dial if model == session_model and model in models_in_profile(table) else None
     if route_err:
-        return target_reason(route_err, dial)
+        return finish(route_err, dial, same_model_dial)
     return finish(match_route(
-        parsed, role, dial, model, session_model, session_error, agent_name, table), dial)
+        parsed, role, dial, model, session_model, session_error, agent_name, table), dial, same_model_dial)
 
 
 def evaluate(raw, target):
     try:
         data = json.loads(raw)
     except json.JSONDecodeError:
-        return "stdin is not valid JSON"
+        return "stdin is not valid JSON; send a UTF-8 JSON object"
     if not isinstance(data, dict):
-        return "stdin is not a JSON object"
+        return "stdin is not a JSON object; send a JSON object with tool_name and tool_input"
     tool = data.get("tool_name")
     if tool == "Agent":
         check = check_agent
@@ -708,7 +751,7 @@ def main():
         # Chinese Windows) mis-decodes it and breaks the JSON.
         reason = evaluate(sys.stdin.buffer.read().decode("utf-8"), target)
     except Exception as exc:
-        reason = "unexpected error: %s" % exc
+        reason = "unexpected error: %s; restore the plugin files and send the tool call again" % exc
     if reason:
         emit_deny(reason)
     if target:

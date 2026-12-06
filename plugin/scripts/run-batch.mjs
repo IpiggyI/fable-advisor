@@ -36,17 +36,30 @@ function filesystemKey(value) {
   return WINDOWS ? value.toLowerCase() : value;
 }
 
+function readJson(file, label) {
+  let raw;
+  try {
+    raw = readFileSync(file);
+  } catch (error) {
+    throw new Error(`Make the ${label} readable at ${file} (${error.message})`);
+  }
+  try {
+    return { raw, value: JSON.parse(raw.toString("utf8")) };
+  } catch (error) {
+    throw new Error(`Correct the JSON syntax in the ${label} at ${file} (${error.message})`);
+  }
+}
+
 function loadContract(entry, cwd) {
   const specPath = typeof entry?.spec === "string" && path.resolve(cwd, entry.spec);
   const id = specPath && path.basename(specPath, ".json");
   requireValid(id && filename(id) && specPath.endsWith(".json")
-    && path.dirname(specPath) === path.join(cwd, PENDING), `invalid pending spec path: ${entry?.spec}`);
+    && path.dirname(specPath) === path.join(cwd, PENDING), `invalid pending spec path: ${entry?.spec}; set spec to ${PENDING}/<name>.json under --cwd`);
   requireValid(entry.runner === "codex", `${id}: invalid runner: ${entry.runner}; runner must be codex`);
-  requireValid(strings(entry.needs), `${id}: needs must be an array of ids`);
-  requireValid(typeof entry.isolate === "boolean", `${id}: isolate must be a boolean`);
-  const raw = readFileSync(specPath);
-  const spec = JSON.parse(raw.toString("utf8"));
-  requireValid(strings(spec?.files), `${id}: spec files must be an array of paths`);
+  requireValid(strings(entry.needs), `${id}: set needs to an array of contract ids, or [] for no dependencies`);
+  requireValid(typeof entry.isolate === "boolean", `${id}: set isolate to true or false`);
+  const { raw, value: spec } = readJson(specPath, "pending spec");
+  requireValid(strings(spec?.files), `${id}: set files in the spec to an array of paths, or [] for no files`);
   const hash = createHash("sha256").update(raw).digest("hex");
   return {
     id, specPath, raw, hash, runner: entry.runner, needs: entry.needs, isolate: entry.isolate,
@@ -61,7 +74,7 @@ function validateGraph(contracts, byId) {
   const pending = new Set(contracts);
   for (const contract of contracts) {
     for (const id of contract.needs) {
-      requireValid(byId.has(id), `${contract.id}: unknown dependency: ${id}`);
+      requireValid(byId.has(id), `${contract.id}: unknown dependency: ${id}; remove it from needs or add the contract with that id`);
     }
   }
   while (pending.size) {
@@ -69,7 +82,7 @@ function validateGraph(contracts, byId) {
     for (const contract of pending) {
       if (contract.needs.every((id) => !pending.has(byId.get(id)))) pending.delete(contract);
     }
-    requireValid(pending.size < size, `dependency cycle: ${[...pending].map(({ id }) => id).join(", ")}`);
+    requireValid(pending.size < size, `dependency cycle: ${[...pending].map(({ id }) => id).join(", ")}; remove a needs entry on each cycle so the remaining dependencies are acyclic`);
   }
 }
 
@@ -83,32 +96,32 @@ function validateFiles(contracts) {
   for (const [index, contract] of shared.entries()) {
     for (const other of shared.slice(index + 1)) {
       requireValid(!contract.files.some((a) => other.files.some((b) => pathsIntersect(a, b))),
-        `intersecting Files: ${contract.id}, ${other.id}`);
+        `intersecting Files: ${contract.id}, ${other.id}; give the specs disjoint files or set isolate to true for one contract`);
     }
   }
 }
 
 function validateManifest(manifest, cwd) {
   const maxParallel = manifest?.max_parallel === undefined ? 2 : manifest.max_parallel;
-  requireValid(Number.isSafeInteger(maxParallel) && maxParallel > 0, "max_parallel must be a positive integer");
-  requireValid(Array.isArray(manifest?.contracts), "contracts must be an array");
-  requireValid(Array.isArray(manifest.wide_checks), "wide_checks must be an array");
+  requireValid(Number.isSafeInteger(maxParallel) && maxParallel > 0, `Set max_parallel to an integer from 1 to ${Number.MAX_SAFE_INTEGER}, or omit it to use 2`);
+  requireValid(Array.isArray(manifest?.contracts), "Set contracts to an array of entries with spec, runner, needs, and isolate");
+  requireValid(Array.isArray(manifest.wide_checks), "Set wide_checks to an array of entries with name, command, and covers, or []");
   const contracts = manifest.contracts.map((entry) => loadContract(entry, cwd));
   const byId = new Map(contracts.map((contract) => [contract.id, contract]));
-  requireValid(new Set(contracts.map(({ id }) => filesystemKey(id))).size === contracts.length, "duplicate contract id");
-  requireValid(new Set(contracts.map(({ hash }) => hash)).size === contracts.length, "duplicate spec hash");
+  requireValid(new Set(contracts.map(({ id }) => filesystemKey(id))).size === contracts.length, "duplicate contract id; use distinct spec file names and update needs and covers to match");
+  requireValid(new Set(contracts.map(({ hash }) => hash)).size === contracts.length, "duplicate spec hash; remove the duplicate entry or give each contract distinct spec content");
   validateGraph(contracts, byId);
   validateFiles(contracts);
   const names = new Set();
   for (const check of manifest.wide_checks) {
-    requireValid(filename(check?.name), `invalid wide check name: ${check?.name}`);
+    requireValid(filename(check?.name), `invalid wide check name: ${check?.name}; set name to a valid file name such as checks`);
     const key = filesystemKey(check.name);
-    requireValid(!names.has(key), `duplicate wide check name: ${check.name}`);
+    requireValid(!names.has(key), `duplicate wide check name: ${check.name}; give each wide check a distinct name`);
     names.add(key);
-    requireValid(typeof check.command === "string" && check.command.trim(), `${check.name}: missing command`);
-    requireValid(strings(check.covers) && check.covers.every((id) => byId.has(id)), `${check.name}: invalid covers ids`);
+    requireValid(typeof check.command === "string" && check.command.trim(), `${check.name}: set command to a non-empty shell command string`);
+    requireValid(strings(check.covers) && check.covers.every((id) => byId.has(id)), `${check.name}: set covers to an array of ids from contracts, or []`);
     const isolated = check.covers.find((id) => byId.get(id).isolate);
-    requireValid(isolated === undefined, `${check.name}: covers isolated contract ${isolated}`);
+    requireValid(isolated === undefined, `${check.name}: covers isolated contract ${isolated}; remove it from covers and put the check in that spec's verification, or set isolate to false`);
   }
   return { contracts, byId, maxParallel, wideChecks: manifest.wide_checks };
 }
@@ -431,7 +444,7 @@ async function runBatch(batchPath, cwd, batchName, processes) {
   let input;
   let manifest;
   try {
-    input = JSON.parse(readFileSync(batchPath, "utf8"));
+    input = readJson(batchPath, "batch manifest").value;
     manifest = validateManifest(input, cwd);
   } catch (error) {
     receipt.reason = error.message;
@@ -444,7 +457,7 @@ async function runBatch(batchPath, cwd, batchName, processes) {
     }
     if (Array.isArray(input?.wide_checks)) {
       receipt.wide_checks = input.wide_checks.map((check) => ({
-        name: check?.name ?? null, status: "skipped", exit_code: null, log_path: null, reason: "invalid batch",
+        name: check?.name ?? null, status: "skipped", exit_code: null, log_path: null, reason: receipt.reason,
       }));
     }
     return receipt;
@@ -468,7 +481,7 @@ async function main() {
   requireValid(values.batch && values.cwd, "usage: run-batch.mjs --batch <manifest> --cwd <workspace>");
   const batchPath = path.resolve(values.batch);
   const batchName = path.basename(batchPath, path.extname(batchPath));
-  requireValid(filename(batchName), `invalid batch name: ${batchName}`);
+  requireValid(filename(batchName), `invalid batch name: ${batchName}; pass --batch with a manifest file name such as batch.json`);
   const cwd = path.resolve(values.cwd);
   const processes = new BatchProcesses();
   process.on("SIGINT", processes.interrupt);

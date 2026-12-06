@@ -58,14 +58,14 @@ async function run(killMode) {
   const cell = 'gpt-6.2-sol[max]';
   const table = '| Role | `mainstay` | `crux` | `rescue` |\n|---|---|---|---|\n' +
     ['explorer', 'worker', 'advisor'].map(role => `| ${role} | ${cell} | ${cell} | ${cell} |\n`).join('');
-  fs.writeFileSync(path.join(preambles, 'routing-profile.md'), '## Tiers and choosing inside a cell\n\n' + table);
+  fs.writeFileSync(path.join(preambles, 'routing-profile.md'), '## Claude Code candidates\n\n' + table);
   fs.writeFileSync(path.join(preambles, 'lane-preamble.md'), 'Fixture preamble');
   fs.writeFileSync(path.join(preambles, 'lane-preamble-report.md'), 'Fixture report preamble');
   const specPath = path.join(cwd, '.fable-advisor', 'pending', 'job.json');
   fs.mkdirSync(path.dirname(specPath), {recursive:true});
   fs.writeFileSync(specPath, JSON.stringify({
     objective:'native pipes', files:[], interfaces:'none', constraints:'none',
-    role:'explorer', tier:'mainstay', effort:'max',
+    role:'advisor', tier:'mainstay', effort:'max',
     mode:'report', verification:[], model:'gpt-6.2-sol',
     ...(killMode ? {timeout_sec:0.3} : {}),
   }));

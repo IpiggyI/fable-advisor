@@ -3,13 +3,13 @@
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { mkdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, stat, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { performance } from "node:perf_hooks";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { parseRoutingProfile, validateRoute } from "./routing-profile.mjs";
+import { parseCodexReuseWindow, parseRoutingProfile, validateRoute } from "./routing-profile.mjs";
 
 const DEFAULT_MODEL = "gpt-6.2-astra";
 const DEFAULT_EFFORTS = new Map([
@@ -70,6 +70,7 @@ const SPEC_KEYS = new Set([
   "timeout_sec",
   "idle_timeout_sec",
   "resume_session_id",
+  "allow_stale_reuse_reason",
   "title",
 ]);
 
@@ -88,21 +89,21 @@ function parseArguments(argv) {
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument !== "--spec" && argument !== "--cwd") {
-      return { specPath, cwd, error: `unknown argument: ${argument}` };
+      return { specPath, cwd, error: `Remove unknown argument ${argument}; use --spec <file> and optionally --cwd <repo>` };
     }
 
     const value = argv[index + 1];
     if (!value || value.startsWith("--")) {
-      return { specPath, cwd, error: `missing value for ${argument}` };
+      return { specPath, cwd, error: `Pass ${argument} followed by ${argument === "--spec" ? "the spec file path" : "the repository path"}` };
     }
     if (argument === "--spec") {
       if (specPath !== undefined) {
-        return { specPath, cwd, error: "--spec may only be provided once" };
+        return { specPath, cwd, error: "Keep one --spec <file> argument" };
       }
       specPath = value;
     } else {
       if (cwd !== undefined) {
-        return { specPath, cwd, error: "--cwd may only be provided once" };
+        return { specPath, cwd, error: "Keep one --cwd <repo> argument" };
       }
       cwd = value;
     }
@@ -110,20 +111,20 @@ function parseArguments(argv) {
   }
 
   if (specPath === undefined) {
-    return { specPath, cwd, error: "--spec is required" };
+    return { specPath, cwd, error: "Pass --spec <file> with the path to the JSON spec" };
   }
   return { specPath, cwd, error: null };
 }
 
 function requireString(value, name, { nonEmpty = false } = {}) {
   if (typeof value !== "string" || (nonEmpty && value.trim() === "")) {
-    throw new Error(`${name} must be ${nonEmpty ? "a non-empty string" : "a string"}`);
+    throw new Error(`Set ${name} to ${nonEmpty ? "a non-empty string" : "a string"}`);
   }
 }
 
 function requireStringArray(value, name, { nonEmptyItems = false, minLength = 0 } = {}) {
   if (!Array.isArray(value) || value.length < minLength) {
-    throw new Error(`${name} must be an array with at least ${minLength} item(s)`);
+    throw new Error(`Set ${name} to an array of strings with at least ${minLength} item(s)`);
   }
   for (const item of value) {
     requireString(item, `${name} item`, { nonEmpty: nonEmptyItems });
@@ -132,33 +133,35 @@ function requireStringArray(value, name, { nonEmptyItems = false, minLength = 0 
 
 function requirePositiveNumber(value, name) {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-    throw new Error(`${name} must be a positive number`);
+    throw new Error(`Set ${name} to a finite number greater than zero`);
   }
 }
 
 function normalizeSpec(value) {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error("spec must be a JSON object");
+    throw new Error("Write the spec as a JSON object");
   }
 
   const unknownKeys = Object.keys(value).filter((key) => !SPEC_KEYS.has(key));
   if (unknownKeys.length > 0) {
-    throw new Error(`unknown top-level key(s): ${unknownKeys.join(", ")}`);
+    throw new Error(`Remove unknown top-level key(s): ${unknownKeys.join(", ")}; allowed keys: ${[...SPEC_KEYS].join(", ")}`);
   }
 
   if (value.mode !== undefined) {
-    requireString(value.mode, "mode");
     if (!["implement", "report"].includes(value.mode)) {
-      throw new Error("mode must be one of: implement, report");
+      throw new Error("Set mode to implement or report");
     }
   }
   const mode = value.mode ?? "implement";
-  const roles = mode === "implement" ? ["worker"] : ["explorer", "advisor"];
-  if (!roles.includes(value.role)) {
-    throw new Error(`role for ${mode} must be one of: ${roles.join(", ")}`);
+  const role = mode === "implement" ? "worker" : "advisor";
+  if (mode === "report" && value.role === "explorer") {
+    throw new Error("The routing profile's explorer row has no GPT candidate; dispatch the explorer on the claude lane");
+  }
+  if (value.role !== role) {
+    throw new Error(`Set role to ${role} for ${mode} mode`);
   }
   if (!["mainstay", "crux", "rescue"].includes(value.tier)) {
-    throw new Error("tier must be one of: mainstay, crux, rescue");
+    throw new Error("Set tier to mainstay, crux, or rescue");
   }
   requireString(value.objective, "objective", { nonEmpty: true });
   requireStringArray(value.files, "files");
@@ -170,21 +173,18 @@ function normalizeSpec(value) {
   });
 
   if (value.model !== undefined) {
-    requireString(value.model, "model");
     if (!VALID_MODELS.has(value.model)) {
-      throw new Error(`model must be one of: ${[...VALID_MODELS].join(", ")}`);
+      throw new Error(`Set model to one of: ${[...VALID_MODELS].join(", ")}`);
     }
   }
   if (value.effort !== undefined) {
-    requireString(value.effort, "effort");
     if (!VALID_EFFORTS.has(value.effort)) {
-      throw new Error(`effort must be one of: ${[...VALID_EFFORTS].join(", ")}`);
+      throw new Error(`Set effort to one of: ${[...VALID_EFFORTS].join(", ")}`);
     }
   }
   if (value.service_tier !== undefined) {
-    requireString(value.service_tier, "service_tier");
     if (!VALID_SERVICE_TIERS.has(value.service_tier)) {
-      throw new Error(`service_tier must be one of: ${[...VALID_SERVICE_TIERS].join(", ")}`);
+      throw new Error(`Set service_tier to one of: ${[...VALID_SERVICE_TIERS].join(", ")}`);
     }
   }
   if (value.profile !== undefined) {
@@ -199,9 +199,12 @@ function normalizeSpec(value) {
   if (value.resume_session_id !== undefined) {
     requireString(value.resume_session_id, "resume_session_id", { nonEmpty: true });
   }
+  if (value.allow_stale_reuse_reason !== undefined) {
+    requireString(value.allow_stale_reuse_reason, "allow_stale_reuse_reason", { nonEmpty: true });
+  }
   if (value.title !== undefined) {
     if (typeof value.title !== "string" || value.title === "") {
-      throw new Error("title must be a non-empty string");
+      throw new Error("Set title to a non-empty string or omit it");
     }
   }
 
@@ -224,6 +227,7 @@ function normalizeSpec(value) {
     timeout_sec: value.timeout_sec ?? null,
     idle_timeout_sec: value.idle_timeout_sec ?? DEFAULT_IDLE_TIMEOUT_SEC,
     resume_session_id: value.resume_session_id ?? null,
+    allow_stale_reuse_reason: value.allow_stale_reuse_reason ?? null,
     title: value.title ?? null,
   };
 }
@@ -609,6 +613,13 @@ async function executeCodex(spec, cwd, promptContents) {
   return {
     ...state,
     childExitCode: result.code,
+    failureReason: result.spawnError
+      ? `The Codex CLI could not start (${errorMessage(result.spawnError)}).`
+      : result.signal
+        ? `The Codex CLI exited on signal ${result.signal}.`
+        : result.code !== null && result.code !== 0
+          ? `The Codex CLI exited with code ${result.code}.`
+          : null,
     processStopped: result.stopped,
     errorClass: failure,
     endToCloseMs,
@@ -738,6 +749,7 @@ function initialState(startedAt) {
     profile: null,
     codexSessionId: null,
     resumedFrom: null,
+    staleReuseReason: null,
     endToCloseMs: null,
     maxIdleMs: null,
     idleTimeoutSec: null,
@@ -745,6 +757,8 @@ function initialState(startedAt) {
     childExitCode: null,
     startedAt,
     errorClass: null,
+    reason: null,
+    nextAction: null,
     dirtyBaseline: null,
     changedFiles: [],
     verification: [],
@@ -752,8 +766,63 @@ function initialState(startedAt) {
   };
 }
 
+function receiptGuidance(state) {
+  const resume = state.codexSessionId ? ` with resume_session_id=${state.codexSessionId}` : "";
+  const reroute = "Re-route the contract unchanged to the next candidate in the cell, in the profile's lane order (SKILL.md \"Re-routing\"); this is not a capability failure.";
+  const clock = `A clock cut the lane and verification did not run. Within the reuse window, queue a rework ticket${resume} so the lane finishes its own verification; do not hand-verify the working tree.`;
+  switch (state.errorClass) {
+    case "complete":
+      return [null, null];
+    case "spec_invalid":
+      return [state.reason, state.nextAction ?? "Fix the spec as reason says and run the runner again; the pending spec stays."];
+    case "codex_unavailable":
+      return ["The Codex CLI is unavailable on PATH.", reroute];
+    case "preparation_stalled":
+      return [`The Codex CLI produced no events during preparation, which has a ${SESSION_TIMEOUT_MS / 1_000}-second cap.`, reroute];
+    case "codex_failed":
+      return [
+        state.reason ?? "The Codex CLI ended without an exit code.",
+        resume
+          ? `Read the CLI failure in the runner's stderr; for an environment cause, fix it and resume${resume} within the reuse window; otherwise count it as a failed attempt (SKILL.md "Escalation").`
+          : reroute,
+      ];
+    case "idle_timeout":
+      return [`The Codex CLI emitted no events for ${state.idleTimeoutSec} seconds.`, clock];
+    case "timeout":
+      return [`The Codex CLI reached the ${state.timeoutSec}-second time cap.`, clock];
+    case "interrupted":
+      return [
+        "The runner received an interrupt.",
+        `To correct the contract, delete the old pending spec and queue the corrected one${resume}; to abandon it, delete the pending spec and tell the user.`,
+      ];
+    case "verification_failed": {
+      const failures = state.verification.flatMap(({ exit_code }, index) =>
+        exit_code === 0 ? [] : [`command ${index + 1} exited with code ${exit_code}`]);
+      return [
+        `Verification failed: ${failures.join("; ")}.`,
+        "Read each failing command's output_log and re-run only its failing cases; send a rework ticket whose Objective is the defect, or a corrected contract for a contract gap.",
+      ];
+    }
+    case "no_diff":
+      return [
+        "The spec's files array was non-empty, but the working tree had no changes.",
+        "On an ordinary spec, investigate a silent no-op. On a rework ticket the defect may not reproduce: read the report, delete the pending spec and say so.",
+      ];
+    case "unexpected_diff":
+      return [
+        `The read-only lane left changes in: ${state.changedFiles.join(", ")}.`,
+        "A read-only lane changed the working tree, which is a failure: inspect and revert its changes, then re-dispatch or re-route.",
+      ];
+    case "empty_report":
+      return ["The Codex CLI returned an empty report.", "The read-only lane returned no answer: re-dispatch or re-route it; the pending spec stays."];
+    case "git_status_failed":
+      return ["Git status failed while checking the working tree for changes.", "The runner could not tell what changed: check that --cwd is a git working tree and run the runner again."];
+  }
+}
+
 function buildReceipt(state) {
   const exitStatus = state.childExitCode ?? null;
+  const [reason, nextAction] = receiptGuidance(state);
   return {
     receipt_version: 1,
     mode: state.mode,
@@ -774,6 +843,7 @@ function buildReceipt(state) {
     profile: state.profile,
     codex_session_id: state.codexSessionId,
     resumed_from: state.resumedFrom,
+    allow_stale_reuse_reason: state.staleReuseReason,
     end_to_close_ms: state.endToCloseMs,
     max_idle_ms: state.maxIdleMs,
     idle_timeout_sec: state.idleTimeoutSec,
@@ -782,6 +852,8 @@ function buildReceipt(state) {
     finished_at: new Date().toISOString(),
     exit_status: exitStatus,
     error_class: state.errorClass,
+    reason,
+    next_action: nextAction,
     dirty_baseline: state.dirtyBaseline,
     changed_files: state.changedFiles,
     verification: state.verification,
@@ -836,13 +908,58 @@ async function recordReceipt(receipt) {
 }
 
 async function loadSpec(specPath, state) {
-  const raw = await readFile(specPath);
+  let raw;
+  try {
+    raw = await readFile(specPath);
+  } catch (error) {
+    throw new Error(`Make the spec readable at ${specPath} or pass --spec with a readable file path (${errorMessage(error)})`);
+  }
   state.specHash = createHash("sha256").update(raw).digest("hex");
-  const value = JSON.parse(raw.toString("utf8"));
+  let value;
+  try {
+    value = JSON.parse(raw.toString("utf8"));
+  } catch (error) {
+    throw new Error(`Correct the JSON syntax in ${specPath} (${errorMessage(error)})`);
+  }
   state.role = value?.role ?? null;
   state.tier = value?.tier ?? null;
   state.basis = value?.basis ?? null;
+  const reuseReason = value?.allow_stale_reuse_reason;
+  if (typeof reuseReason === "string" && reuseReason.trim()) state.staleReuseReason = reuseReason;
   return normalizeSpec(value);
+}
+
+async function latestLaneActivity(cwd, sessionId) {
+  const directory = path.join(cwd, ".fable-advisor", "receipts");
+  let entries;
+  try {
+    entries = await readdir(directory, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw new Error(`Make the receipt directory ${directory} readable (${errorMessage(error)})`);
+  }
+  let latest = null;
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
+    try {
+      const receipt = JSON.parse(await readFile(path.join(directory, entry.name), "utf8"));
+      if (receipt?.codex_session_id !== sessionId || typeof receipt.lane_finished_at !== "string") continue;
+      const finishedAt = Date.parse(receipt.lane_finished_at);
+      if (Number.isFinite(finishedAt) && (latest === null || finishedAt > latest)) latest = finishedAt;
+    } catch {
+      // Unreadable or malformed receipts cannot establish session activity.
+      continue;
+    }
+  }
+  return latest;
+}
+
+async function rejectSpec(state, reason, nextAction = null) {
+  state.errorClass = "spec_invalid";
+  state.reason = reason;
+  state.nextAction = nextAction;
+  diagnostic(`invalid spec: ${reason}`);
+  return emitReceipt(state);
 }
 
 async function writePromptFile(contents) {
@@ -933,9 +1050,7 @@ async function main() {
     state.cwd = path.resolve(parsedArguments.cwd);
   }
   if (parsedArguments.error) {
-    diagnostic(parsedArguments.error);
-    state.errorClass = "spec_invalid";
-    return emitReceipt(state);
+    return rejectSpec(state, parsedArguments.error);
   }
 
   let spec;
@@ -956,20 +1071,42 @@ async function main() {
     state.idleTimeoutSec = spec.idle_timeout_sec;
     state.timeoutSec = spec.timeout_sec;
   } catch (error) {
-    diagnostic(`invalid spec: ${errorMessage(error)}`);
-    state.errorClass = "spec_invalid";
-    return emitReceipt(state);
+    return rejectSpec(state, errorMessage(error));
   }
 
+  let profile;
   try {
-    const tables = parseRoutingProfile(await readFile(ROUTING_PROFILE_PATH, "utf8"));
+    profile = await readFile(ROUTING_PROFILE_PATH, "utf8");
+  } catch (error) {
+    return rejectSpec(state, `Make the routing profile readable at ${ROUTING_PROFILE_PATH} (${errorMessage(error)})`);
+  }
+  try {
+    const tables = parseRoutingProfile(profile);
     const routeModel = ROUTE_MODELS.get(spec.model) ?? spec.model;
     const verdict = validateRoute(spec.role, spec.tier, `${routeModel}[${spec.effort}]`, spec.basis, tables);
     if (!verdict.valid) throw new Error(verdict.message);
   } catch (error) {
-    diagnostic(`invalid spec: routing profile ${ROUTING_PROFILE_PATH}: ${errorMessage(error)}`);
-    state.errorClass = "spec_invalid";
-    return emitReceipt(state);
+    return rejectSpec(state, `Routing profile ${ROUTING_PROFILE_PATH}: ${errorMessage(error)}`);
+  }
+  if (spec.resume_session_id !== null && spec.allow_stale_reuse_reason === null) {
+    let windowMs;
+    let latest;
+    try {
+      windowMs = parseCodexReuseWindow(profile);
+      latest = await latestLaneActivity(state.cwd, spec.resume_session_id);
+    } catch (error) {
+      return rejectSpec(state, errorMessage(error));
+    }
+    if (latest === null || Date.now() - latest > windowMs) {
+      const wholeHours = windowMs % 3_600_000 === 0;
+      const units = windowMs / (wholeHours ? 3_600_000 : 60_000);
+      const window = `${units} ${wholeHours ? "hour" : "minute"}${units === 1 ? "" : "s"}`;
+      const activity = latest === null ? "No matching lane activity was found"
+        : `Last lane activity was at ${new Date(latest).toISOString()}`;
+      return rejectSpec(state,
+        `${activity} for session ${spec.resume_session_id}; the Codex reuse window is ${window}, so omit resume_session_id or set allow_stale_reuse_reason to a non-empty note explaining the past-window reuse.`,
+        'Omit resume_session_id and dispatch a fresh session at the same tier and dial, carrying the defect, the original contract, the prior report and the receipt; or set allow_stale_reuse_reason to the past-window note SKILL.md "Session reuse" requires.');
+    }
   }
 
   progress.sessionId = spec.resume_session_id;
@@ -1008,11 +1145,13 @@ async function main() {
     state.childExitCode = codexResult.childExitCode;
     state.laneFinishedAt = codexResult.laneFinishedAt ?? null;
     state.errorClass = codexResult.errorClass;
+    state.reason = codexResult.failureReason ?? null;
     state.endToCloseMs = codexResult.endToCloseMs;
     state.maxIdleMs = codexResult.maxIdleMs;
   } catch (error) {
     diagnostic(`codex execution failed: ${errorMessage(error)}`);
     state.errorClass = "codex_failed";
+    state.reason = `The Codex runner could not execute the CLI (${errorMessage(error)}).`;
   } finally {
     if (promptPath !== undefined) {
       await removePromptFile(promptPath);

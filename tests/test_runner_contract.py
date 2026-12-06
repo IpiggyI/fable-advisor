@@ -11,7 +11,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -20,7 +20,7 @@ NODE = shutil.which("node")
 
 def base_spec(**overrides):
     spec = {
-        "role": "explorer" if overrides.get("mode") == "report" else "worker",
+        "role": "advisor" if overrides.get("mode") == "report" else "worker",
         "tier": "mainstay",
         "objective": "exercise the runner contract",
         "files": [],
@@ -37,7 +37,7 @@ def fixture_profile():
     table = "| Role | `mainstay` | `crux` | `rescue` |\n|---|---|---|---|\n"
     table += "".join("| %s | %s | %s | %s |\n" % (role, cell, cell, cell)
                      for role in ("explorer", "worker", "advisor"))
-    return "## Tiers and choosing inside a cell\n\n" + table
+    return "## Session reuse windows\n\n- codex lane: 1 hour\n\n## Claude Code candidates\n\n" + table
 
 
 def copy_runner(tmp, name, *, preamble=True, report_preamble=True):
@@ -200,11 +200,11 @@ def case_routing_profile_parser():
                 assert {"bare-model", "gpt-6.2-sol[high]", "gpt-6.2-sol[low]"} <= set(dials)
                 assert all("*" not in dial for dial in dials)
         for malformed, message in (
-            ("invalid", "missing Claude Code role table"),
+            ("invalid", "## Claude Code candidates"),
             (text.replace("| advisor |", "| worker |"), "invalid or duplicate role row"),
             (text.replace("high*, low, high", "high,,low"), "invalid effort"),
-            (text.replace("## Tiers and choosing inside a cell", "## Other candidates"),
-             "unexpected or duplicate role table"),
+            (text.replace("## Claude Code candidates", "## Claude Code candidates extra"),
+             'Add the heading "## Claude Code candidates"'),
         ):
             profile.write_text(malformed)
             result = subprocess.run([NODE, str(module), "--dump", str(profile)], capture_output=True, text=True)
@@ -241,7 +241,7 @@ def case_route_validation():
             ("rescue advisor failure", dict(spec, mode="report", role="advisor", tier="rescue",
                 basis={"kind": "failure", "ref": "previous run"}), "user-declaration"),
             ("same-model tier", dict(spec, tier="same-model"), "tier"),
-            ("unknown basis", dict(spec, basis={"kind": "unknown", "ref": "ref"}), "must be one of"),
+            ("unknown basis", dict(spec, basis={"kind": "unknown", "ref": "ref"}), "Set basis.kind to one of"),
             ("malformed basis", dict(spec, basis={"kind": "failure", "ref": " "}), "non-empty"),
         ])
         profile = runner.parent.parent / "skills" / "orchestration" / "routing-profile.md"
@@ -306,6 +306,13 @@ def case_mode_validation():
             assert result.returncode != 0 and receipt["error_class"] == "spec_invalid", receipt
             assert not call_log.exists(), "invalid mode/spec spawned CLI"
             assert receipt["mode"] in ("implement", "report")
+        _, receipt = run_runner(
+            runner, cwd, base_spec(mode="report", role="explorer"), bin_dir, {"CALL_LOG": str(call_log)},
+        )
+        assert receipt["error_class"] == "spec_invalid", receipt
+        assert "explorer row has no GPT candidate" in receipt["reason"], receipt
+        assert "dispatch the explorer on the claude lane" in receipt["reason"], receipt
+        assert not call_log.exists() and not (cwd / ".fable-advisor" / "running").exists()
     print("ASSERT mode validation: invalid=spawn-free implement verification=unchanged")
 
 
@@ -341,7 +348,7 @@ def case_report_and_implement_modes():
             spec = base_spec(files=files)
             if mode is not None:
                 spec["mode"] = mode
-                spec["role"] = "explorer" if mode == "report" else "worker"
+                spec["role"] = "advisor" if mode == "report" else "worker"
             if mode == "report":
                 spec["verification"] = []
             if expected == "verification_failed":
@@ -351,6 +358,7 @@ def case_report_and_implement_modes():
                 expected = "unexpected_diff"
             if resume:
                 spec["resume_session_id"] = "resume-123"
+                spec["allow_stale_reuse_reason"] = "No prior receipt in this process fixture."
             if pre_session_failure:
                 expected = "codex_failed"
             result, receipt = run_runner(
@@ -487,6 +495,11 @@ def case_verification_output_log():
         (cwd / logs[1]).write_text("STALE\n", encoding="utf-8")
         result, receipt = run_runner(runner, cwd, spec, bin_dir, env)
         assert receipt["error_class"] == "verification_failed", (receipt, result.stderr)
+        assert receipt["reason"] == "Verification failed: command 1 exited with code 3.", receipt
+        assert receipt["next_action"] == (
+            "Read each failing command's output_log and re-run only its failing cases; "
+            "send a rework ticket whose Objective is the defect, or a corrected contract for a contract gap."
+        ), receipt
         first, second = receipt["verification"]
         assert first["exit_code"] == 3, first
         assert marker not in first["output_tail"], first
@@ -524,7 +537,7 @@ def case_empty_report():
                     spec = base_spec()
                     if mode is not None:
                         spec["mode"] = mode
-                        spec["role"] = "explorer" if mode == "report" else "worker"
+                        spec["role"] = "advisor" if mode == "report" else "worker"
                     result, receipt = run_runner(
                         runner, cwd, spec, bin_dir,
                         {"CALL_LOG": str(Path(tmp) / "calls"),
@@ -594,8 +607,21 @@ def case_schema_defaults_and_validation():
         _, terra = run_runner(codex, cwd, base_spec(model="gpt-5.6-terra"), bin_dir)
         assert terra["error_class"] == "spec_invalid"
 
-        _, unknown = run_runner(codex, cwd, base_spec(surprise=True), bin_dir)
+        result, unknown = run_runner(codex, cwd, base_spec(surprise=True), bin_dir)
         assert unknown["error_class"] == "spec_invalid"
+        assert "Remove unknown top-level key(s): surprise; allowed keys: role, tier" in unknown["reason"]
+        assert "resume_session_id, allow_stale_reuse_reason, title" in unknown["reason"]
+        assert "[run-codex] invalid spec: " + unknown["reason"] in result.stderr
+        assert unknown["next_action"] == "Fix the spec as reason says and run the runner again; the pending spec stays."
+
+        for key, value, legal in (
+            ("effort", "extreme", "low, medium, high, xhigh, max"),
+            ("model", 7, "gpt-6.2-astra, gpt-6.2-sol"),
+            ("service_tier", "slow", "fast"),
+        ):
+            _, invalid = run_runner(codex, cwd, base_spec(**{key: value}), bin_dir)
+            assert invalid["error_class"] == "spec_invalid", invalid
+            assert f"Set {key} to one of: {legal}" in invalid["reason"], invalid
 
         _, empty_resume = run_runner(
             codex, cwd, base_spec(resume_session_id=""), bin_dir,
@@ -728,6 +754,11 @@ def case_no_diff_and_git_status_failed():
             assert receipt["error_class"] == expected
             assert isinstance(receipt["end_to_close_ms"], int)
             if expected == "no_diff":
+                assert receipt["reason"] == "The spec's files array was non-empty, but the working tree had no changes.", receipt
+                assert receipt["next_action"] == (
+                    "On an ordinary spec, investigate a silent no-op. On a rework ticket the defect may not reproduce: "
+                    "read the report, delete the pending spec and say so."
+                ), receipt
                 assert (
                     cwd / ".fable-advisor" / "pending" / "job.json"
                 ).is_file()
@@ -749,7 +780,7 @@ def case_resume_invocations_and_preamble():
         _, receipt = run_runner(
             runner,
             cwd,
-            base_spec(resume_session_id="resume-123"),
+            base_spec(resume_session_id="resume-123", allow_stale_reuse_reason="Test fixture has no prior receipt."),
             bin_dir,
             env,
         )
@@ -771,6 +802,69 @@ def case_resume_invocations_and_preamble():
         )
 
 
+def case_reuse_window():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        bin_dir = root / "bin"
+        bin_dir.mkdir()
+        fake_codex(bin_dir)
+        fake_git(bin_dir)
+        runner = copy_runner(tmp, "run-codex.mjs")
+        profile = runner.parent.parent / "skills" / "orchestration" / "routing-profile.md"
+        profile.write_text(fixture_profile().replace("1 hour", "30 minutes"), encoding="utf-8")
+        now = datetime.now(timezone.utc)
+        fresh = (now - timedelta(minutes=5)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        past = (now - timedelta(minutes=35)).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        session = "resume-123"
+        note = "The original session has required context."
+        for label, matching, override, allowed in (
+            ("inside", [fresh, past], {}, True),
+            ("past", [past], {}, False),
+            ("missing", [], {}, False),
+            ("null-finish", [None], {}, False),
+            ("override", [past], {"allow_stale_reuse_reason": note}, True),
+            ("empty", [fresh], {"allow_stale_reuse_reason": "  "}, False),
+            ("wrong-type", [fresh], {"allow_stale_reuse_reason": True}, False),
+        ):
+            cwd = root / label
+            receipts = cwd / ".fable-advisor" / "receipts"
+            receipts.mkdir(parents=True)
+            for index, stamp in enumerate(matching):
+                (receipts / f"{index}.json").write_text(json.dumps({
+                    "codex_session_id": session, "lane_finished_at": stamp, "finished_at": fresh,
+                }))
+            (receipts / "other.json").write_text(json.dumps({
+                "codex_session_id": "different", "lane_finished_at": fresh,
+            }))
+            (receipts / "malformed.json").write_text("{")
+            (receipts / "old.verification-1.log").write_text(json.dumps({
+                "codex_session_id": session, "lane_finished_at": fresh,
+            }))
+            call_log = cwd / "calls"
+            result, receipt = run_runner(
+                runner, cwd, base_spec(resume_session_id=session, **override), bin_dir,
+                {"CALL_LOG": str(call_log), "PROMPT_LOG": str(cwd / "prompt")}, pending=True,
+            )
+            assert receipt["error_class"] == ("complete" if allowed else "spec_invalid"), (label, receipt)
+            assert call_log.exists() == allowed, (label, receipt)
+            assert (cwd / ".fable-advisor" / "running").exists() == allowed, label
+            assert (cwd / ".fable-advisor" / "pending" / "job.json").exists() != allowed, label
+            if allowed:
+                assert receipt["allow_stale_reuse_reason"] == override.get("allow_stale_reuse_reason")
+                assert json.loads(call_log.read_text().splitlines()[-1])[:2] == ["exec", "resume"]
+            elif label in ("empty", "wrong-type"):
+                assert receipt["reason"] == "Set allow_stale_reuse_reason to a non-empty string", receipt
+            else:
+                activity = past if label == "past" else "No matching lane activity was found"
+                assert activity in receipt["reason"] and "30 minute" in receipt["reason"], receipt
+                assert receipt["reason"] in result.stderr, result.stderr
+                assert receipt["next_action"] == (
+                    "Omit resume_session_id and dispatch a fresh session at the same tier and dial, "
+                    "carrying the defect, the original contract, the prior report and the receipt; or "
+                    'set allow_stale_reuse_reason to the past-window note SKILL.md "Session reuse" requires.'
+                ), receipt
+
+
 def case_codex_profile():
     with tempfile.TemporaryDirectory() as tmp:
         bin_dir = Path(tmp) / "bin"
@@ -790,6 +884,7 @@ def case_codex_profile():
                         spec["verification"] = []
                     if resume:
                         spec["resume_session_id"] = "resume-123"
+                        spec["allow_stale_reuse_reason"] = "No prior receipt in this process fixture."
                     if profile is not None:
                         spec["profile"] = profile
                     call_log.unlink(missing_ok=True)
@@ -1011,6 +1106,7 @@ def case_interrupted_receipt_and_process_tree():
                 spec = base_spec(verification=["echo ran > verified"])
                 if mode == "interrupt_resume":
                     spec["resume_session_id"] = "resume-123"
+                    spec["allow_stale_reuse_reason"] = "No prior receipt in this process fixture."
                 spec_path = cwd / ".fable-advisor" / "pending" / "job.json"
                 spec_path.parent.mkdir(parents=True)
                 raw = json.dumps(spec).encode()
@@ -1159,6 +1255,9 @@ def case_idle_and_wall_deadlines():
     )
     assert result.returncode == 0, result.stderr
     assert receipt["error_class"] == "complete", receipt
+    assert receipt["receipt_version"] == 1 and receipt["reason"] is None and receipt["next_action"] is None
+    index = list(receipt).index("error_class")
+    assert list(receipt)[index + 1:index + 3] == ["reason", "next_action"]
     assert receipt["idle_timeout_sec"] == idle
     assert receipt["timeout_sec"] is None
     assert elapsed > idle
@@ -1177,6 +1276,13 @@ def case_idle_and_wall_deadlines():
     )
     assert result.returncode != 0, result.stderr
     assert receipt["error_class"] == "idle_timeout", receipt
+    assert receipt["reason"] == "The Codex CLI emitted no events for 0.5 seconds.", receipt
+    assert receipt["codex_session_id"], receipt
+    assert receipt["next_action"] == (
+        "A clock cut the lane and verification did not run. Within the reuse window, queue a rework ticket "
+        f"with resume_session_id={receipt['codex_session_id']} so the lane finishes its own verification; "
+        "do not hand-verify the working tree."
+    ), receipt
     assert receipt["verification"] == []
     assert receipt["idle_timeout_sec"] == idle
     assert receipt["timeout_sec"] is None
@@ -1227,6 +1333,7 @@ def case_idle_and_wall_deadlines():
         base_spec(
             idle_timeout_sec=idle,
             resume_session_id="resume-123",
+            allow_stale_reuse_reason="Test fixture has no prior receipt.",
             verification=["echo ran > verified"],
             **spec_model,
         ),
@@ -1265,6 +1372,7 @@ def case_idle_and_wall_deadlines():
         base_spec(
             idle_timeout_sec=5,
             resume_session_id="resume-123",
+            allow_stale_reuse_reason="Test fixture has no prior receipt.",
             files=["owned.txt"],
             verification=["echo ran > verified"],
             **spec_model,
@@ -1617,7 +1725,9 @@ def case_running_marker_session_id():
                 ))
             cwd = Path(tmp) / "work"
             cwd.mkdir()
-            spec = base_spec() if resume is None else base_spec(resume_session_id=resume)
+            spec = base_spec() if resume is None else base_spec(
+                resume_session_id=resume, allow_stale_reuse_reason="Test fixture has no prior receipt.",
+            )
             running_dir = cwd / ".fable-advisor" / "running"
             seen_path = Path(tmp) / "seen.jsonl"
             expect_after = resume if resume is not None else "stream-session"
@@ -1658,6 +1768,7 @@ CASES = [
     ("unavailable receipt fields", case_unavailable_receipt_fields),
     ("no_diff and git_status_failed", case_no_diff_and_git_status_failed),
     ("resume invocations and preamble", case_resume_invocations_and_preamble),
+    ("session reuse window", case_reuse_window),
     ("codex profile", case_codex_profile),
     ("codex no model switch", case_codex_no_model_switch),
     ("codex no model switch boundaries", case_codex_no_model_switch_boundaries),

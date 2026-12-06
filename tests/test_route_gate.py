@@ -99,7 +99,7 @@ def assert_allow(result):
     assert result.stderr == "", "expected empty stderr, got %r" % result.stderr
 
 
-def assert_deny(result, fragment):
+def assert_deny(result, *fragments):
     assert result.returncode == 0, "exit %s stderr=%r stdout=%r" % (
         result.returncode, result.stderr, result.stdout)
     assert result.stderr == "", result.stderr
@@ -109,7 +109,8 @@ def assert_deny(result, fragment):
     assert output["permissionDecision"] == "deny", output
     reason = output["permissionDecisionReason"]
     assert reason.startswith("fable-advisor route gate: "), reason
-    assert fragment in reason, reason
+    for fragment in fragments:
+        assert fragment in reason, reason
 
 
 def route(role, tier, dial, kind=None, ref="stated"):
@@ -293,14 +294,21 @@ def case_agent_crux():
 def case_agent_missing_route():
     with fixture() as fx:
         payload = agent_call("Read the scope.", "fable-advisor:explorer-h", model="haiku")
-        assert_deny(run_hook(payload, fx.plugin), "route line is missing")
+        assert_deny(run_hook(payload, fx.plugin), "add a Route line as the first line",
+                    "`Route: role=explorer tier=mainstay dial=haiku-5-5[high]`", "legal dials:")
+        line = route("explorer", "mainstay", "haiku-5-5[high]")
+        payload["tool_input"]["prompt"] = "Read the scope.\n" + line
+        assert_deny(run_hook(payload, fx.plugin), "move it to the first line", "`" + line + "`")
 
 
 def case_agent_malformed_route():
     with fixture() as fx:
-        bad = "Route: role=explorer dial=haiku-4-5 tier=mainstay"
-        payload = agent_call(prompt_of(bad), "fable-advisor:explorer-h", model="haiku")
-        assert_deny(run_hook(payload, fx.plugin), "route line is malformed")
+        bad = "Route: role=explorer dial=sonnet-5-5[high] tier=crux"
+        payload = agent_call(prompt_of(bad), "fable-advisor:explorer-h", model="sonnet")
+        assert_deny(run_hook(payload, fx.plugin), "replace the first line",
+                    "`Route: role=explorer tier=crux dial=sonnet-5-5[high] basis=key-difficulty ref=<non-empty reference>`",
+                    "legal dials: sonnet-5-5[high], sonnet-5-5[medium]",
+                    "legal basis kinds: key-difficulty, failure, user-declaration")
 
 
 def case_agent_name():
@@ -308,7 +316,8 @@ def case_agent_name():
         line = route("explorer", "mainstay", "haiku-4-5")
         payload = agent_call(
             prompt_of(line), "fable-advisor:explorer-h", model="haiku", name="custom")
-        assert_deny(run_hook(payload, fx.plugin), "name is set")
+        assert_deny(run_hook(payload, fx.plugin), "remove name",
+                    "`Route: role=explorer tier=mainstay dial=haiku-4-5`")
 
 
 def case_agent_name_empty():
@@ -331,7 +340,7 @@ def case_agent_no_model():
     with fixture() as fx:
         line = route("explorer", "mainstay", "haiku-4-5")
         payload = agent_call(prompt_of(line), "fable-advisor:explorer-h")
-        assert_deny(run_hook(payload, fx.plugin), "model is required")
+        assert_deny(run_hook(payload, fx.plugin), "set model to one of the aliases for this agent file and tier: haiku")
 
 
 def case_agent_crux_no_model_lists_dials():
@@ -349,7 +358,8 @@ def case_agent_role_mismatch():
     with fixture() as fx:
         line = route("worker", "mainstay", "haiku-4-5")
         payload = agent_call(prompt_of(line), "fable-advisor:explorer-h", model="haiku")
-        assert_deny(run_hook(payload, fx.plugin), "does not match agent role explorer")
+        assert_deny(run_hook(payload, fx.plugin), "does not match agent role explorer; set role=explorer",
+                    "`Route: role=explorer tier=mainstay dial=haiku-5-5[high]`")
 
 
 def case_agent_dial_mismatch():
@@ -477,7 +487,7 @@ def case_agent_same_model_explorer():
         line = route("explorer", "same-model", "haiku-9-9[high]", "same-model", "plugin/**")
         payload = agent_call(
             prompt_of(line), "fable-advisor:explorer-h", model="haiku", transcript=transcript)
-        assert_deny(run_hook(payload, fx.plugin), "same-model applies only to a worker agent")
+        assert_deny(run_hook(payload, fx.plugin), "select a worker file or use a regular tier for this role")
 
 
 def case_agent_same_model_other():
@@ -495,7 +505,7 @@ def case_agent_same_model_no_assistant():
         line = route("worker", "same-model", "haiku-5-5[high]", "same-model", "plugin/**")
         payload = agent_call(
             prompt_of(line), "fable-advisor:worker-h", model="haiku", transcript=transcript)
-        assert_deny(run_hook(payload, fx.plugin), "no assistant record")
+        assert_deny(run_hook(payload, fx.plugin), "no assistant record", "dispatch after any other reply")
 
 
 def case_agent_other_type():

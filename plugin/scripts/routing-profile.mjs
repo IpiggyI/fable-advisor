@@ -12,13 +12,15 @@ function parseCell(cell) {
   const dials = new Set();
   for (const candidate of cell.split(" › ")) {
     const match = /^([\w.-]+)(?:\[([\w*, ]+)\])?$/.exec(candidate.trim());
-    if (!match) throw new Error(`invalid candidate: ${candidate}`);
+    if (!match) throw new Error(`invalid candidate: ${candidate}; use a model id or model[effort, effort]`);
     if (match[2] === undefined) {
       dials.add(match[1]);
       continue;
     }
     for (const effort of match[2].split(",")) {
-      if (!/^\w+\*?$/.test(effort.trim())) throw new Error(`invalid effort: ${effort}`);
+      if (!/^\w+\*?$/.test(effort.trim())) {
+        throw new Error(`invalid effort ${JSON.stringify(effort)} in ${candidate}; use non-empty effort names, with * on the default`);
+      }
       dials.add(`${match[1]}[${effort.trim().replace("*", "")}]`);
     }
   }
@@ -27,57 +29,81 @@ function parseCell(cell) {
 
 function parseTable(lines, start) {
   if (!/^\|\s*:?-+:?\s*\|\s*:?-+:?\s*\|\s*:?-+:?\s*\|\s*:?-+:?\s*\|$/.test(lines[start + 1] ?? "")) {
-    throw new Error("missing role table separator");
+    throw new Error("Add the role table separator |---|---|---|---| after the header");
   }
   const table = {};
   for (let index = start + 2; lines[index]?.startsWith("|"); index += 1) {
     const cells = lines[index].split("|").slice(1, -1).map((cell) => cell.trim());
     const role = cells[0];
     if (cells.length !== 4 || !ROLES.includes(role) || table[role]) {
-      throw new Error(`invalid or duplicate role row: ${lines[index]}`);
+      throw new Error(`invalid or duplicate role row: ${lines[index]}; use one row per role (explorer, worker, advisor) with three tier cells`);
     }
     table[role] = Object.fromEntries(TIERS.map((tier, i) => [tier, parseCell(cells[i + 1])]));
   }
-  if (ROLES.some((role) => !table[role])) throw new Error("missing role row");
+  const missing = ROLES.filter((role) => !table[role]);
+  if (missing.length) throw new Error(`Add role rows with three tier cells for: ${missing.join(", ")}`);
   return table;
 }
 
 export function parseRoutingProfile(markdown) {
   const lines = markdown.split(/\r?\n/).map((line) => line.trim());
-  const tables = {};
-  let section = null;
-  for (let index = 0; index < lines.length; index += 1) {
-    if (lines[index] === "## Tiers and choosing inside a cell") section = "claude_code";
+  const heading = "## Claude Code candidates";
+  const start = lines.indexOf(heading);
+  if (start === -1) throw new Error(`Add the heading "${heading}" above the Claude Code role table`);
+  let table;
+  for (let index = start + 1; index < lines.length && !lines[index].startsWith("## "); index += 1) {
     if (lines[index] !== HEADER) continue;
-    if (section === null || tables[section]) throw new Error("unexpected or duplicate role table");
-    tables[section] = parseTable(lines, index);
+    if (table) throw new Error(`Keep only one role table under "${heading}"`);
+    table = parseTable(lines, index);
   }
-  if (!tables.claude_code) throw new Error("missing Claude Code role table");
-  return tables;
+  if (!table) throw new Error(`Add the role table under "${heading}" with header ${HEADER}`);
+  return { claude_code: table };
+}
+
+export function parseCodexReuseWindow(markdown) {
+  const lines = markdown.split(/\r?\n/).map((line) => line.trim());
+  const heading = "## Session reuse windows";
+  const start = lines.indexOf(heading);
+  if (start !== -1) {
+    for (let index = start + 1; index < lines.length && !lines[index].startsWith("## "); index += 1) {
+      const match = /^- codex lane: ([1-9]\d*) (hours?|minutes?)$/.exec(lines[index]);
+      if (!match) continue;
+      const milliseconds = Number(match[1]) * (match[2].startsWith("hour") ? 3_600_000 : 60_000);
+      if (Number.isSafeInteger(milliseconds)) return milliseconds;
+    }
+  }
+  throw new Error(`Under "${heading}", add a codex lane entry with a positive integer in hours or minutes, for example "- codex lane: 1 hour"`);
 }
 
 export function validateRoute(role, tier, dial, basis, tables) {
   const invalid = (message) => ({ valid: false, message });
-  if (!ROLES.includes(role)) return invalid(`role must be one of: ${ROLES.join(", ")}`);
-  if (!TIERS.includes(tier)) return invalid(`tier must be one of: ${TIERS.join(", ")}`);
-  if (basis !== undefined) {
-    if (basis === null || typeof basis !== "object" || Array.isArray(basis)
-        || typeof basis.kind !== "string" || typeof basis.ref !== "string" || !basis.ref.trim()) {
-      return invalid("basis must be an object with a string kind and a non-empty string ref");
-    }
-  } else if (tier !== "mainstay") {
-    return invalid(`basis is required at ${tier}`);
-  }
+  if (!ROLES.includes(role)) return invalid(`Set role to one of: ${ROLES.join(", ")}`);
+  if (!TIERS.includes(tier)) return invalid(`Set tier to one of: ${TIERS.join(", ")}`);
   const allowed = tier === "mainstay"
     ? ["key-difficulty", "failure", "user-declaration", "low-confidence"]
     : role === "advisor"
       ? (tier === "crux" ? ["low-confidence", "user-declaration"] : ["user-declaration"])
       : (tier === "crux" ? ["key-difficulty", "failure", "user-declaration"] : ["failure", "user-declaration"]);
+  const basisFix = `Set basis to an object with a non-empty string ref and kind set to one of: ${allowed.join(", ")}`;
+  if (basis !== undefined) {
+    if (basis === null || typeof basis !== "object" || Array.isArray(basis)
+        || typeof basis.kind !== "string" || typeof basis.ref !== "string" || !basis.ref.trim()) {
+      return invalid(basisFix);
+    }
+  } else if (tier !== "mainstay") {
+    return invalid(basisFix);
+  }
   if (basis !== undefined && !allowed.includes(basis.kind)) {
-    return invalid(`basis.kind must be one of: ${allowed.join(", ")}`);
+    return invalid(`Set basis.kind to one of: ${allowed.join(", ")}`);
   }
   const legal = tables.claude_code[role][tier];
-  if (!legal.includes(dial)) return invalid(`dial ${dial} is outside ${role}/${tier}; legal dials: ${legal.join(", ")}`);
+  if (!legal.includes(dial)) {
+    const gpt = legal.filter((candidate) => candidate.startsWith("gpt-"));
+    const fix = gpt.length > 0
+      ? `set model and effort to a GPT dial: ${gpt.join(", ")}`
+      : "dispatch a Claude candidate on the claude lane";
+    return invalid(`dial ${dial} is outside ${role}/${tier}; ${fix}; legal dials: ${legal.join(", ")}`);
+  }
   return { valid: true, message: null };
 }
 

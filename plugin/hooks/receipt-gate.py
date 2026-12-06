@@ -8,13 +8,14 @@ lane is in flight, so the stop is allowed and the harness wakes the session when
 the backgrounded runner exits. A pending spec with neither a `complete` receipt
 nor a fresh marker means the work was neither finished nor consciously
 abandoned, so the stop is blocked. Deliberately fail-open on malformed input:
-this gate only backstops the main session itself; it is not the primary check.
+this gate only backstops the main session itself.
 """
 from contextlib import suppress
 import glob
 import hashlib
 import json
 import os
+import shlex
 import sys
 import time
 
@@ -28,6 +29,15 @@ def runner_in_flight(cwd, digest):
         return time.time() - os.path.getmtime(marker) < MARKER_STALE_SEC
     except OSError:
         return False
+
+
+def runner_command(cwd, name):
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    runner = os.path.join(root, "scripts", "run-codex.mjs")
+    spec = shlex.quote(".fable-advisor/pending/" + name)
+    quoted = ['"' + path.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("`", "\\`") + '"'
+              for path in (runner, cwd)]
+    return "node %s --spec %s --cwd %s" % (quoted[0], spec, quoted[1])
 
 
 def main():
@@ -56,7 +66,7 @@ def main():
             with open(spec_path, "rb") as f:
                 digest = hashlib.sha256(f.read()).hexdigest()
         except OSError:
-            unmatched.append(name)
+            unmatched.append((name, name))
             continue
         if runner_in_flight(cwd, digest):
             continue
@@ -65,17 +75,17 @@ def main():
             with open(receipt_path, encoding="utf-8") as f:
                 receipt = json.load(f)
         except (OSError, ValueError):
-            unmatched.append(name + " (no receipt)")
+            unmatched.append((name, name + " (no receipt)"))
             blocked_specs.append(digest)
             continue
         if receipt.get("error_class") != "complete":
-            unmatched.append("%s (receipt: %s)" % (name, receipt.get("error_class")))
+            unmatched.append((name, "%s (receipt: %s)" % (name, receipt.get("error_class"))))
             blocked_specs.append(digest)
     if unmatched:
         sys.stderr.write(
             "RECEIPT GATE: pending spec(s) without a complete receipt and with no runner in flight: "
-            + ", ".join(unmatched)
-            + ". Run the runner (`node <plugin-root>/scripts/run-codex.mjs`) --spec .fable-advisor/pending/<file> --cwd <repo> "
+            + ", ".join(label for _, label in unmatched)
+            + ". Run the runner " + ", ".join("`%s`" % runner_command(cwd, name) for name, _ in unmatched) + " "
             "as a background Bash call, then end the turn; the harness wakes the session when it exits. "
             "If the task was re-routed or abandoned, delete the pending spec file "
             "and disclose that to the user before finishing. "

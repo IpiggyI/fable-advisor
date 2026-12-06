@@ -89,8 +89,12 @@ raise SystemExit(7 if mode == "nonzero" else 0)
             ), receipt
             if mode == "nonzero":
                 assert receipt["exit_status"] == 7, receipt
+                assert receipt["reason"] == "The Codex CLI exited with code 7.", receipt
+                assert "resume with resume_session_id=pipe-session within the reuse window" in receipt["next_action"], receipt
             elif expected == "complete":
                 assert receipt["exit_status"] == 0, receipt
+            if mode == "timeout":
+                assert receipt["reason"] == "The Codex CLI reached the 0.3-second time cap.", receipt
             if mode in ("timeout", "idle", "interrupt", "kill_failed"):
                 assert receipt["verification"] == [], receipt
                 assert receipt["fallback_reason"] is None, receipt
