@@ -37,6 +37,8 @@ In a declared orchestrating posture, and only there, whether the architect may e
 
 The repo's path mapping lives in its AGENTS.md or equivalent. An unclear class is a deliverable.
 
+**Prose with no on-disk reference.** A lane starts from a blank context and reads only its contract and the disk. New rules, system and skill prompts, agent definitions, unsettled contracts and interfaces, decision records, glossaries, and user-facing behaviour descriptions with no source draft have their truth only in the main thread, so a lane writing them can only guess. Without a declaration they are the main agent's own units (the delegation card's default 3). Under a declared orchestrating posture they go through same-model dispatch or a worker at `crux` or above (basis `key-difficulty`), never `mainstay`.
+
 **Same-model dispatch** is a dial of the claude lane: the model is pinned to the session model. The repo's AGENTS.md names the artifact class it serves. Only a worker takes it; its route is tier `same-model` with basis kind `same-model`, and the ref names that artifact class. Claude Code: a `worker-*` agent with per-dispatch `model` set to the session model.
 
 ## Roles and tiers
@@ -74,6 +76,8 @@ Two executor-side contracts: [lane-preamble.md](lane-preamble.md) for a worker, 
 ## Routing — two stages
 
 **Stage 1 — (role, tier).** Role by output. Tier comes from the task's difficulty or from the ladder: new work starts in `mainstay`; an identified key difficulty or mutually constraining conditions may send a first round straight to `crux`, no usage ratio; a first-round `rescue` only by user declaration; raises follow the ladder.
+
+Sourced prose takes its tier from how many sources it reconciles. A one-to-one sync (a single-file mirror translation, a fixed format conversion) takes the profile's usual tier. Long prose synthesised from several code files, diffs and documents, such as a version manual, goes to `crux` with basis `key-difficulty`, or through same-model dispatch, never `mainstay`; its contract requires a source anchor on every behavioural statement, and the main agent checks each statement against its anchor on return.
 
 A declared family or model only filters candidates; it sets no tier. Take the lowest tier that meets three conditions: it is not below the tier set by difficulty or the ladder; its cell has a compatible candidate, one that fits the declaration; it is admissible, meaning the dispatch has a basis of a kind that tier accepts for the role (`mainstay` needs none). A user's model or family declaration admits `crux` as basis `user-declaration`, with the user's words as ref; it never admits `rescue`. When no tier meets all three, report the conflict to the user; never downgrade automatically.
 
@@ -149,6 +153,8 @@ Everything Constraints leaves open is the lane's decision. Steps are not written
 - isolation: each contract's Files. Two executors, the main agent included, may share one working directory only when all four hold: their Files do not intersect; they contend for no build lock, output directory or version-control operation; neither one's Verification commands overwrite files the other is changing; no runner in read-only report mode runs there meanwhile. Otherwise each contract runs in its own `git worktree` (see the lanes file); a separate branch in a shared directory is not isolation. While a directory is shared, the main agent does not commit, stage or switch branches in it, and acceptance reads the lane's Files directly: their path-scoped `git diff` plus the new untracked files that `git status --porcelain -- <Files>` lists, never the receipt's `changed_files` or `no_diff`, because both count every change in the working directory;
 - serial order: for any two contracts that run one after the other, the reason: a shared file, a result one needs from the other, a capacity limit, or an evidenced environment limit;
 - wide checks: for each, the contracts it covers, its executor and its timing (see "Run each check once").
+
+**Source first, then the derived parts.** When a task both settles a new rule or interface and mirrors, compiles or implements from it, the main agent writes and saves the canonical source file or interface definition first. The mirror sync, the manual or the module implementation is then delegated as a sourced unit that depends on it.
 
 **Wait only for real dependencies.** There is no global phase barrier. Independent contracts (no shared files, no ordering dependency) launch as parallel lanes in a single message; sequential chains and single-file surgery stay serial. A contract launches as soon as the contracts it needs are accepted and its deciding check is ready; it does not wait for unrelated contracts. It waits for a wide check only when the result it needs is one only that check can prove. The acceptance, rework and checks of one independent contract never hold back another's dispatch.
 
