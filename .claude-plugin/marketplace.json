@@ -1,7 +1,7 @@
 {
   "name": "fable-advisor",
   "metadata": {
-    "description": "Role pool for Claude Code and Cursor: any model as the main agent, orchestrating or implementing posture, explorer / worker / advisor at mainstay / crux / rescue, grok / codex / claude / handoff lanes, and a bundled routing profile."
+    "description": "Role pool for Claude Code and Cursor: any model as the main agent, judging each work unit by an injected delegation card (postures only by declaration), explorer / worker / advisor at mainstay / crux / rescue, grok / codex / claude / handoff lanes, a batch scheduler, and a bundled routing profile."
   },
   "owner": {
     "name": "Dan McAteer",
@@ -12,7 +12,7 @@
       "name": "fable-advisor",
       "version": "7.0.0",
       "source": "./plugin",
-      "description": "Role pool: any model can be the main agent; two postures (orchestrating: deliverables only through a worker; implementing: the main agent may edit directly); explorer, worker, and advisor at mainstay, crux, and rescue; grok, codex, claude, and handoff lanes. A bundled routing profile maps (role, tier) to models; GPT family via the codex runner (currently GPT-6 Astra default); escalation climbs a ladder (rework ticket, then the next tier)."
+      "description": "A role pool: any model can be the main agent and judges each work unit by an injected delegation card (itself, or a role through a lane; three delegation defaults, a judgment line per unit, postures only by declaration); explorer, worker, and advisor at mainstay, crux, and rescue tiers; grok, codex, claude, and handoff lanes; a bundled routing profile maps (role, tier) to models, with the GPT family through the codex runner (runner default gpt-6.2-astra); a batch scheduler runs pending contracts in dependency order. The advisor has decision and acceptance shapes, with blocking and suggestion findings; escalation climbs a ladder (rework ticket, then the next tier)."
     }
   ]
 }

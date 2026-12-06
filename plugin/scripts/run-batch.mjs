@@ -107,6 +107,8 @@ function validateManifest(manifest, cwd) {
     names.add(key);
     requireValid(typeof check.command === "string" && check.command.trim(), `${check.name}: missing command`);
     requireValid(strings(check.covers) && check.covers.every((id) => byId.has(id)), `${check.name}: invalid covers ids`);
+    const isolated = check.covers.find((id) => byId.get(id).isolate);
+    requireValid(isolated === undefined, `${check.name}: covers isolated contract ${isolated}`);
   }
   return { contracts, byId, maxParallel, wideChecks: manifest.wide_checks };
 }

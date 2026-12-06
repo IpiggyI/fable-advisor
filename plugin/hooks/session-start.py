@@ -1,4 +1,5 @@
-"""SessionStart hook: inject the delegation card into interactive sessions."""
+"""SessionStart hook: inject the delegation card, except into sessions whose
+CLAUDE_CODE_ENTRYPOINT starts with sdk-."""
 import json
 import os
 from pathlib import Path

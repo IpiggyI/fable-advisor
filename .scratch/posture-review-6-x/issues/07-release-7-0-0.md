@@ -21,6 +21,8 @@ Status: ready-for-human
   - 第 3 层验收待做：这是同家族差异，按 6.7.0 规则要做。椰椰还有其他改动要放进 7.0.0 一起发，说明书第二部分到时要补，所以第 3 层等说明书定稿后只做一次。
   - 版本字段：主代理把 `plugin/.claude-plugin/plugin.json` 与 `.claude-plugin/marketplace.json` 都改为 `7.0.0`。
   - 暂停：按椰椰 2026-12-05 的指示，步骤 3（推送）、4（两侧更新）、5（加载行为对照）暂缓，等其他改动并入后再发。
+- 2026-12-06 独立评审验收（含 `docs/manuals/7.0.0.html` 跨厂商第 3 层核查）：检出说明书两处事实性阻断项（`:592`、`:707`）及全仓其余阻断与建议项，详见 [../review.md](../review.md)，待椰椰统一安排修复。
 - 2026-12-06 验收评审（主代理，只读，范围 `823d112..ca1ff32`）：工单 01–06 验收通过，另有 1 个阻断项待修；工单 07 未验收；spec「Batch checks」的加载行为对照仍是 pending，任务未完成。
   - 阻断项（椰椰决定先记录，发布前修）：`.claude-plugin/marketplace.json` 第 4 行（顶层 `description`）写「orchestrating or implementing posture」，第 15 行（`plugins[0].description`）写「two postures (orchestrating…; implementing…)」，与 7.0.0 的行为不符。触发路径：`/plugin` 的 marketplace 列表显示这段说明。依据：工单 06 的目标「对外说明与 7.0.0 的行为一致」；工单 06 的三条标准只点名 `plugin.json`，漏了这个同类。第 15 行的「currently GPT-6 Astra default」自 6.7.0 起已过时，一并改。修法：两处按 `plugin.json` 的 7.0.0 描述改写；检查：JSON 能解析，`python3 tests/test_shipped_wording.py` 通过。
   - 状态改为 `ready-for-human`：步骤 3–5 按椰椰指示暂停，等椰椰的指示再继续；继续之前先修上面的阻断项。
+- 2026-12-06 评审修复完成（主代理在主会话完成，未提交）：B1–B3（含上面 `marketplace.json` 的阻断项）与 S1–S5 的处理结果见 [../review.md](../review.md) 第六节；全量测试重跑通过，记在 spec「Comments」。未做：跨厂商第 3 层验收（椰椰声明全部在主会话完成）；步骤 3–5 仍等椰椰的指示。

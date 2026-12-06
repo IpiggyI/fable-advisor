@@ -211,7 +211,7 @@
   <div class="release-meta"><span><b>说明书日期</b>2026-12-05</span><span><b>上一版本</b>6.7.0</span><span><b>版本性质</b>主版本，破坏性变更</span><span><b>本页内容</b>完整行为与逐项变更</span></div>
 </header>
 <div class="highlights" aria-label="本版重点">
-  <a class="highlight" href="#section-2"><small>01</small><strong>判断卡开场注入。</strong><p>三条委派默认、判断行、重新判断的时点与决策类型门清单都在判断卡里，由 <code class="mono">SessionStart</code> 钩子注入；编排技能正文只在派发、验收或咨询时加载。</p></a>
+  <a class="highlight" href="#section-2"><small>01</small><strong>判断卡开场注入。</strong><p>三条委派默认、判断行、重新判断的时点与决策类型门清单都在判断卡里，由 <code class="mono">SessionStart</code> 钩子注入；编排技能正文只在派发、验收或派插件 <code>advisor</code> 时加载。</p></a>
   <a class="highlight" href="#section-10"><small>02</small><strong>审查两级，两轮封顶。</strong><p>只有 <code class="mono">blocking</code> 发现不让验收通过、才开返工票；第 3 层验收最多两轮；碰到钱、权限、对外消息、关键数据的差异用 <code class="mono">crux</code> 验收。</p></a>
   <a class="highlight" href="#section-12"><small>03</small><strong>批次调度器。</strong><p><code class="mono">run-batch.mjs</code> 按依赖顺序并发启动多份运行器契约，隔离、收齐回执、跑宽检查，主会话只被唤醒一次。</p></a>
 </div>
@@ -385,7 +385,7 @@
 
   <h3>两段式路由</h3>
   <p><strong>第一段：（角色, 档位）。</strong>角色按输出定。新工作从 <code>mainstay</code> 起；关键难点或相互制约的条件可以让首轮直接进 <code>crux</code>；首轮 <code>rescue</code> 只来自用户声明；升级按梯子走。用户声明的型号或家族只过滤候选，不设档位。取同时满足三条的最低档：不低于难度或梯子定的档位；该档的格里有符合声明的候选；准入，即派发带有该档接受的依据种类（<code>mainstay</code> 不需要依据）。用户声明型号或家族，把 <code>crux</code> 准入为依据 <code>user-declaration</code>，以用户的原话作 <code>ref</code>；它不准入 <code>rescue</code>。三条没有同时满足的档位时，向用户报告冲突，不自动降档。</p>
-  <p><strong>第二段：格内选择。</strong>第一个候选在没有声明时用它带 <code>*</code> 的拨盘；任务落在档案为某个候选声明的擅长点上时，选另一个（价格也算擅长点）；势均力敌与替换按档案的车道顺序。</p>
+  <p><strong>第二段：格内选择。</strong>第一个候选在没有声明时用它带 <code>*</code> 的拨盘；任务落在档案为某个候选声明的擅长点上时，选它（价格也算擅长点）；势均力敌与替换按档案的车道顺序。</p>
   <p><strong>改道。</strong>候选不可用或超时（整条车道、单个候选，或 <code>codex</code> 运行器起不来）时，把原契约原样交给格内另一个候选，按档案的车道顺序，并披露；这不算能力失败。两条 CLI 车道都不可用时走 <code>claude</code> 车道，并说明失去了哪些跨厂商审查。可用与否靠派发判断，不靠探测。</p>
 
   <h3>路由行与依据</h3>
@@ -553,7 +553,7 @@
 <section class="manual-section" id="section-12" aria-labelledby="heading-12">
   <h2 id="heading-12"><span class="section-number">12</span>批次调度器</h2>
   <p>同一批有两份以上运行器契约时，主代理可以把它们交给 <code>scripts/run-batch.mjs</code>，而不是各自启动一个后台调用。调度器在契约依赖的契约拿到 <code>complete</code> 回执之后启动它，限制同时运行的数量，给标记为隔离的契约建工作树，收齐回执，并运行这批的宽检查；它只退出一次，主会话只被唤醒一次。单份运行器契约直接用运行器。确定性的控制流（顺序、并发、收集）归代码，写契约与判定验收仍归主代理。</p>
-  <p>把每份契约的规格写进 <code>.fable-advisor/pending/&lt;id&gt;.json</code>，清单写在 <code>.fable-advisor/pending/</code> 之外，例如 <code>.fable-advisor/batches/&lt;批次名&gt;.json</code>，然后把调度器本身作为后台 Bash 调用运行：</p>
+  <p>把每份契约的规格写进 <code>.fable-advisor/pending/&lt;id&gt;.json</code>，清单写在 <code>.fable-advisor/pending/</code> 之外，例如 <code>.fable-advisor/batches/&lt;批次名&gt;.json</code>（批次名是清单文件名去掉扩展名），然后把调度器本身作为后台 Bash 调用运行：</p>
   <pre class="mono">node "&lt;plugin-root&gt;/scripts/run-batch.mjs" --batch ".fable-advisor/batches/&lt;批次名&gt;.json" --cwd "$(pwd)"</pre>
   <pre class="mono">{
   "contracts": [
@@ -572,7 +572,7 @@
   </ul>
 
   <h3>启动前校验</h3>
-  <p>清单有问题，整批 <code>batch_invalid</code>：不启动任何车道，批次回执的 <code>reason</code> 写原因，调度器以非零码退出。覆盖的情形：依赖成环、未知的 id、规格文件不存在、<code>runner</code> 不合法、<strong>两份契约的规格字节完全相同</strong>（它们会共用同一份回执和同一个运行标记；这条规则由实现车道在工单 05 里加上）、两份非隔离契约的 <code>Files</code> 相交（报告模式契约的 <code>files</code> 是读取范围，也计入）。<code>Files</code> 检查只比较具体路径与目录前缀，不展开通配符，通配符覆盖的重叠检查不到。</p>
+  <p>清单有问题，整批 <code>batch_invalid</code>：不启动任何车道，批次回执的 <code>reason</code> 写原因，调度器以非零码退出。覆盖的情形：依赖成环、未知的 id、规格文件不存在、<code>runner</code> 不合法、<strong>两份契约的规格字节完全相同</strong>（它们会共用同一份回执和同一个运行标记；这条规则由实现车道在工单 05 里加上）、两份非隔离契约的 <code>Files</code> 相交（报告模式契约的 <code>files</code> 是读取范围，也计入）、某项宽检查的 <code>covers</code> 点名了隔离契约（<code>reason</code> 含 <code>covers isolated contract</code>；宽检查在主工作区运行，看不到隔离契约未合并的改动，会对着 <code>HEAD</code> 跑出假通过）。<code>Files</code> 检查只比较具体路径与目录前缀，不展开通配符，通配符覆盖的重叠检查不到。</p>
 
   <h3>共用与隔离</h3>
   <p>非隔离契约在主工作区里运行，日程允许时同时运行。同一工作区并发的四个条件（第 9 节）里，调度器只强制两条：<code>Files</code> 不相交，以及没有报告模式运行器同时在跑，所以非隔离的报告模式契约不会与别的非隔离契约同时运行。争用构建锁、输出目录或版本控制操作，以及验证命令覆盖别人的文件，仍由主代理判断；这样的契约设 <code>isolate: true</code>。</p>
@@ -582,14 +582,14 @@
   <h3>失败、宽检查与回执</h3>
   <ul class="tight">
     <li><strong>失败：</strong>一份契约的回执不是 <code>complete</code> 时，需要它的契约不启动，记为 <code>blocked</code>；互相独立的契约继续运行。</li>
-    <li><strong>宽检查：</strong>全部契约结束后，在主工作区依次运行。只有它 <code>covers</code> 的契约全部 <code>complete</code> 才运行，否则记为 <code>skipped</code> 并写原因。完整输出写进 <code>.fable-advisor/batches/&lt;批次名&gt;/&lt;name&gt;.log</code>。它看不到隔离契约的改动，要覆盖这些改动的检查应在合并之后运行。调度器的宽检查，只有在它覆盖的契约随后都不经返工地通过验收时，才算「每项检查只跑一次」意义上的批次检查，因为那时验收的代码就是检查运行的那份代码；某份被覆盖的契约经过返工，宽检查按第 10 节再跑：先跑失败的测试文件，最后一次返工落地后宽检查再跑一次。</li>
+    <li><strong>宽检查：</strong>全部契约结束后，在主工作区依次运行。只有它 <code>covers</code> 的契约全部 <code>complete</code> 才运行，否则记为 <code>skipped</code> 并写原因。完整输出写进 <code>.fable-advisor/batches/&lt;批次名&gt;/&lt;name&gt;.log</code>。它看不到隔离契约的改动，要覆盖这些改动的检查应在合并之后、在批次之外运行，<code>covers</code> 不能点名隔离契约。调度器的宽检查，只有在它覆盖的契约随后都不经返工地通过验收时，才算「每项检查只跑一次」意义上的批次检查，因为那时验收的代码就是检查运行的那份代码；某份被覆盖的契约经过返工，宽检查按第 10 节再跑：先跑失败的测试文件，最后一次返工落地后宽检查再跑一次。</li>
     <li><strong>批次回执</strong> <code>.fable-advisor/batches/&lt;批次名&gt;.receipt.json</code>：<code>status</code> 取 <code>complete</code>、<code>partial</code>、<code>batch_invalid</code>、<code>interrupted</code>；每份契约的 <code>id</code>、<code>error_class</code>、<code>receipt_path</code>、<code>worktree_path</code>（非隔离为 <code>null</code>）；每项宽检查的 <code>name</code>、<code>status</code>（<code>passed</code>、<code>failed</code>、<code>skipped</code>）、<code>exit_code</code>、<code>log_path</code>、<code>reason</code>。<code>error_class</code> 除运行器回执的类别外，还有调度器自己的：<code>batch_invalid</code>、<code>blocked</code>、<code>interrupted</code>、<code>marker_conflict</code>、<code>no_receipt</code>、<code>scheduler_failed</code>。退出码只在每份契约 <code>complete</code>、每项宽检查 <code>passed</code> 时为 0；被跳过的宽检查使整批为 <code>partial</code>。</li>
     <li><strong>中断：</strong>收到 <code>SIGINT</code> 或 <code>SIGTERM</code> 时，向运行器转发 <code>SIGINT</code>，停止正在运行的宽检查，不再启动新契约，写 <code>interrupted</code> 批次回执。Windows 下调度器经进程间通道把 <code>SIGINT</code> 送进运行器进程，所以运行器本身不用改。</li>
     <li><strong>验收：</strong>批次回执与每份运行器回执，都只是各自契约的证据；每份契约的验收，以及合并隔离契约的差异，都归主代理。</li>
   </ul>
 
   <h3>调度器与回执门</h3>
-  <p>批次运行期间，调度器在主工作区为每份排队的契约刷新运行标记；非隔离契约的运行器启动之前，调度器删掉自己那份标记，由运行器保持自己的；隔离契约的标记刷新到运行器退出为止，之后不再刷新，留到回执复制回来。新鲜标记让回执门放行，调度器退出时宿主唤醒会话。开始时若发现某份契约的规格已有新鲜标记，调度器记 <code>marker_conflict</code>：该契约不运行，待处理规格保留，已有标记属于持有它的运行器。调度器退出后，没有 <code>complete</code> 回执的契约保留待处理规格，标记陈旧之后回执门会挡下，直到主代理处理。</p>
+  <p>批次运行期间，调度器在主工作区为每份排队的契约刷新运行标记；非隔离契约的运行器启动之前，调度器删掉自己那份标记，由运行器保持自己的；隔离契约的标记刷新到运行器退出为止，之后不再刷新，留到回执复制回来。新鲜标记让回执门放行，调度器退出时宿主唤醒会话。开始时若发现某份契约的规格已有新鲜标记，调度器记 <code>marker_conflict</code>：该契约不运行，待处理规格保留，已有标记属于持有它的运行器。调度器退出后，没有 <code>complete</code> 回执的契约保留待处理规格，一旦没有新鲜标记覆盖它，回执门就会挡下，直到主代理处理。</p>
 </section>
 
 <section class="manual-section" id="section-13" aria-labelledby="heading-13">
@@ -599,7 +599,7 @@
     <tr><th scope="col">文件</th><th scope="col">角色</th><th scope="col">强度</th><th scope="col">说明</th></tr>
     <tr><td><code>explorer-md</code>、<code>explorer-h</code>、<code>explorer-xh</code></td><td><code>explorer</code></td><td><code>medium</code>、<code>high</code>、<code>xhigh</code></td><td>不写 <code>model:</code>，工具仅 <code>Read</code>、<code>Grep</code>、<code>Glob</code>，指向报告前言；描述指向判断卡的 <code>explorer</code> 判据，不再自己复写判据</td></tr>
     <tr><td><code>worker-md</code>、<code>worker-h</code>、<code>worker-xh</code></td><td><code>worker</code></td><td><code>medium</code>、<code>high</code>、<code>xhigh</code></td><td>不写 <code>model:</code>，指向 <code>worker</code> 前言</td></tr>
-    <tr><td><code>advisor-l</code>、<code>advisor-md</code>、<code>advisor-h</code>、<code>advisor-xh</code></td><td>advisor</td><td><code>low</code>、<code>medium</code>、<code>high</code>、<code>xhigh</code></td><td><code>model: fable</code>，只读，工具仅 <code>Read</code>、<code>Grep</code>、<code>Glob</code>；验收形状按两级发现返回裁决；<code>advisor-md</code>、<code>advisor-h</code>、<code>advisor-xh</code> 的决策形状指向判断卡的决策类型门</td></tr>
+    <tr><td><code>advisor-l</code>、<code>advisor-md</code>、<code>advisor-h</code>、<code>advisor-xh</code></td><td><code>advisor</code></td><td><code>low</code>、<code>medium</code>、<code>high</code>、<code>xhigh</code></td><td><code>model: fable</code>，只读，工具仅 <code>Read</code>、<code>Grep</code>、<code>Glob</code>；验收形状按两级发现返回裁决；<code>advisor-md</code>、<code>advisor-h</code>、<code>advisor-xh</code> 的决策形状指向判断卡的决策类型门</td></tr>
   </table></div>
   <p>代理文件只在会话启动时加载，会话中途新增或改名的文件无法派发，改动角色池后要重启会话。不要传 <code>name</code>：传了，文件里的 <code>effort:</code> 会被忽略，强度静默落到该型号在 <code>~/.claude/settings.json</code> 里的级别。按次 <code>model</code> 只接受别名 <code>haiku</code>、<code>sonnet</code>、<code>opus</code>、<code>fable</code>；别名是指针，实际型号以子代理记录里的 <code>message.model</code> 为准。型号解析顺序：按次 <code>model</code>，然后文件的 <code>model:</code>，然后 <code>CLAUDE_CODE_SUBAGENT_MODEL</code>，最后主会话型号。<code>fable</code> 作为 <code>advisor</code> 需要账号启用 <code>usage credits</code>；失败时当作候选不可用，按改道处理。</p>
   <p><code>claude</code> 车道派发的第一行是路由行，第二行指示先读它的角色需要的前言（<code>worker</code> 读 <code>lane-preamble.md</code>，<code>explorer</code> 与 <code>advisor</code> 读 <code>lane-preamble-report.md</code>），写绝对路径。对角色池子代理的每条 <code>SendMessage</code> 也以路由行开头。后台子代理运行中可以用 <code>SendMessage</code> 纠正；只在 <code>Objective</code>、<code>Constraint</code> 或 <code>Verification</code> 的某项被发现是错的时才发，验收按契约加这条消息来判。</p>
@@ -646,7 +646,7 @@
   </ul>
 
   <h3>型号排名</h3>
-  <p>能力按段排列，从低到高：<code>starter</code>、<code>midrange</code>、<code>premium</code>、<code>flagship</code>。各家族只放自己的型号；只有段更低时才算低于另一个型号，不同家族同一段的型号不分先后。</p>
+  <p>能力按定位排列，从低到高：<code>starter</code>、<code>midrange</code>、<code>premium</code>、<code>flagship</code>。各家族只放自己的型号；只有定位更低时才算低于另一个型号，不同家族同一定位的型号不分先后。</p>
   <div class="table-wrap" role="region" tabindex="0" aria-label="可横向滚动的数据表格"><table>
     <tr><th scope="col">家族</th><th scope="col"><code>starter</code></th><th scope="col"><code>midrange</code></th><th scope="col"><code>premium</code></th><th scope="col"><code>flagship</code></th><th scope="col">擅长</th></tr>
     <tr><td>Claude</td><td><code>haiku-5-5</code></td><td><code>sonnet-5-5</code></td><td><code>opus-5-5</code></td><td><code>fable-5-2</code></td><td>前端</td></tr>
@@ -670,7 +670,7 @@
   </table></div>
   <p>Cursor 的候选表里，<code>worker</code> 与 <code>advisor</code> 两行与上表相同；<code>explorer</code> 行是：<code>mainstay</code> 为 <code>composer-2.5-fast</code> › <code>grok-4.7[medium*, high]</code>，<code>crux</code> 为 <code>grok-4.7[xhigh]</code> › <code>sonnet-5-5[medium*, high]</code>，<code>rescue</code> 为 <code>gpt-6.2-sol[high*, xhigh]</code> › <code>opus-5-5[high*, xhigh]</code>。每个候选的可用性由它实际的入口决定。</p>
 
-  <h3>Advisor 映射</h3>
+  <h3><code>advisor</code> 映射</h3>
   <div class="table-wrap" role="region" tabindex="0" aria-label="可横向滚动的数据表格"><table>
     <tr><th scope="col">请求</th><th scope="col">档位与拨盘</th></tr>
     <tr><td>验收形状（常规）</td><td><code>mainstay</code> 的默认，<code>gpt-6.2-sol[medium]</code></td></tr>
@@ -704,7 +704,7 @@
     <tr><td>D14</td><td><code>runners.md</code>：<code>grok</code>「<code>model</code> 不在目录里是 <code>spec_invalid</code>」</td><td><code>run-grok.mjs</code>，列出目录</td><td>删这半句；「必填」与「目录读不到时跳过」保留</td></tr>
   </table></div>
   <div class="box"><strong>没有删的三项。</strong>D4（<code>SKILL.md</code> 里「<code>dial</code> 是一个具体拨盘，不是格内的强度列表」）保留：路由行写成格内列表时，路由门只报「<code>route line is malformed</code>」，不附合法拨盘，这段文字是唯一能告诉读者怎么改的地方。D15（<code>runners.md</code> 里「放弃或改道一份待处理任务时，删除它的待处理文件并明说」）保留：有新鲜运行标记时回执门会放行，所以这条规则只是部分被守住。D11（<code>service_tier</code> 的取值约束）是空操作：原文里没有取值列表可删。</div>
-  <p>同一批删减里，<code>runners.md</code> 新增了批次调度器一节（第 12 节）。<code>routing-profile.md</code> 只删散文，表格与映射不动。</p>
+  <p>同一批删减里，<code>runners.md</code> 新增了批次调度器一节（第 12 节）。</p>
 </section>
 
 <section class="manual-section" id="section-17" aria-labelledby="heading-17">
@@ -734,7 +734,7 @@
     <tr><td>判断卡字符预算</td><td>判断卡当前 2,991 字符，余量 9 个字符。</td><td>往判断卡加内容之前先删；逼近上限时先删减，不上调。</td></tr>
     <tr><td>批次调度器</td><td><code>Files</code> 的相交检查不展开通配符；调度器只强制同一工作区并发四条件中的两条；隔离工作树从 <code>HEAD</code> 建，看不到未提交的改动；<code>needs</code> 按 <code>complete</code> 回执而非验收排序。测试缺口：没有用例断言运行器退出后不再刷新标记，也没有断言隔离契约从运行器退出到回执复制回来之间标记仍在；Windows 用例在进程内触发 <code>SIGINT</code>，没有覆盖控制台按 Ctrl+C 的路径。</td><td>通配符覆盖的重叠由主代理自己判断；覆盖隔离契约的宽检查放到合并之后。</td></tr>
     <tr><td>宽检查算不算批次检查</td><td>工单 03 的验收中，<code>advisor</code> 认为验收之前跑的宽检查不能算批次检查；主代理保留原规则：它覆盖的契约随后都不经返工地通过验收时才算，理由是那时验收的代码就是检查运行的代码。这项分歧记在工单里。</td><td>用户知悉；按 ADR 0039 的复盘条件观察。</td></tr>
-    <tr><td>文字与代码的两处出入</td><td><code>lanes-claude-code.md</code> 说拒绝理由都列出合法拨盘，但路由行解析不出来时的拒绝不带拨盘列表。<code>routing-profile.md</code> 说按次 <code>model</code> 只接受四个别名，路由门也接受完整型号 id。<code>runners.md</code> 说回执门强制的是回执的存在，代码实际要求 <code>error_class</code> 是 <code>complete</code>。</td><td>以代码为准；这三处文字没有在本版改。</td></tr>
+    <tr><td>文字与代码的三处出入</td><td><code>lanes-claude-code.md</code> 说拒绝理由都列出合法拨盘，但路由行解析不出来时的拒绝不带拨盘列表。<code>routing-profile.md</code> 说按次 <code>model</code> 只接受四个别名，路由门也接受完整型号 id。<code>runners.md</code> 说回执门强制的是回执的存在，代码实际要求 <code>error_class</code> 是 <code>complete</code>。</td><td>以代码为准；这三处文字没有在本版改。</td></tr>
     <tr><td>间歇的时间类测试失败</td><td>实施期间 <code>test_runner_contract.py</code> 的 <code>idle diagnostic</code> 间歇失败过三次，全量那次通过；<code>test_runner_lifecycle.py</code> 的 <code>pipes: codex drain</code> 失败过一次，原因是墙钟回拨，单独复跑通过。两者在本版之前就存在，本版没有改运行器与这两个测试。</td><td>不归因于本批；再出现时按时间类问题处理。</td></tr>
     <tr><td>回执里的型号与强度</td><td>运行器回执记的是提交值，不是观测到的值。</td><td>引用时写「已提交，未观测」；实际型号看 CLI 的会话记录。</td></tr>
     <tr><td><code>claude</code> 车道别名与 <code>fable</code></td><td>按次 <code>model</code> 只接受 <code>haiku</code>、<code>sonnet</code>、<code>opus</code>、<code>fable</code>。<code>fable</code> 需要账号启用 <code>usage credits</code>，否则请求被拒。</td><td>失败时按改道换候选。</td></tr>
@@ -783,7 +783,7 @@
     <tr><td>重新判断的时点按事件，不按数字</td><td>数字门槛会回到非此即彼</td><td>0038 决策 4</td><td>01 契约 A</td></tr>
     <tr><td>判断卡由 <code>SessionStart</code> 钩子在开场注入，不超过 3,000 字符；判断卡是三类清单的唯一规则源</td><td>注入不依赖模型主动加载，压缩后重新注入，不会被别的工作流技能挤出上下文</td><td>0038 决策 5</td><td>01 契约 A（判断卡）、契约 B（钩子、<code>hooks.json</code>、测试）</td></tr>
     <tr><td>注入只限主会话：<code>CLAUDE_CODE_ENTRYPOINT</code> 以 <code>sdk-</code> 开头时跳过；子代理不触发；匹配条件不含 <code>resume</code></td><td>对定时任务说「后端默认委派」会改变它的行为与成本；对 <code>worker</code> 则与它的契约冲突。探针确认能区分这几类会话</td><td>0038 决策 15</td><td>01（探针、契约 B）</td></tr>
-    <tr><td>技能只在派发、验收或咨询 <code>advisor</code> 时加载；描述保留决策门五项触发抄本，由 <code>test_gate_list_parity.py</code> 保持与判断卡一致</td><td>判断规则已进判断卡，技能正文只在派发时需要，不派发的会话不再空载</td><td>0038 决策 6</td><td>02（描述与测试）</td></tr>
+    <tr><td>技能只在派发、验收或派插件 <code>advisor</code> 时加载；描述保留决策门五项触发抄本，由 <code>test_gate_list_parity.py</code> 保持与判断卡一致</td><td>判断规则已进判断卡，技能正文只在派发时需要，不派发的会话不再空载</td><td>0038 决策 6</td><td>02（描述与测试）</td></tr>
     <tr><td>姿态只剩声明，来源只有三种；工作流技能与任务件不声明姿态；「全程编排」时产物类别边界才生效；「这次自己做」压过冲突的默认</td><td>声明的来源要窄，工作流技能决定怎么做、判断卡决定谁来做</td><td>0038 决策 7</td><td>02；06 的协调件部分（<code>AGENTS.md</code> 不保留常设姿态）</td></tr>
     <tr><td>自写的正确性关键改动走第 3 层验收，优先跨厂商；第一原则第三句改写</td><td>每一处正确性关键的交付物改动都应有不同于作者的读者</td><td>0038 决策 8</td><td>02（Tier 3、第一原则）、01 契约 A</td></tr>
     <tr><td>收尾修补可以自己做；自己收尾运行器契约走回执门的改道路径，回执门提示语写明这一条</td><td>局部缺陷（一处类型错误、一行文字）开返工票的开销大于修补本身</td><td>0038 决策 9</td><td>02（R1 与返工票）、01 契约 B（回执门提示语）</td></tr>
@@ -791,7 +791,7 @@
     <tr><td>轻量直派：单份契约不需要任务件和计划；没有任务件时批次检查登记在回复里</td><td>ADR 记录只改 1 个文件的 <code>claude</code> 车道 <code>worker</code> 有 23 个，其中约 7 个只写了 1 到 34 行（推断）；小改动被拖进契约与多轮车道</td><td>0038 决策 11</td><td>02（「Plan before the first dispatch」）</td></tr>
     <tr><td>契约按路径引用磁盘材料，只内联验收标准、保留约束与本契约的检查</td><td>转述会漂移，也占上下文</td><td>0038 决策 12</td><td>02（「Materials on disk by path」）</td></tr>
     <tr><td>同一工作区内的并发按冲突判断：四个共用条件；共用期间主代理不提交、暂存、切分支；验收读车道 <code>Files</code> 的限定路径差异</td><td>运行器把整个工作区的改动都记进 <code>changed_files</code>，回执的 <code>changed_files</code> 与 <code>no_diff</code> 在共用工作区里不可信</td><td>0038 决策 13</td><td>02（计划的隔离项与 <code>runners.md</code>、<code>lanes-claude-code.md</code>、<code>lanes-cursor.md</code> 的并发句）</td></tr>
-    <tr><td>批次调度器 <code>run-batch.mjs</code>：依赖顺序、并发上限、隔离工作树、收齐回执、宽检查、退出一次；为排队的契约保持运行标记新鲜；<code>batch_invalid</code> 额外包含「两份规格字节完全相同」这一条</td><td>确定性的控制流归代码，主会话只被唤醒一次。字节相同的规格哈希相同，会共用同一份回执与标记；这一条由实现车道在验收中加上</td><td>0038 决策 14</td><td>05（脚本、<code>test_batch_scheduler.py</code>、Windows 中断用例）；03 第 6 条（<code>runners.md</code> 用法）</td></tr>
+    <tr><td>批次调度器 <code>run-batch.mjs</code>：依赖顺序、并发上限、隔离工作树、收齐回执、宽检查、退出一次；为排队的契约保持运行标记新鲜；<code>batch_invalid</code> 额外包含「两份规格字节完全相同」与「宽检查的 <code>covers</code> 点名隔离契约」两条</td><td>确定性的控制流归代码，主会话只被唤醒一次。字节相同的规格哈希相同，会共用同一份回执与标记；这一条由实现车道在验收中加上。宽检查看不到隔离契约未合并的改动，<code>covers</code> 点名它会对着 <code>HEAD</code> 跑出假通过；这一条在发布前的评审之后加上</td><td>0038 决策 14</td><td>05（脚本、<code>test_batch_scheduler.py</code>、Windows 中断用例）；03 第 6 条（<code>runners.md</code> 用法）</td></tr>
     <tr><td><code>mainstay</code> 档 <code>explorer</code> 不加载技能，判断卡写明完整派发</td><td><code>explorer</code> 行只列 Claude，<code>mainstay</code> 默认拨盘固定，路由门对 <code>mainstay</code> 不要求依据</td><td>0038 决策 19</td><td>01 契约 A；02（描述与 <code>explorer-*</code> 描述指向判断卡）</td></tr>
     <tr><td>决策咨询用宿主自带的 <code>advisor</code> 工具，验收与跨厂商意见用插件 <code>advisor</code>；宿主没有自带工具时咨询也派插件 <code>advisor</code></td><td>自带工具读到整段会话、只有 Claude 家族，不适合作验收这种要独立读者的场合</td><td>0038 决策 20</td><td>01 契约 A；02（「Decision-type gate」）</td></tr>
     <tr><td>版本 7.0.0，调度器与核心改动同版</td><td>没有声明时的默认行为改变，属于破坏性变更</td><td>0038 决策 17</td><td>07</td></tr>
@@ -804,7 +804,7 @@
     <tr><td><code>worker</code> 前言：判断卡与委派默认不约束车道自己的契约</td><td>对 <code>worker</code> 说「后端默认委派」与它的契约冲突</td><td>0038 决策 7、15</td><td>02 第 12 条</td></tr>
     <tr><td>其他宿主不执行注入钩子时，加载技能后先读判断卡</td><td>这类宿主没有开场注入</td><td>0038 决策 5、6</td><td>02 第 15 条</td></tr>
     <tr><td><code>README.md</code>、插件描述、<code>AGENTS.md</code> 与中文孪生同步</td><td>文档不能留下过时的姿态选择器说法</td><td>0038 影响范围</td><td>06（<code>README.md</code> 与 <code>plugin.json</code> 描述：<code>worker</code>；<code>AGENTS.md</code>：主代理）</td></tr>
-    <tr><td>两个门钩子按 UTF-8 读 <code>stdin</code>（前置修复）</td><td>中文 Windows 的区域编码是 GBK，会误解码宿主写出的 UTF-8 输入：汉字后面跟转义引号时 JSON 解析失败，路由门拒绝派发并报「<code>stdin</code> is not valid JSON」，回执门则静默放行</td><td>无对应 ADR 决策</td><td>无工单；提交 <code>fe95a72</code>，在 6.7.0 之后、实施之前。注入钩子也按同样的方式读 <code>stdin</code></td></tr>
+    <tr><td>两个门钩子按 UTF-8 读 <code>stdin</code>（前置修复）</td><td>中文 Windows 的区域编码是 GBK，会误解码宿主写出的 UTF-8 输入：汉字后面跟转义引号时 JSON 解析失败，路由门拒绝派发并报「<code>stdin is not valid JSON</code>」，回执门则静默放行</td><td>无对应 ADR 决策</td><td>无工单；提交 <code>fe95a72</code>，在 6.7.0 之后、实施之前。注入钩子也按同样的方式读 <code>stdin</code></td></tr>
   </table></div>
 </section>
 
@@ -844,7 +844,7 @@
 </main>
 <footer>
   <div class="footer-title"><span>fable-advisor · 7.0.0 版本说明书</span><a href="#overview">回到顶部 ↑</a></div>
-  真源：<code>plugin/skills/orchestration/</code>、<code>plugin/scripts/run-*.mjs</code>、<code>plugin/scripts/routing-profile.mjs</code>、<code>plugin/agents/</code>、<code>plugin/hooks/</code>、<code>README.md</code>、<code>scripts/install-user-level.py</code>、<code>cursor-hooks/</code>、<code>tests/</code>、<code>docs/adr/0038-per-unit-delegation-judgment.md</code>、<code>docs/adr/0039-review-severity-and-mechanical-checks.md</code>，以及它们修订的 ADR 0008、0013、0014、0022、0030、0036、<code>.scratch/posture-review-6-x/</code>（任务件 spec 与工单 01 到 07）、<code>CONTEXT.md</code>。填充表取值以插件内的 <code>routing-profile.md</code> 为准，本页不将其当作插件机制。
+  真源：<code>plugin/skills/orchestration/</code>、<code>plugin/scripts/run-*.mjs</code>、<code>plugin/scripts/routing-profile.mjs</code>、<code>plugin/agents/</code>、<code>plugin/hooks/</code>、<code>README.md</code>、<code>scripts/install-user-level.py</code>、<code>cursor-hooks/</code>、<code>tests/</code>、<code>docs/adr/0038-per-unit-delegation-judgment.md</code>、<code>docs/adr/0039-review-severity-and-mechanical-checks.md</code>，以及它们修订的 ADR 0008、0013、0014、0022、0030、0036、<code>.scratch/posture-review-6-x/</code>（任务件 spec 与工单 01 到 08）、<code>CONTEXT.md</code>。填充表取值以插件内的 <code>routing-profile.md</code> 为准，本页不将其当作插件机制。
 </footer>
 </div>
 <script>

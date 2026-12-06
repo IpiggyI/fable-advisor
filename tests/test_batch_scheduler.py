@@ -53,6 +53,12 @@ function finish(status) {
     error_class: status, spec_hash: hash, verification: [{ output_log }],
   }));
   if (status === "complete") fs.unlinkSync(specPath);
+  if (cwd.includes(path.join(".fable-advisor", "worktrees"))) {
+    const mainMarker = path.join(cwd, "..", "..", "..", ".fable-advisor", "running", hash + ".json");
+    fs.appendFileSync(process.env.EVENTS, JSON.stringify({
+      event: "main-marker", id, runner, cwd, exists: fs.existsSync(mainMarker),
+    }) + "\n");
+  }
   fs.unlinkSync(marker);
   record("finish");
   process.exit(status === "complete" ? 0 : 1);
@@ -202,7 +208,8 @@ def case_schedule():
 
 def case_invalid(kind):
     with batch() as fixture:
-        fixture.contract("a", files=["src"], needs=["b"] if kind == "cycle" else [])
+        fixture.contract("a", files=["src"], needs=["b"] if kind == "cycle" else [],
+                         isolate=kind == "covers_isolated")
         spec = fixture.contract("b", files=["other/../src/b.js"] if kind == "overlap" else ["b"],
                                 needs=["unknown" if kind == "unknown" else "a"],
                                 runner="invalid" if kind == "runner" else "codex")
@@ -210,9 +217,13 @@ def case_invalid(kind):
             spec.unlink()
         if kind == "covers":
             fixture.wide_checks.append(dict(name="lint", command="exit 0", covers=["unknown"]))
+        if kind == "covers_isolated":
+            fixture.wide_checks.append(dict(name="lint", command="exit 0", covers=["a", "b"]))
         fixture.start(max_parallel=0 if kind == "limit" else None)
         result = fixture.finish("batch_invalid")
         assert result["reason"] and fixture.events() == [], result
+        if kind == "covers_isolated":
+            assert "covers isolated contract a" in result["reason"], result
         assert [row["id"] for row in result["contracts"]] == ["a", "b"], result
         assert not (fixture.cwd / ".fable-advisor/running").exists()
 
@@ -283,6 +294,46 @@ def case_marker(isolate):
             assert fixture.cwd / job["worktree_path"] == worktree and worktree.is_dir(), job
             assert receipt_file.read_bytes() == (worktree / job["receipt_path"]).read_bytes()
         assert (fixture.cwd / receipt["verification"][0]["output_log"]).read_text() == "all output for job\n"
+
+
+def git_repo(cwd):
+    subprocess.run(["git", "init", "-q", str(cwd)], check=True)
+    (cwd / "tracked.txt").write_text("from HEAD")
+    subprocess.run(["git", "add", "tracked.txt"], cwd=cwd, check=True)
+    subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                    "-c", "commit.gpgSign=false", "commit", "--quiet", "-m", "fixture"],
+                   cwd=cwd, check=True)
+
+
+def case_marker_after_exit():
+    with batch(fast_heartbeat=True) as fixture:
+        failed = fixture.contract("failed", result="verification_failed")
+        fixture.contract("holder", hold=True)
+        marker = fixture.marker(failed)
+        fixture.start(max_parallel=2)
+        fixture.wait_event("failed", "finish")
+        time.sleep(0.5)
+        assert not marker.exists(), "marker refreshed after its runner exited"
+        gate = subprocess.run(["python3", str(GATE)], input=json.dumps({"cwd": str(fixture.cwd)}),
+                              capture_output=True, text=True)
+        assert gate.returncode == 2, (gate.returncode, gate.stdout, gate.stderr)
+        fixture.allow_finish("holder")
+        receipt = fixture.finish("partial")
+        assert failed.exists() and not marker.exists(), receipt
+
+
+def case_isolated_marker_and_files():
+    with batch() as fixture:
+        git_repo(fixture.cwd)
+        fixture.contract("shared", files=["src"])
+        isolated = fixture.contract("isolated", files=["src/a.js"], isolate=True)
+        marker = fixture.marker(isolated)
+        fixture.start()
+        receipt = fixture.finish("complete")
+        assert [row["error_class"] for row in receipt["contracts"]] == ["complete", "complete"], receipt
+        seen, = [event for event in fixture.events() if event["event"] == "main-marker"]
+        assert seen["id"] == "isolated" and seen["exists"], seen
+        assert not marker.exists() and not isolated.exists(), receipt
 
 
 def case_foreign_marker():
@@ -364,13 +415,15 @@ if __name__ == "__main__":
         raise SystemExit("node is required")
     case_schedule()
     print("PASS dependency order, runner routing and default concurrency cap")
-    for kind in ("cycle", "overlap", "unknown", "runner", "missing", "covers", "limit"):
+    for kind in ("cycle", "overlap", "unknown", "runner", "missing", "covers", "covers_isolated", "limit"):
         case_invalid(kind)
     print("PASS pre-launch validation")
     case_failure()
     print("PASS failure propagation and independent continuation")
     case_marker(isolate=False)
     case_marker(isolate=True)
+    case_marker_after_exit()
+    case_isolated_marker_and_files()
     case_foreign_marker()
     case_stale_receipt()
     print("PASS marker freshness and ownership, isolated copy-back and stale receipt rejection")

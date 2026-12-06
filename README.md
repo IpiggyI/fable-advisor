@@ -121,7 +121,7 @@ Here the main agent fixes the plan and the interface first; a self-contained bac
 
 ## FAQ
 
-**Is this Anthropic's "advisor tool"?** No — that's a server-side API feature. These are plain Claude Code subagents plus a skill: readable, editable, no beta flags.
+**Is this Anthropic's "advisor tool"?** No — that's a server-side API feature. These are plain Claude Code subagents plus a skill: readable, editable, no beta flags. At the decision-type gate, a consult uses the host's built-in `advisor` tool where the host has one; the plugin `advisor` agents take acceptance and cross-vendor opinions.
 
 **Does this work on claude.ai?** No — claude.ai has no subagent model routing. Claude Code (CLI, desktop, VS Code, web) is the primary host. Cursor is supported via its Claude-plugin compatibility paths (see above). Another host that loads the skill reads [lanes-other-hosts.md](plugin/skills/orchestration/lanes-other-hosts.md), not the routing profile's fill table: it dispatches only through its own entrances, uses no runner, receipt gate or model pin from another host, sets the tier by the entrance's effort, and states the route as unchecked text.
 

@@ -181,15 +181,15 @@ node "<plugin-root>/scripts/run-batch.mjs" --batch ".fable-advisor/batches/<批�
 - `wide_checks` — 必填；没有时写 `[]`。每项有 `name`（一个普通文件名）、一条 shell `command`，以及它覆盖的 id 列表 `covers`。
 - `max_parallel` — 可选，正整数，默认 2。
 
-**校验。** 清单不合规时，批次为 `batch_invalid`：不启动任何车道，批次 receipt的 `reason` 写明原因，调度器以非零码退出。不合规包括：依赖成环；引用了未知的 id；spec 文件不存在；`runner` 取值不合法；两份契约的 spec 字节完全相同（它们会共用同一份 receipt 和同一个运行中标记）；两份非隔离契约的 Files 相交。报告模式契约的 `files` 是它的读取范围，同样参与这项检查。Files 相交检查只比较具体路径和目录前缀。Files 里的通配符不展开，所以通配符覆盖的重叠查不出来。
+**校验。** 清单不合规时，批次为 `batch_invalid`：不启动任何车道，批次 receipt 的 `reason` 写明原因，调度器以非零码退出。不合规包括：依赖成环；引用了未知的 id；spec 文件不存在；`runner` 取值不合法；两份契约的 spec 字节完全相同（它们会共用同一份 receipt 和同一个运行中标记）；两份非隔离契约的 Files 相交；某项宽检查的 `covers` 点名了隔离契约（`reason` 含 `covers isolated contract`）。报告模式契约的 `files` 是它的读取范围，同样参与这项检查。Files 相交检查只比较具体路径和目录前缀。Files 里的通配符不展开，所以通配符覆盖的重叠查不出来。
 
 **共用与隔离。** 非隔离契约在主工作目录里运行，调度允许时同时运行。SKILL.md「并行」的四个条件里，调度器守住两个：Files 不相交；没有报告模式的 runner 同时运行，所以一份非隔离的报告模式契约从不与另一份非隔离契约同时运行。争用构建锁、输出目录或版本控制操作，以及 Verification 命令覆盖另一份契约正在改的文件，仍由主代理判断；这样的契约设 `isolate: true`。隔离契约可以与任何契约同时运行，它在调度器用 `git worktree add --detach` 从 `HEAD` 建在 `.fable-advisor/worktrees/<id>` 的工作树里运行，所以主工作目录里未提交的改动不在其中。它的 runner 退出后，调度器把 receipt 与核验日志复制到主工作目录的 `.fable-advisor/receipts/`，receipt 为 `complete` 时删除主工作目录里它的 pending spec。工作树保留不删，由主代理合并它的 diff；合并之后、同一 id 再次使用之前，主代理删除这个工作树，因为 `git worktree add` 遇到已存在的路径会失败，该契约记为 `scheduler_failed`。`needs` 只按 `complete` receipt 决定先后：一份契约在它需要的契约拿到 `complete` receipt 后就启动，这时主代理还没有验收那些契约。需要另一份契约验收后的结果（例如验收过的接口）的契约，不和它放进同一批，而是在那次验收之后再派发。`needs` 只在非隔离契约之间传递改动，因为它们共用主工作目录。隔离契约只看到 `HEAD`；主代理合并之前，任何契约都看不到隔离契约的改动。
 
 **失败。** 一份契约的 receipt 不是 `complete` 时，依赖它的契约不启动，记为 `blocked`；彼此独立的契约继续运行。
 
-**宽检查**在所有契约结束后，在主工作目录里逐项运行。一项宽检查只在它 `covers` 的契约全部 `complete` 时运行；否则记为 `skipped`，并写明原因。它的完整输出写进 `.fable-advisor/batches/<批次名>/<name>.log`。主代理合并之前，宽检查看不到隔离契约的改动，所以要覆盖这些改动的检查在合并之后运行。调度器跑的宽检查，只有在它覆盖的契约随后都验收通过、没有返工时，才算 SKILL.md「每条检查只跑一次」里的那次批次检查，因为这时验收的代码就是检查跑过的代码，而证据在其背后的代码未变时持续有效（见那一节最后一段）。覆盖的契约返工之后，宽检查按那一节重跑：先跑失败的测试文件，这一批最后一次返工落地之后，宽检查再跑一次。
+**宽检查**在所有契约结束后，在主工作目录里逐项运行。一项宽检查只在它 `covers` 的契约全部 `complete` 时运行；否则记为 `skipped`，并写明原因。它的完整输出写进 `.fable-advisor/batches/<批次名>/<name>.log`。主代理合并之前，宽检查看不到隔离契约的改动，所以要覆盖这些改动的检查在合并之后、在批次之外运行，`covers` 不点名隔离契约。调度器跑的宽检查，只有在它覆盖的契约随后都验收通过、没有返工时，才算 SKILL.md「每条检查只跑一次」里的那次批次检查，因为这时验收的代码就是检查跑过的代码，而证据在其背后的代码未变时持续有效（见那一节最后一段）。覆盖的契约返工之后，宽检查按那一节重跑：先跑失败的测试文件，这一批最后一次返工落地之后，宽检查再跑一次。
 
-**批次 receipt**是 `.fable-advisor/batches/<批次名>.receipt.json`；批次名是清单文件名去掉扩展名。它记录：
+**批次 receipt** 是 `.fable-advisor/batches/<批次名>.receipt.json`；批次名是清单文件名去掉扩展名。它记录：
 
 - `status` — `complete`、`partial`、`batch_invalid` 或 `interrupted`。
 - `contracts` — 每份契约的 `id`、`error_class`、`receipt_path` 与 `worktree_path`（非隔离契约为 null）。`error_class` 是 runner receipt 的错误类，或调度器自己的取值之一：`batch_invalid`、`blocked`、`interrupted`、`marker_conflict`（同一 spec 已有新鲜的运行中标记）、`no_receipt`（runner 退出时没有写 receipt）或 `scheduler_failed`。
@@ -201,7 +201,7 @@ node "<plugin-root>/scripts/run-batch.mjs" --batch ".fable-advisor/batches/<批�
 
 **中断。** 收到 SIGINT 或 SIGTERM 时，调度器向它的 runner 转发 SIGINT，runner 按第 3 节停止各自的 CLI；调度器停止正在运行的宽检查，不再启动新契约，并写 `interrupted` 批次 receipt。
 
-**验收。** 批次 receipt与每份 runner receipt 都只是各自契约的证据。每份契约的验收仍归主代理（第 4 节），把隔离契约的 diff 从工作树合并过来也归主代理。
+**验收。** 批次 receipt 与每份 runner receipt 都只是各自契约的证据。每份契约的验收仍归主代理（第 4 节），把隔离契约的 diff 从工作树合并过来也归主代理。
 
 ## 派发，而非探测
 

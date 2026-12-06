@@ -80,3 +80,7 @@ Status: ready-for-agent
   执行者：Claude Code 两项由主代理负责；`claude -p` 由主代理负责；Grok Build 由椰椰负责。结果：pending。
 
 ## Comments
+
+- 2026-12-06 跨厂商独立评审验收（Gemini 4 Carbon High，范围 `76e64b5..ca1ff32`）：结论 `ACCEPT-WITH-REWORK`（3 项 `blocking`、5 组 `suggestion`；工单 03 宽检查分歧支持主代理保留规则）。问题清单已记入 [review.md](review.md)，待椰椰统一安排修复。
+- 2026-12-06 制度化追溯方案已确认记录（自动台账 `~/.fable-advisor/telemetry.jsonl`、现场打点 `flags.jsonl` 与正典复盘脚本，拟并入 `7.0.0` 同版发布）：按「先记录不动手」写入 [traceability-plan.md](traceability-plan.md)。
+- 2026-12-06 全量测试重跑（评审修复之后，`run-batch.mjs` 与测试有改动，`3049202` 的记录失效）：**passed**。WSL 13 个 `tests/test_*.py` 退出码都是 0，完整输出在 [evidence/full-tests-2026-12-06.log](evidence/full-tests-2026-12-06.log)。Windows 原生 Node 下 `tests/test_runner_lifecycle_windows.cjs` 6 个 PASS、`tests/test_batch_lifecycle_windows.cjs` 1 个 PASS，退出码都是 0（在 Windows 临时目录里的 `plugin/`、`tests/` 副本上跑，跑完已删除）。修复结果见 [review.md](review.md) 第六节。

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Shipped text under plugin/** and its docs/zh/** twins: no known remark about
+"""Shipped text under plugin/** and its docs/zh/** twins, plus the descriptions in
+.claude-plugin/marketplace.json: no known remark about
 the text itself (AGENTS.md "Wording of shipped text"), and models and dials in
 canonical form (AGENTS.md "Canonical notation for the user's declarations")."""
 import os
@@ -10,6 +11,7 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOTS = ("plugin", os.path.join("docs", "zh"))
 SUFFIXES = (".md", ".json", ".py", ".mjs", ".toml", ".yaml", ".yml", ".sh")
 PROFILE = "skills/orchestration/routing-profile.md"
+MARKETPLACE = os.path.join(".claude-plugin", "marketplace.json")
 WORDING = 'AGENTS.md "Wording of shipped text"'
 NOTATION = 'AGENTS.md "Canonical notation for the user\'s declarations"'
 
@@ -168,7 +170,7 @@ def main():
             passed += 1
 
     # README.md carries upgrade history, so it gets the notation checks only.
-    for rel in collect() + ["README.md"]:
+    for rel in collect() + ["README.md", MARKETPLACE]:
         problems = []
         for number, line in enumerate(read_lines(rel), 1):
             for regex, pattern in WORDING_RES:
