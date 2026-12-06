@@ -57,7 +57,7 @@ A lane answers how a vendor is reached; roles and tiers answer what is dispatche
 |---|---|
 | codex lane | the GPT family through the codex runner; model and effort selectable from its whitelist |
 | claude lane | Claude subagents, one agent file per (role, effort): effort comes only from that file, the per-dispatch `model` picks the fill. No external CLI. From a Claude main agent disclose: same family (no cross-vendor review), shared Anthropic quota |
-| handoff lane | the user carries a spec file to a harness of their own; see [handoff-lane.md](handoff-lane.md) |
+| handoff lane | the user carries a spec file to a harness of their own; selectable in stage 2 only by the user's declaration, per task or session, which the main agent may suggest for large, fully specified, non-urgent work; see [handoff-lane.md](handoff-lane.md) |
 
 ### Harness mechanics
 
@@ -112,8 +112,6 @@ Stage 2 inputs enter only as declarations.
 
 **Volatile state** (quota balance, deadline pressure) is declared verbally at kickoff, holds for that session only, never written to disk.
 
-**The handoff declaration** (per task or session) alone makes the handoff lane selectable in stage 2; the main agent may suggest it for large, fully-specified, non-urgent work; suggesting never routes.
-
 **The low-confidence escape hatch.** Ask the user before routing, with two or more reasoned options, only when declared constraints conflict on the deciding dimension, or the task is high-risk (correctness-critical or hard to reverse) and the profile is silent; once per parallel batch at most.
 
 ## The delivery contract
@@ -136,7 +134,7 @@ Everything Constraints leaves open is the lane's decision. Steps are not written
 
 **Rework tickets.** A new contract to the same lane, reusing its session within the reuse window and the rework limit: Objective = the defect (requirement violated, reproducible failure, expected behaviour, evidence); Files = the original scope; Verification = the smallest runnable check covering the failing cases and the fix's reach, not the whole suite. No fix inside. Grounds: `blocking` findings only (see "Verification"); never structural preference. A `suggestion` goes into the reply or the task artifact, or becomes a new unit: the main agent's own, or a worker's under "orchestrate throughout".
 
-**Session reuse.** A lane session is reused only within the lane's reuse window: for a rework ticket, a corrected contract, a resumption after a clock cut, a follow-up message to a subagent, or a new ticket. The window values are in the routing profile's "Session reuse windows". The window counts from the lane's last activity, taken from a traceable time source the lanes file names; an unknown time counts as past the window. Past the window, open a fresh session at the same tier and dial; a rework ticket or corrected contract carries the defect, the original contract, the prior report and the receipt. A fresh session is not a raise, and failure counts stay unchanged. Effort never changes on reuse. Exception: to reuse a session past its window, the dispatch note names the observable state or evidence only the old session holds, lists the disk materials and logs checked, says why a handoff cannot preserve it, gives the concrete steps and cost of rebuilding it, and discloses that the cold-cache input cost is accepted; "the old session knows the code" or "a handoff is tedious" does not qualify. A new ticket reuses a session only when it is in the same area, needs the shared context, uses the same dial, and falls within the window; otherwise it opens a fresh session.
+**Session reuse.** A lane session is reused only within the lane's reuse window: for a rework ticket, a corrected contract, a resumption after a clock cut, a follow-up message to a subagent, or a new ticket. The window values are in the routing profile's "Session reuse windows". The window counts from the lane's last activity, taken from a traceable time source the lanes file names; an unknown time counts as past the window. Past the window, open a fresh session at the same tier and dial; a rework ticket or corrected contract carries the defect, the original contract, the prior report and the receipt. A fresh session is not a raise, and failure counts stay unchanged. Effort never changes on reuse. Exception: a session may be reused past its window when the dispatch note names the state or evidence only the old session holds, the disk materials and logs checked, why a handoff cannot preserve it, the steps and cost of rebuilding it, and that the cold-cache input cost is accepted; "the old session knows the code" or "a handoff is tedious" does not qualify. On the codex lane the note goes in the spec's `allow_stale_reuse_reason`; without it the runner rejects a past-window resume. A new ticket reuses a session only when it is in the same area, needs the shared context, uses the same dial, and falls within the window; otherwise it opens a fresh session.
 
 **Rework limit.** One contract gets at most three attempts in one lane session: the first dispatch and two reworks. A rework ticket or a corrected contract counts as one rework; a correction sent while the lane runs does not. When the problem remains after the second rework, the next attempt opens a fresh session, even inside the window, because more turns on that context no longer pay for themselves; the past-window exception does not lift this limit. The ladder still decides the tier: a capability failure is a raise; otherwise the fresh session opens as one past the window does (see "Session reuse").
 
@@ -156,7 +154,7 @@ Everything Constraints leaves open is the lane's decision. Steps are not written
 
 Commits split only at authorization or rollback boundaries, separately from acceptance. A question to the user about commit granularity offers per-contract commits.
 
-For high-stakes work, race two fills on one contract and pick the stronger diff; a claude-lane fill and a codex-lane fill give views from two families for one extra lane's cost. Two fills of one contract in one working tree overwrite each other; a race isolates each fill's working directory and execution records (see the lanes file).
+For high-stakes work, two fills may race on one contract; read [race.md](race.md) before starting a race.
 
 ## Decision-type gate
 

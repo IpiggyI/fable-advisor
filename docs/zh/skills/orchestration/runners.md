@@ -40,9 +40,10 @@ runner 读取其 `mode` 所点名的前言——`implement` 用 `lane-preamble.m
 - `idle_timeout_sec` — 静默截止（默认 600 秒）：*最后*一个事件之后多久杀掉停滞的 CLI 子进程。一直在吐事件的车道要跑多久就跑多久；被切断的只有静默，而该路径会跳过核验，因此在这里被切断的车道会完全失去它的核验证据。
 - `timeout_sec` — 对整次运行的可选绝对上限；无默认值，省略即不设上限。只在当前请求给出时限时才写；项目记忆或笔记里的取值不算。
 - `resume_session_id` — 先前的 codex session id；见下文「返工票」。
+- `allow_stale_reuse_reason` — 非空字符串，只在超出续用窗口续接会话时填写；见下文「返工票」。
 - `mode` — 默认 `implement`；见下文「报告模式」。
 
-**会话建立之前的失败。** 会话建立之前的失败（`preparation_stalled`，或尚无 session id 的 `codex_failed`）在请求的型号上只尝试一次并报告：receipt 带该错误类，`model_requested` 与 `model_used` 都是请求的型号。主代理按 [SKILL.md](SKILL.md) 的改道规则处理。
+**会话建立之前的失败。** 会话建立之前的失败（`codex_unavailable`、`preparation_stalled`，或尚无 session id 的 `codex_failed`）直接报告，不换型号重试；主代理按 receipt 的 `next_action` 所说改道这份契约。
 
 ## 2. 运行 runner
 
@@ -92,25 +93,22 @@ CLI 车道运行期间没有传递消息的通道：runner 只交付一次提示
 runner 把 receipt 打印到 stdout，并写入 `.fable-advisor/receipts/<spec_hash>.json`：
 
 - `error_class` — `complete | spec_invalid | codex_unavailable | preparation_stalled | idle_timeout | timeout | interrupted | codex_failed | verification_failed | no_diff | unexpected_diff | empty_report | git_status_failed`。
+- `reason` 与 `next_action` — `complete` 时都为 null。其他情况下，`reason` 用一句话给出具体原因，`next_action` 给出该错误类的处置；按 `next_action` 行事。
 - `codex_session_id` — 绑定到所拉起进程的事件流，不受并发会话串扰；在恢复运行上它等于被恢复的 id。
 - `model_requested`、`model_used`、`fallback_reason`（恒为 null）、`resumed_from`（无恢复时为 null）、`end_to_close_ms`（终止事件到进程自然触发 `close` 的时长；未见终止事件或管道被强制释放时为 `null`——这是诊断，不是门禁）、`max_idle_ms`（CLI 流上相邻两个事件之间的最长间隔，从子进程拉起量到最后一个事件；未观察到任何事件时为 null——这是诊断，不是门禁：一次 `idle_timeout` 之后它说明静默截止是不是定得太紧，正常跑完的运行上它显示还剩多少余量）、`idle_timeout_sec` 与 `timeout_sec`（本次实际生效的值；未设绝对上限时 `timeout_sec` 为 null）。三层：`model_requested` 是 spec 请求的值；`model_used` 与 `effort` 是 runner 提交给 CLI 的值；runner 不读取 CLI 运行事件来获知实际执行的配置，因此那一层仍未知——引用 receipt 的 model 或 effort 时，写 "submitted, not observed"。
 - `dirty_baseline` — 开跑前一次 `git status --porcelain` 非空为 `true`，空为 `false`，该次 `git status` 本身失败为 `null`（运行继续）。两种模式都记录。
-- `role`、`tier` 与 `basis` — spec 提交的路由，原样记录。`lane_finished_at` — CLI 进程退出的时刻，在 runner 跑核验之前记录；它是续用窗口的时间来源（见「返工票」）。
+- `role`、`tier`、`basis` 与 `allow_stale_reuse_reason` — 按 spec 提交的原样记录（缺省时 `allow_stale_reuse_reason` 为 null）。`lane_finished_at` — CLI 进程退出的时刻，在 runner 跑核验之前记录；它是续用窗口的时间来源（见「返工票」）。
 - `changed_files`，外加每条核验命令的实际 `exit_code`、`output_tail`（合并输出的最后 2,000 个字符）与 `output_log`：相对于 `--cwd` 的路径 `.fable-advisor/receipts/<spec_hash>.verification-<n>.log`，文件里是该命令的完整输出；runner 写不出该文件时为 `null`。
 
-一旦 `complete`，runner 自行删除 pending spec。
+一旦 `complete`，runner 自行删除 pending spec；其他任何错误类下，pending spec 保留。
 
-`no_diff` 意味着 `files` 非空且 implement 模式下没有任何变更；pending 文件保留。在普通 spec 上这是一次静默空跑——去查。在返工票上，当车道发现缺陷无法复现时，这是预期答案：读报告、删除 pending 文件，并说明。`git_status_failed` 意味着 implement 模式下 runner 无法判定改了什么；它不是 `complete`。报告模式不抛这个类：运行后的 `git status` 失败时 `changed_files` 为空，并保留已记下的 `dirty_baseline`，随后仍按 `empty_report` 与 `complete` 判定。
-
-`idle_timeout` 与 `timeout` 意味着某个时钟切断了这条车道，而不是它的工作有错——而且因为两条路径都跳过核验，receipt 里没有可供裁决的核验证据。被切断会话的数据在磁盘上完好，所以在续用窗口之内（见「返工票」），干净的恢复方式是一张返工票，在 `resume_session_id` 中携带该 receipt 的 session id：车道恢复运行并跑完它自己的核验。由你自己手工核验一条被切断车道的工作树，不是恢复路径。
-
-CLI 退出之后，runner 自己跑契约的检查列表 `verification`，receipt 里那一次执行的输出就是这张契约的证据。车道被告知在退出之前，对列表里自它上次相关修改之后还没见过通过的命令，各跑一次，因为车道在自己会话里修好一处失败，比多一轮返工便宜；所以廉价检查会跑两遍。检查失败时，从它的 `output_log` 读出失败用例，只重跑这些用例；为了查看失败而重跑整份列表，等于重复最贵的那一步。`complete` receipt 是它自己那张契约的证据——既不是对该契约的验收，也不是对整个任务的验收。
+CLI 退出之后，runner 自己跑契约的检查列表 `verification`，receipt 里那一次执行的输出就是这张契约的证据。车道被告知在退出之前，对列表里自它上次相关修改之后还没见过通过的命令，各跑一次，因为车道在自己会话里修好一处失败，比多一轮返工便宜；所以廉价检查会跑两遍。`complete` receipt 是它自己那张契约的证据——既不是对该契约的验收，也不是对整个任务的验收。
 
 CLI 车道验收 = `error_class: complete`、非空 session id、可对照工作树抽查的核验输出，**并且** diff 通过 [SKILL.md](SKILL.md) 中的分层验收。缺失或非 complete 的 receipt 即未完成。第 3 层是 `advisor` 的验收形状；由哪种填充来答，是填充表中 `advisor` 那一行。
 
 SessionStart 钩子删除 `.fable-advisor/` 下超过 7 天的 receipt、核验日志、批次文件和运行中标记；仍在 `.fable-advisor/pending/` 里的 spec，其 receipt 与核验日志保留。要更久保存某份 receipt，把它另存到别处。
 
-把 `.fable-advisor/` 加入目标仓库的 `.gitignore`——receipt 内嵌命令输出。receipt 按 spec 哈希键控，因此带不同 spec 文件的并行运行不会在 receipt 上碰撞；不同的 pending 文件名不是隔离。同时进行的契约只在满足 SKILL.md「并行」里的四个条件时共用一个工作目录；否则各在自己的 `git worktree add` 目录里运行，runner 的 `--cwd` 指向其中；一次「挑选更强 diff」的竞速里每位选手一个。worktree 的 `.fable-advisor/receipts/` 存着它的 receipt 与核验日志，所以删除 worktree 之前，先把它们另存出来。
+把 `.fable-advisor/` 加入目标仓库的 `.gitignore`——receipt 内嵌命令输出。receipt 按 spec 哈希键控，因此带不同 spec 文件的并行运行不会在 receipt 上碰撞；不同的 pending 文件名不是隔离。同时进行的契约只在满足 SKILL.md「并行」里的四个条件时共用一个工作目录；否则各在自己的 `git worktree add` 目录里运行，runner 的 `--cwd` 指向其中。worktree 的 `.fable-advisor/receipts/` 存着它的 receipt 与核验日志，所以删除 worktree 之前，先把它们另存出来。
 
 ### receipt gate
 
@@ -118,13 +116,13 @@ receipt 由机械强制执行：插件 Stop hook（**receipt gate**）在 `.fabl
 
 ## 返工票
 
-返工票是一份新的五部 pending 文件，携带 `resume_session_id` —— 被返工那次运行的 `codex_session_id`。runner 调用 `codex exec resume <id>`，因此车道保留它已经付过的上下文；receipt 记录 `resumed_from`，其 session id 等于被恢复的那个。Objective = 缺陷，Files = 原范围，Verification = 能覆盖失败用例和修复波及范围的最小可运行检查——里面不写修复方案（形态见 [SKILL.md](SKILL.md)）。返工票也失败时，归因决定（SKILL.md「升级」）：契约缺口在修正契约下保留 `resume_session_id`，以返工上限为限（SKILL.md「会话续用」）；能力失败则按 SKILL.md 升级梯升到下一档、新会话——省略 `resume_session_id`，并把原契约、先前车道的报告及其 receipt 交给接管契约。
+返工票是一份新的五部 pending 文件，携带 `resume_session_id` —— 被返工那次运行的 `codex_session_id`。runner 调用 `codex exec resume <id>`，因此车道保留它已经付过的上下文；receipt 记录 `resumed_from`，其 session id 等于被恢复的那个。Objective = 缺陷，Files = 原范围，Verification = 能覆盖失败用例和修复波及范围的最小可运行检查——里面不写修复方案（形态见 [SKILL.md](SKILL.md)）。返工票也失败时，归因决定（SKILL.md「升级」）：契约缺口在修正契约下保留 `resume_session_id`，以返工上限为限（SKILL.md「返工上限」）；能力失败则按 SKILL.md 升级梯升到下一档、新会话——省略 `resume_session_id`，并把原契约、先前车道的报告及其 receipt 交给接管契约。
 
-车道会话的每一次续用都只在该车道的续用窗口之内进行（SKILL.md「会话续用」；取值在路由档案的「会话续用窗口」一节）。这包括返工票、修正契约、被时钟切断后的续跑所带的 `resume_session_id`，以及发给 `claude lane` 子代理的任何 `SendMessage`。窗口从车道上次活动算起。runner 车道取 receipt 的 `lane_finished_at`。绝不用 receipt 的 `finished_at`：它在核验之后才记录。超出窗口或返工上限时，省略 `resume_session_id`，在同一档位、同一拨盘上新开会话，带上缺陷、原契约、上轮报告和 receipt。
+runner 检查续用窗口（SKILL.md「会话续用」；取值是路由档案「会话续用窗口」一节里 `codex lane` 那一条）。窗口从 `--cwd` 下 `codex_session_id` 等于被续接 id 的最新一份 receipt 的 `lane_finished_at` 算起。没有这样的 receipt，或已超出窗口时，spec 在 CLI 启动之前判为 `spec_invalid`，除非 `allow_stale_reuse_reason` 带有 SKILL.md「会话续用」要求的超窗说明。隔离批次契约的 receipt 会复制到主工作目录，所以在主工作目录里续接它。
 
 ## 报告模式
 
-`mode` 是可选键：`implement`（默认，上文所述语义）或 `report`。报告模式把 `advisor` 角色派到 GPT 家族，且不期望 diff；路由档案的 `explorer` 一行没有 GPT 候选：
+`mode` 是可选键：`implement`（默认，上文所述语义）或 `report`。报告模式把 `advisor` 角色派到 GPT 家族，且不期望 diff；runner 拒绝其他任何角色，因为路由档案的 `explorer` 一行没有 GPT 候选：
 
 - CLI 以只读工具集运行；`files` 是读取范围，可为空；`verification` 可为空。
 - CLI 由报告前言交代，而不是 `worker` 前言。

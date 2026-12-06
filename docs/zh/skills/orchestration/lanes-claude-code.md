@@ -4,15 +4,7 @@
 
 agent 文件只在会话启动时加载。会话中途新增或改名的文件无法派发——调用会以 `Agent type '<name>' not found` 失败——所以对这个角色池的改动只有在会话重启之后才生效。
 
-`claude lane` 上的 effort 不是每次派发的参数。`Agent` 工具的入参是 `description`、`prompt`、`subagent_type`、`model`、`isolation`，在以 `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` 启动的会话里再多一个 `name`；没有 `effort` 实参。因此强度只有两条路能到达一次派发：agent 定义的 frontmatter `effort:`（`low | medium | high | xhigh | max`；存在哪些级别取决于模型），或 CLI 启动时的 `--effort`，后者设定整个会话。
-
-**传不传 `name` 是决定派发种类的唯一分流开关，也决定 frontmatter 的 effort 是否根本有效。** 不传 `name`，这次派发是后台子代理：frontmatter `effort:` 生效。传 `name`，它是具名 teammate：frontmatter `effort:` 被忽略，强度回落到该模型在 `~/.claude/settings.json` 里设置的强度，而且是静默回落——派发过程里没有任何东西提示声明值被丢掉了。派发这个角色池时不要传 `name`，否则它的全部意义就没了。
-
-frontmatter 的 `effort:` 双向覆盖运行模型所设置的强度。
-
-agent 定义**没写** `effort:` 时，强度跟它实际运行其上的那个模型在 `settings.json` 里设置的强度走，不是跟会话的 effort 走；只有子代理模型与会话模型相同时两者才重合。
-
-观察点是 `~/.claude/projects/<项目>/<会话>/subagents/agent-*.jsonl`，其中每条 assistant 记录都带着实际生效的 `model` 与 `effort`。
+`~/.claude/projects/<项目>/<会话>/subagents/agent-*.jsonl` 里的每条 assistant 记录都带着实际生效的 `model` 与 `effort`。
 
 模型解析顺序：按次 `model` 优先，然后是 agent 文件的 `model:`，然后是 `CLAUDE_CODE_SUBAGENT_MODEL`，最后是主会话模型。`CLAUDE_CODE_SUBAGENT_MODEL_FORCE` 与别名解析见「路由门」规则 2。
 
@@ -30,16 +22,16 @@ Fable 作为 advisor 需要账户启用 usage credits。`fable` 派发失败时�
 
 ### 路由门
 
-插件的 `PreToolUse` 钩子 `hooks/route-gate.py`（**路由门**，`route gate`）校验每一次 `subagent_type` 为 `fable-advisor:*` 的 `Agent` 派发，以及每一条发给本角色池子代理的 `SendMessage` 消息。未通过的调用被拒绝：`permissionDecision: deny`，理由写明缺了什么，并列出该角色、该档位的合法拨盘；改正调用后重新发出。路由门校验提交的配置；实际运行的型号仍以子代理记录里的 `message.model` 为准。每次受校验的调用都满足下列规则：
+插件的 `PreToolUse` 钩子 `hooks/route-gate.py`（**路由门**，`route gate`）校验每一次 `subagent_type` 为 `fable-advisor:*` 的 `Agent` 派发，以及每一条发给本角色池子代理的 `SendMessage` 消息。未通过的调用被拒绝，理由写明改法：要改的字段、改正后的路由行、合法拨盘，以及高于 `mainstay` 时合法的依据种类。按理由所说改正调用后重新发出。路由门校验提交的配置；实际运行的型号仍以子代理记录里的 `message.model` 为准。规则如下：
 
-1. **角色。** 路由写的角色与 agent 文件一致：`explorer-*` 是 `explorer`，`worker-*` 是 `worker`，`advisor-*` 是 `advisor`。
-2. **拨盘。** 本角色池的每次 `Agent` 派发都显式带 `model`，因为不带时型号还受 agent 文件的 `model:` 与 `CLAUDE_CODE_SUBAGENT_MODEL` 影响。单次派发的 `model` 优先于 `CLAUDE_CODE_SUBAGENT_MODEL`，路由门据此推出拨盘。例外只有一个：`CLAUDE_CODE_SUBAGENT_MODEL_FORCE` 为真（`1`、`true`、`yes`、`on`）时，宿主从 `Agent` 的参数里去掉 `model`，派发因此不带它；路由门改按 `CLAUDE_CODE_SUBAGENT_MODEL` 推出拨盘，该变量未设或为 `inherit` 时按会话型号推出。别名按以下顺序解析：别名所属家族与会话型号相同时，跑会话型号；否则在设了重定向变量时按变量解析（`ANTHROPIC_DEFAULT_OPUS_MODEL`、`ANTHROPIC_DEFAULT_SONNET_MODEL`、`ANTHROPIC_DEFAULT_HAIKU_MODEL`、`ANTHROPIC_DEFAULT_FABLE_MODEL`）；否则按档案锚点对应：`haiku` 对应 `haiku-5-5`，`sonnet` 对应 `sonnet-5-5`，`opus` 对应 `opus-5-5`，`fable` 对应 `fable-5-2`。会话型号按规则 5 读取；读不到时跳过家族这一步。规范化后不是锚点型号的，拒绝：在跑 `claude-sonnet-4-5` 的会话里，`sonnet` 跑的是 `claude-sonnet-4-5`，它不是锚点，所以这次派发被拒绝。强度取 agent 文件的 `effort:`。所以 `explorer-h` 配 `sonnet` 的路由写 `sonnet-5-5[high]`。
-3. **档位。** 该角色与拨盘出现在 Claude Code 表里，路由所写角色、档位的那一格。
-4. **依据。** 高于 `mainstay` 时，依据的 `ref` 非空，路由门按 SKILL.md 的依据表检查它的种类。路由门只查依据存在且格式合规，不查真假。
-5. **同模派发。** 只有 `worker-*` 派发可以写 `tier=same-model`，依据种类为 `same-model`。推出的型号与会话型号相同；会话型号取会话记录最后一条非合成 assistant 记录的 `message.model`，读不到就拒绝。合成记录指 `message.model` 为 `<synthetic>` 的 assistant 记录，例如宿主在 API 出错后会写一条。assistant 记录全是合成记录的会话记录，按没有 assistant 记录处理。路由门运行时，当前这条回复还没有写进会话记录，而会话的第一条回复之前没有 assistant 记录，所以在会话第一条回复里做的同模派发会被拒绝；要在任意一条别的回复之后再派。产物类别和依据的真假仍由主代理判断。
+1. **角色。** 路由写的角色与 agent 文件的前缀一致：`explorer-*`、`worker-*` 或 `advisor-*`。
+2. **拨盘。** 本角色池的每次 `Agent` 派发都显式带 `model`；拨盘是这个型号加 agent 文件的 `effort:`，所以 `explorer-h` 配 `sonnet` 的路由写 `sonnet-5-5[high]`。别名所属家族与会话型号相同时，跑会话型号；其他别名在设了它的 `ANTHROPIC_DEFAULT_<FAMILY>_MODEL` 变量时按变量解析，否则对应到它的档案锚点。规范化后不是锚点型号的，拒绝：在跑 `claude-sonnet-4-5` 的会话里，`sonnet` 跑的是 `claude-sonnet-4-5`。`CLAUDE_CODE_SUBAGENT_MODEL_FORCE` 为真时，宿主去掉 `model`，路由门改按 `CLAUDE_CODE_SUBAGENT_MODEL` 推出拨盘，该变量未设或为 `inherit` 时按会话型号推出。
+3. **档位。** 拨盘出现在 Claude Code 表里，路由所写角色、档位的那一格。
+4. **依据。** 高于 `mainstay` 时，依据种类是 SKILL.md 依据表接受的一种，且 `ref` 非空。
+5. **同模派发。** 只有 `worker-*` 派发可以写 `tier=same-model`，依据种类为 `same-model`，且它的型号与会话型号相同；会话型号取会话记录里最后一条不是 `<synthetic>` 的 assistant 记录的 `message.model`。会话的第一条回复之前没有这样的记录，所以在那里做的同模派发会被拒绝。产物类别仍由主代理判断。
 6. **不带 `name`。** 带 `name` 的本角色池派发一律拒绝，因为 `name` 会让 agent 文件的强度失效。
-7. **`SendMessage`。** 发给本角色池子代理的消息，暂停、纠正等消息在内，第一行是路由行；路由门按目标的实际配置检查它的拨盘，拒绝理由给出目标的拨盘，照抄即可。只带 `notify_when_idle`、不带消息的订阅放行。`meta.json` 里的 agent 类型不以 `fable-advisor:` 开头的目标放行。目标是名字、`main` 或别的会话时放行：本角色池派发时不带 `name`，所以按名字寻址的目标不在本角色池里。形如 agentId、却在本会话找不到记录的目标，拒绝。`TaskStop` 不受校验。
-8. **拒绝。** 字段缺失、格式错误或互相矛盾时拒绝；路由档案读不出或解析失败也拒绝。路由门只拒绝，从不询问。
+7. **`SendMessage`。** 发给本角色池子代理的消息，暂停、纠正等消息在内，第一行是路由行，拨盘写目标实际运行的拨盘；拒绝理由给出这个拨盘。发给名字、`main`、别的会话或 `fable-advisor:` 之外的 agent 的消息不受校验，不带消息的订阅和 `TaskStop` 也不受校验。
+8. **拒绝。** 路由档案读不出也拒绝。路由门只拒绝，从不询问。
 
 路由门覆盖不到：
 

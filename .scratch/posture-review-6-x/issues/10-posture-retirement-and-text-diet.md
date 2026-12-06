@@ -57,13 +57,17 @@ Status: ready-for-agent
 ## Batch checks
 
 - WSL 全量测试（`for t in tests/test_*.py; do python3 "$t" || echo "FAIL $t"; done`），U2+U3 提交前：**passed**（2026-12-06，13 个退出码都是 0）。此前单独跑 `test_runner_contract.py` 时，`idle diagnostic` 与 `route validation` 各间歇失败一次，随后连续三次 24/24；这一次没有改 runner 代码，测试只改了两处断言，归为 spec 记录过的时间类间歇失败。
-- WSL 全量测试，U7：pending。
-- Windows 原生 Node：`tests/test_runner_lifecycle_windows.cjs`、`tests/test_batch_lifecycle_windows.cjs`，U7：pending。
-- 插件内部第 3 层复核，U7（最多两轮）：GPT 写的 C1 代码由 Claude `advisor` 审；主代理写的英文散文由 `codex` 车道报告模式的 GPT `advisor` 审：pending。
+- WSL 全量测试，U7：**passed**（2026-12-06，14 个退出码都是 0，含新增的 `test_context_budget.py`；基线为 5a3a26e 加 U6 的全部改动）。其后只改了 `run-codex.mjs` 的一句 `preparation_stalled` 原因文案（见下条复核），`test_runner_contract.py` 复跑 25/25。
+- Windows 原生 Node：`tests/test_runner_lifecycle_windows.cjs`、`tests/test_batch_lifecycle_windows.cjs`，U7：**passed**（2026-12-06，Node v24.19.0，从 WSL 经 `cmd.exe` 在 Windows 临时目录的 `plugin/`、`tests/` 副本上跑，两份退出码都是 0；代码基线 5a3a26e，其后只改 md 与新增 `tests/test_context_budget.py`，副本已删）。
+- 插件内部第 3 层复核，U7（最多两轮）：GPT 写的 C1 代码由 Claude `advisor` 审；主代理写的英文散文由 `codex` 车道报告模式的 GPT `advisor` 审。
+  - C1 代码，第 1 轮（`advisor-md`，`opus-5-5[medium]`，读 5a3a26e 的差异、契约与车道回执）：**ACCEPT**，无阻断项，3 条建议。(1) CLI 以退出码 0 退出且没有事件时也判 `preparation_stalled`，原因文案却说到了 30 秒准备上限：已核实成立，主代理改为「emitted no event before it exited or reached the 30-second preparation cap」，并在 `test_runner_contract.py` 的静默退出用例里断言原因文案；换回旧文案时该断言失败。(2) 批次回执里 `wide_checks[].reason` 由「invalid batch」改为完整校验信息：没有代码读它，内容更具体，保留。(3) 路由行模板 `ref=<non-empty reference>` 含空格、不能原样粘贴：路由行的 `ref` 一直读到行尾，空格合法，模板本来就要替换，不改。
+  - 英文散文：pending。
 
 ## Comments
 
 - 2026-12-06 U2（主代理）：英文正文按第九节第 3 小节 (1) 与上方逐行核对表改完，21 个文件。判断卡 2,995 降到 2,981 字符。
 - 2026-12-06 U3（同模派发，`opus-5-5[high]`）：18 份孪生与 `README.md` 同步，第 1 层验收通过（抽查「声明」一节与 README 全部改动行；`test_zh_mirror` 19/19、`test_shipped_wording` 54/54；孪生里没有「姿态」「架构师」）。`README.md:141` 升级说明里描述 v5、v6 旧行为的两处 posture 保留，它们属于变更记录。删 Effort 段留下的双空行（英文与孪生各 10 个 agent 文件）由主代理当作局部修补收掉。
-- 2026-12-06 U4（`codex` 车道，`gpt-6.2-sol[medium]`，会话 `01a24c8f-f266-7872-a755-a9edf65ada78`，按会话治理插件 6.7.0 的 runner 运行）：回执 `verification_failed`，8 条验证里 7 条通过；`tests/test_telemetry.py` 断言旧的拒绝文案失败。原因是契约缺口：C1-1 改了拒绝文案，而该测试不在 Files 里；`tests/test_runner_lifecycle_windows.cjs` 被契约列为保留项，它的夹具仍用旧标题 `## Tiers and choosing inside a cell` 与 `explorer` 报告角色。第 1 层验收：逐条核对标准 1–7 与 11 个文件的差异，全部满足；改动没有碰进程、信号、管道与计时器。三处夹具各一行，上下文已在主线程，由主代理作为新单元修补（`test_telemetry.py:182` 期望文案；`.cjs:61` 标题改为 `## Claude Code candidates`；`.cjs:68` 角色改为 `advisor`）。合入主工作区后 8 条验证全部通过。Windows 两份 `.cjs` 留给 U7。 [../rule-frequency.md](../rule-frequency.md)。阈值在统计前定为「2 个及以下会话」。很少触发的两段：竞速两份填充、交接车道声明（都是 0 个会话）。
+- 2026-12-06 U5（主代理）：E1 结果见 [../rule-frequency.md](../rule-frequency.md)。阈值在统计前定为「2 个及以下会话」。很少触发的两段：竞速两份填充、交接车道声明（都是 0 个会话）。
+- 2026-12-06 U4（`codex` 车道，`gpt-6.2-sol[medium]`，会话 `01a24c8f-f266-7872-a755-a9edf65ada78`，按会话治理插件 6.7.0 的 runner 运行）：回执 `verification_failed`，8 条验证里 7 条通过；`tests/test_telemetry.py` 断言旧的拒绝文案失败。原因是契约缺口：C1-1 改了拒绝文案，而该测试不在 Files 里；`tests/test_runner_lifecycle_windows.cjs` 被契约列为保留项，它的夹具仍用旧标题 `## Tiers and choosing inside a cell` 与 `explorer` 报告角色。第 1 层验收：逐条核对标准 1–7 与 11 个文件的差异，全部满足；改动没有碰进程、信号、管道与计时器。三处夹具各一行，上下文已在主线程，由主代理作为新单元修补（`test_telemetry.py:182` 期望文案；`.cjs:61` 标题改为 `## Claude Code candidates`；`.cjs:68` 角色改为 `advisor`）。合入主工作区后 8 条验证全部通过。Windows 两份 `.cjs` 留给 U7。
+- 2026-12-06 U6 英文（主代理）：按 ADR 0043 决策 3 与 E1 表裁减。竞速两份填充移进新文件 `race.md`，`SKILL.md`「Parallelism」留一行指针；交接车道声明并入车道表那一行与 `handoff-lane.md` 首段；`SKILL.md`「Session reuse」的超窗例外压缩，并写明 codex 车道把说明填进 `allow_stale_reuse_reason`。`runners.md`：spec 键表加 `allow_stale_reuse_reason`，回执键表加 `reason`、`next_action`；`no_diff` 与 `git_status_failed` 一段、`idle_timeout` 与 `timeout` 一段删去（处置由 `next_action` 给出；报告模式的 `git_status_failed` 规则「Report mode」已有）；「Rework tickets」第二段改为 runner 的窗口检查；报告模式写明 runner 拒绝其他角色。`lanes-claude-code.md`：effort 机制几段删去（第 3 行与路由门规则 6 已覆盖），路由门 8 条规则按新的拒绝信息压缩。字符数（D1 后到 D2 后）：`SKILL.md` 29,737 → 29,545，`runners.md` 29,237 → 28,162，`lanes-claude-code.md` 9,616 → 6,685。`tests/test_context_budget.py` 的上限取实测值加约 3%；人为撑大 `lanes-claude-code.md` 时该测试失败，复原后通过。spec 的判断卡字符记录改为 2,981。
 
