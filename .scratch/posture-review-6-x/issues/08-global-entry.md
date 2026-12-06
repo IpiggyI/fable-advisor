@@ -10,7 +10,7 @@ Status: ready-for-human
 - 现状：该条目列有四类加载事件，其中「没有姿态指令时即将编辑受任务件约束的交付物」与 ADR 0038 决策 6 冲突。不改的话，模型仍会因为有任务件而加载技能，空载会继续。
 - 建议的英文条目：
 
-  > - Orchestration: the fable-advisor plugin injects its delegation card at session start. Load `fable-advisor:orchestration` only when about to dispatch, message or accept a subagent or lane, or to consult the advisor at the decision-type gate.
+  > - Orchestration: the fable-advisor plugin injects its delegation card at session start. Load `fable-advisor:orchestration` only when about to dispatch, message or accept a subagent or lane, a `mainstay` explorer excepted (the card gives its dispatch), or to dispatch the plugin advisor. A decision-type consult uses the host's built-in `advisor` tool where the host has one, without loading the skill.
 
   中文版按同样的意思写。
 
@@ -19,3 +19,5 @@ Status: ready-for-human
 改完后在新会话里核对：一个带任务件的小改动不会加载编排技能。椰椰执行并回报结果。
 
 ## Comments
+
+- 2026-12-06 建议条目按 ADR 0038 决策 19、20 补上两处：`mainstay` 档 `explorer` 不加载技能；决策类型门的咨询用宿主自带的 `advisor` 工具，派插件 `advisor` 才加载技能（跨厂商评审 `review.md` 第八节 G1，第九节第 3 小节 (2)5）。

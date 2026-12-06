@@ -53,3 +53,4 @@ Status: ready-for-human
     - 第 18 节的步骤编号改为第 6 步。
   - 第 1 层验收通过：结构检查通过；未知的 `needs` 或 `covers` id 判为 `batch_invalid`（`run-batch.mjs:64,109`），`resume_session_id` 原样交给续用（`run-codex.mjs:483-490`），都与代码一致。
   - 说明书定稿。步骤 1 完成；步骤 2 的版本字段早已是 `7.0.0`。步骤 3–5（推送、两侧更新、加载行为对照）等椰椰授权。
+- 2026-12-06 发布前范围扩大（椰椰确认 [review.md](../review.md) 第九节）：7.0.0 另依赖 [工单 10](10-posture-retirement-and-text-diet.md) 与 [ADR 0043](../../../docs/adr/0043-posture-retirement-and-code-over-prose.md)（姿态退役、残留清理、文字精简、回执与 runner 的机械检查）。步骤 1 重新打开：说明书在工单 10 完成并经跨厂商终验之后，由另起的小工单重写；重写之前不推送。

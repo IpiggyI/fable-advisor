@@ -1,6 +1,6 @@
 # 逐单元委派判断、审查分级与批次调度（7.0.0）
 
-Status: ready-for-agent
+Status: ready-for-human
 
 依据：[ADR 0038](../../docs/adr/0038-per-unit-delegation-judgment.md)（决策 1–18 有约束力）、[ADR 0039](../../docs/adr/0039-review-severity-and-mechanical-checks.md)（决策 1–6 有约束力）。证据：本目录 `problem-report.md`（Gemini 会话写的复盘报告，按他人报告引用）、`evidence/scripts/`（会话 `d08ab455` 的统计脚本），两者脱敏后本机保留，不入库、外部实践稿 `docs/多模型协助.md`（未入库）。
 
@@ -78,6 +78,7 @@ Status: ready-for-agent
     - Windows 原生 Node：两份 `.cjs` 都是 PASS。
     - Windows `py`（经 `\\wsl.localhost` 路径）：`test_telemetry.py` 9 个、`test_flag.py` 8 个、`test_route_gate.py` 45 个、`test_receipt_gate.py` 12 个都通过。`test_telemetry.py` 起初 9 个用例出错，原因是测试把 Windows 路径放进 `NODE_OPTIONS` 的双引号里，Node 把反斜杠当转义符，预载脚本加载失败；改为正斜杠路径后通过。`test_session_start.py` 的 GBK 用例与 `test_runner_contract.py`（2/24 通过）在基线 `63719a7` 上同样失败，失败用例相同；`test_batch_scheduler.py` 在两边停在同一个断言上，其后的用例在 Windows `py` 下没有执行，由 WSL 覆盖。这些失败的原因是 Windows 缺 `git` 与 `true`、控制台为 GBK，不归因于本批。
     - 两侧真实 home 下都没有 `~/.fable-advisor/telemetry.jsonl`，测试没有写入真实台账。
+  - 发布前复跑（2026-12-06，HEAD `43dd313`）：**passed**。WSL 13 个 `tests/test_*.py` 退出码都是 0。Windows 两份 `.cjs` 没有重跑；`git diff 65714da..HEAD -- plugin/scripts plugin/hooks tests` 为空，上一项的 Windows 结果仍然有效。
 - **加载行为对照。** 这一项依赖模型行为，测试替代不了。发布并完成两侧更新后，在新会话里核对：
   - Claude Code（WSL 与 Windows 各一次）：开场上下文里有判断卡；交一个接口定死的独立后端模块，看到判断行加 `codex` 派发；交一个前端小改，看到 `who=self` 的判断行，并且没有加载编排技能。
   - `claude -p` 会话：按工单 01 的结论，注入或不注入。
@@ -93,3 +94,5 @@ Status: ready-for-agent
 - 2026-12-06 制度化追溯方案已确认记录（自动台账 `~/.fable-advisor/telemetry.jsonl`、现场打点 `flags.jsonl` 与正典复盘脚本，拟并入 `7.0.0` 同版发布）：按「先记录不动手」写入 [traceability-plan.md](traceability-plan.md)。
 - 2026-12-06 全量测试重跑（评审修复之后，`run-batch.mjs` 与测试有改动，`3049202` 的记录失效）：**passed**。WSL 13 个 `tests/test_*.py` 退出码都是 0，完整输出在 [evidence/full-tests-2026-12-06.log](evidence/full-tests-2026-12-06.log)。Windows 原生 Node 下 `tests/test_runner_lifecycle_windows.cjs` 6 个 PASS、`tests/test_batch_lifecycle_windows.cjs` 1 个 PASS，退出码都是 0（在 Windows 临时目录里的 `plugin/`、`tests/` 副本上跑，跑完已删除）。修复结果见 [review.md](review.md) 第六节。
 - 2026-12-06 按磁盘独立参照源划分委派边界已确认记录（无磁盘参照源的立源型文字由主代理亲写，立源落盘后再将镜像同步、多源说明书或模块实现委派车道，多源综合长文不低于 `crux` 或同模派发，本仓 `AGENTS.md` 同模范围扩至 `README.md` 与 `docs/manuals/**`）：按「先记录不动手」写入 [prose-delegation-plan.md](prose-delegation-plan.md)。
+- 2026-12-06 跨厂商独立发布前评审与残留审计（Gemini 4 Carbon High，范围 `76e64b5..43dd313`）：补记规划与契约核对 6 项缺口、会话残留与归属层完整审计表（R1–R15）、「姿态」降级方案及四层代码替代文本精简路径，详见 [review.md](review.md) 第八节；本轮仅写入评审记录，未修改任何交付物、未暂存、未提交。
+- 2026-12-06 发布前整改合并定案（椰椰确认）：整合第七节与第八节评审结论，确立姿态退役、C1 六项代码改造范围、按 ADR 0040 先立源再派衍生的分工及 D1/C1/E1/D2 实施总清单，写入 [review.md](review.md) 第九节，供主会话直接开工，完工后交跨厂商会话独立验收。

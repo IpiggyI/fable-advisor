@@ -1,6 +1,6 @@
 # 0033 — 宿主分三类：Claude Code、Cursor、其他宿主；执行 ADR 0024 的 runner 拆分
 
-- **Status**: accepted（2026-10-18 椰椰的要求与选择；决策类型门经 `gpt-6.1-sol[high]` advisor 裁决：修改后接受，置信度高，两点必要修改与一点建议已并入决策 5、6、6a；codex 会话 `01a14e0e-e55d-74a3-8b22-c318fb34b8e6`）
+- **Status**: accepted（2026-10-18 椰椰的要求与选择；决策类型门经 `gpt-6.1-sol[high]` advisor 裁决：修改后接受，置信度高，两点必要修改与一点建议已并入决策 5、6、6a；codex 会话 `01a14e0e-e55d-74a3-8b22-c318fb34b8e6`；宿主分类已被 [ADR 0042](./0042-drop-grok-cursor-prune-codex-window.md) 决策 2 修订，Cursor 归入其他宿主）
 - **Date**: 2026-10-18
 - **影响范围**:
   - `plugin/skills/orchestration/SKILL.md`：「Harness mechanics」改为按事件指路的四个指针；「The route」收入路由行格式；「User routing profile」与升级梯 R3 加宿主条件。

@@ -1,0 +1,64 @@
+# 10 — 姿态退役、残留清理与文字精简（并入 7.0.0）
+
+Status: ready-for-agent
+
+上游：[review.md](../review.md) 第九节（2026-12-06 椰椰确认的合并定案，唯一对账基准）、第七节与第八节（条目来源）；[ADR 0043](../../../docs/adr/0043-posture-retirement-and-code-over-prose.md)。椰椰 2026-12-06 的指令：按第九节第 4 小节第 1–5 步推进；全部测试与插件内部第 3 层复核通过后停下，交跨厂商会话终验；不重写 `docs/manuals/7.0.0.html`，不推送。
+
+## 第九节第 3 小节逐行核对（2026-12-06，主代理）
+
+第九节写明它综合第七节与第八节「已验证成立」的条目。清单表里有几行的「目标位置」或「处置内容」与仓库实际不符；每行都带来源编号，编号对应的第七、八节条目已逐条核实。执行按来源编号的实际内容，下表记录每行的核对结果。
+
+| 第九节行 | 来源 | 核对结果 | 执行内容 |
+|---|---|---|---|
+| (1)1 | A1 / R12 | 成立 | 删 `advisor-*.md:7` 的 `readonly: true`；ADR 0042 补记 |
+| (1)2 | A2 / R4 | 目标不存在：`advisor-*.md` 没有「No prose outside those headings」 | 按 A2、R4：`runners.md` 与 `SKILL.md` 的复数 runners 改单数 |
+| (1)3 | A3 | 目标是 `receipt-gate.py:11`，第九节已并入 C1-6 | C1-6；另按第七节 A3 改 `runners.md:150`「stays valid」 |
+| (1)4 | A4 / R11 | `route-gate.py:553, 560` 是辅助函数，不是拒绝信息 | 拒绝信息归 C1-1；按 A4 改写 `runners.md:45` 与 `README.md:59` 的「No model switch」；R11（说明书）留给说明书重写 |
+| (1)5 | A5 / R8 | `SKILL.md:4, 98, 129, 130` 没有「never edit files」 | 按 A5 删 `handoff-lane.md:1` 标题限定词；R8 归 C1-6 |
+| (1)6 | A6 / R7 | 判断卡只有 31 行；含 posture 的句子在第 15 行 | 按 A6 改写 `handoff-lane.md:9`；按 R7 改写 6 个 `explorer-*`、`worker-*` 文件里的 `<plugin-root>` 指引；判断卡第 15 行随姿态退役重写 |
+| (1)7 | A7 / R9 | 没有 `references/` 目录；前言只有 7 行 | 按 A7 删 `lanes-claude-code.md:3` 的 frontmatter 说明；按 R9 删 `runners.md` 的台账字段说明；两份前言首段改 `**Authority.**` |
+| (1)8 | A8 | 路径应为 `plugin/skills/orchestration/lanes-claude-code.md` | 按 A8 删 `lanes-claude-code.md:15` 的 `/tasks` 一句；路由门细则留给 D2 |
+| (1)9 | A9 | `lanes-codex-handoff.md` 不存在 | 按 A9、R5 删 `advisor-h.md:27` 与 `SKILL.md:169` 的步数否定 |
+| (1)10 | P1（第七节第 4 小节姿态方案） | 成立 | 姿态退役全量改写 |
+| (1)11 | R1 | `plugin.json` 没有「posture-free」；描述在第 4 行写「postures only by declaration」 | 按 R1 改写 `SKILL.md:163` 的「third perspective」；清单描述随姿态退役改写 |
+| (1)12 | R2 | `routing-profile.md:7` 没有过渡性自注 | 按 R2 改写 `runners.md:135`、`README.md:60` 的报告模式角色 |
+| (1)13 | R3 | `routing-profile.md` 只有 61 行，没有「2026-12-03 review」 | 按 R3 删 `runners.md:73, 117, 144` 的「Claude Code only」限定 |
+| (1)14 | R5 / R6 | `SKILL.md:79, 98` 没有「从第 1 行重述前文」 | R5、R6 已分别并入第 9 行与第 4 行 |
+| (1)15 | R10 | `run-codex.mjs:238` 是 `renderPrompt`，没有历史注释；代码注释种子词扫描无残留 | 按 R10：标题限定词、`SKILL.md:143` 与 `:145` 的重复句、10 个 agent 文件的 `**Effort …**` 重述、中文 `handoff-lane.md:3` 缺空格 |
+| (1)16 | R13 | 成立 | 删 `plugin.json` 关键词 `architect` |
+| (1)17 | R15 | 成立 | 删 `test_runner_contract.py:1427`；`:1472-1474` 改为 `**Authority.**` |
+| (1)18 | 第八节第一层 | 成立 | 第一层去重（见 ADR 0043 决策 3 的口径） |
+| (2)1 | G1（第九节编号） | 成立：ADR 0030、0033 缺指向 ADR 0042 的反向指针 | 补反向指针；ADR 0043 的反向指针一并补 |
+| (2)2 | G2 | 不成立：`domain.md:20` 是行内代码里的示例，写的是 `0023`，`./` 在 ADR 语境下正确 | 不改 |
+| (2)3 | G3 | 第 16 行没有 done 与 resolved 混用；第八节 G5 指出的「no runner records it」成立 | 改写「no runner records it」 |
+| (2)4 | G4 | 成立 | `CONTEXT.md`、`AGENTS.md` |
+| (2)5 | G5（第八节 G1） | 成立 | 改写工单 08 的建议条目 |
+| (2)6 | G6 | 说明书留给另起的小工单 | 不改 |
+
+第九节第 2 小节的三处事实按代码执行（ADR 0043 写明）：codex 车道续用窗口现值是 1 小时，不是 20 分钟；携带会话 id 的 spec 键是 `resume_session_id`；runner 没有 fork，拒绝信息给的两种改法是「去掉 `resume_session_id` 开新会话」与「填 `allow_stale_reuse_reason`」。
+
+## 计划
+
+| 单元 | 内容 | 执行者 | 依赖 |
+|---|---|---|---|
+| U1（第 1 步） | ADR 0043；`CONTEXT.md`、`AGENTS.md`；ADR 0030、0033、0042、0038、0014、0010 的反向指针；`docs/agents/issue-tracker.md:16`；工单 08；工单 07 记录 | 主代理 | 无 |
+| U2（第 2 步英文） | 第 3 小节 (1) 全部条目、姿态退役、第一层去重的英文正文；`tests/test_runner_contract.py` | 主代理（`who=self`，第九节 2(1)） | U1 提交 |
+| U3（第 2 步镜像） | U2 改过的运行时 md 的 `docs/zh/` 孪生；`README.md` 同步（第 126 行不动） | 同模派发 `worker` | U2 落盘 |
+| U4（第 3 步 C1） | C1-1 至 C1-6 与测试 | `codex` 车道 `worker`，独立工作树 | U2、U3 的提交 |
+| U5（第 3 步 E1） | 规则触发频次的实证表，写入本目录，脱敏 | 主代理 | U1 |
+| U6（第 4 步 D2） | 依赖 C1 与 E1 的英文裁减；`tests/test_context_budget.py`；spec 的判断卡字符记录；孪生同步 | 英文：主代理；孪生：同模派发 | U4 验收合入、U5 |
+| U7（第 5 步） | WSL 全量测试、Windows 两份 `.cjs`、插件内部第 3 层复核 | 主代理执行检查；复核由插件 `advisor` | U6 |
+
+- **提交。** U1 单独提交。U2 与 U3 合成一次提交，满足 `AGENTS.md`「运行时 md 与孪生同一次提交」；U3 的 `worker` 读 U2 已落盘的英文正文（`git diff HEAD`）作为来源。U4 验收合入后提交。U6 提交。授权见 review.md 第九节第 1 小节。
+- **隔离。** U4 的 `codex` 车道在从 U2+U3 提交建的独立工作树里跑：runner 要求干净的工作树，主工作区有与本任务无关的改动。U3、U6 的孪生同步是 claude 车道，在主工作区跑；运行期间主代理不改 `docs/zh/**` 与 `README.md`，也不做提交、暂存、切分支。
+- **串行原因。** U2 与 U4 都改 `tests/test_runner_contract.py`，所以 U4 等 U2+U3 提交。U6 改 U2 改过的同一批 md，并依赖 C1 的拒绝信息与 E1 的数据。
+- **宽检查。** WSL 全量测试：U3 落盘后、U2+U3 提交前跑一次；U7 再跑一次，覆盖全部单元。Windows 两份 `.cjs`：U7 跑一次，原因是 U4 改 `run-codex.mjs`。执行者：主代理。结果记在本工单「Batch checks」。
+
+## Batch checks
+
+- WSL 全量测试（`for t in tests/test_*.py; do python3 "$t" || echo "FAIL $t"; done`），U2+U3 提交前：pending。
+- WSL 全量测试，U7：pending。
+- Windows 原生 Node：`tests/test_runner_lifecycle_windows.cjs`、`tests/test_batch_lifecycle_windows.cjs`，U7：pending。
+- 插件内部第 3 层复核，U7（最多两轮）：GPT 写的 C1 代码由 Claude `advisor` 审；主代理写的英文散文由 `codex` 车道报告模式的 GPT `advisor` 审：pending。
+
+## Comments

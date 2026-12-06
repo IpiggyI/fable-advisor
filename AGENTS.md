@@ -1,6 +1,6 @@
 # fable-advisor
 
-A Claude Code plugin that ships a role pool (explorer / worker / advisor at `mainstay` / `crux` / `rescue` tiers) reached through the codex, claude and handoff lanes; any model can run the main agent, which judges for each work unit who does it, itself or a role through a lane, by the delegation card the plugin injects at session start; a posture exists only as a declaration that overrides that judgment — see [ADR 0038](docs/adr/0038-per-unit-delegation-judgment.md). This is a fork of [`DannyMac180/fable-advisor`](https://github.com/DannyMac180/fable-advisor) carrying local hardening commits — see [ADR 0001](docs/adr/0001-upstream-sync-fork.md) before syncing upstream.
+A Claude Code plugin that ships a role pool (explorer / worker / advisor at `mainstay` / `crux` / `rescue` tiers) reached through the codex, claude and handoff lanes; any model can run the main agent, which judges for each work unit who does it, itself or a role through a lane, by the delegation card the plugin injects at session start; a declaration ("orchestrate throughout" or "do it yourself this time") overrides that judgment — see [ADR 0038](docs/adr/0038-per-unit-delegation-judgment.md). This is a fork of [`DannyMac180/fable-advisor`](https://github.com/DannyMac180/fable-advisor) carrying local hardening commits — see [ADR 0001](docs/adr/0001-upstream-sync-fork.md) before syncing upstream.
 
 ## Agent skills
 
@@ -32,7 +32,7 @@ Edit that file (a deliverable under `plugin/**`), then release and update both s
 
 ### Delegation boundary by artifact class
 
-This repo declares no standing posture. The main agent judges each work unit by the delegation card ([ADR 0038](docs/adr/0038-per-unit-delegation-judgment.md)) and names in each judgment line who changes the deliverable. The boundary below binds only when the user declares "orchestrate throughout" for a session or task: then the main agent never edits deliverables, whatever the size — they go through a `worker` ([ADR 0013](docs/adr/0013-delivery-contract-not-build-instructions.md)). Coordination artifacts the main agent writes directly, with or without a declaration. In this repo:
+This repo's instruction files make no declaration, so the main agent judges each work unit by the delegation card ([ADR 0038](docs/adr/0038-per-unit-delegation-judgment.md)) and names in each judgment line who changes the deliverable. The boundary below binds only when the user declares "orchestrate throughout" for a session or task: then the main agent never edits deliverables, whatever the size — they go through a `worker` ([ADR 0013](docs/adr/0013-delivery-contract-not-build-instructions.md)). Coordination artifacts the main agent writes directly, with or without a declaration. In this repo:
 
 - Deliverables (only through a `worker` under a declared "orchestrate throughout"): `plugin/**`, `tests/**`, `scripts/**`, `README.md`, `docs/zh/**`, `docs/manuals/**`.
 - Coordination artifacts (main agent may write): `.scratch/**`, `docs/adr/**`, `CONTEXT.md`, `AGENTS.md`, `CLAUDE.md`, `docs/agents/**`, `docs/upstream-sync/**`, `.agent-discuss/**`, `.fable-advisor/**`, and the two version fields named in `docs/agents/plugin-release.md`.

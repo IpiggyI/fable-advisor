@@ -1,6 +1,6 @@
 # 0010 — 双 harness 单源准则：Cursor 原生子代理车道
 
-- **Status**: accepted（整篇已被 [ADR 0042](./0042-drop-grok-cursor-prune-codex-window.md) 取代：Cursor 支持移除）
+- **Status**: accepted（整篇已被 [ADR 0042](./0042-drop-grok-cursor-prune-codex-window.md) 取代：Cursor 支持移除；遗留在 `advisor-*.md` 的 `readonly: true` 已由 [ADR 0043](./0043-posture-retirement-and-code-over-prose.md) 决策 12 删除）
 - **Date**: 2026-08-12
 - **影响范围**: `skills/orchestration/SKILL.md`、`agents/fable-advisor.md`、`README.md`、`.claude-plugin/plugin.json`
 - **关联决策**: [ADR 0009](./0009-grok-lane-dewrapper-runner.md)（runner 直辖与 dispatch-not-probes，本次原样保留于 Claude Code 节）、[ADR 0008](./0008-context-discipline.md)（三层验收，Cursor 侧成为唯一验收机制）
