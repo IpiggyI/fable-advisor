@@ -76,7 +76,7 @@ Status: ready-for-agent
   - 工单 09 的单元 4–6 改动钩子、runner 与调度器，落地后本项连同 Windows 两份 `.cjs` 重跑。结果：**passed**（2026-12-06，单元 4、7 提交前的工作树）。
     - WSL：13 个 `tests/test_*.py` 全部通过（含新增的 `test_flag.py`、`test_telemetry.py`、`test_audit_telemetry.py`）。
     - Windows 原生 Node：两份 `.cjs` 都是 PASS。
-    - Windows `py`（经 `\\wsl.localhost` 路径）：`test_telemetry.py` 9 个、`test_flag.py` 8 个、`test_route_gate.py` 45 个、`test_receipt_gate.py` 12 个都通过。`test_telemetry.py` 起初 9 个用例出错，原因是测试把 Windows 路径放进 `NODE_OPTIONS` 的双引号里，Node 把反斜杠当转义符，预载脚本加载失败；改为正斜杠路径后通过。`test_session_start.py` 的 GBK 用例、`test_runner_contract.py`（2/24 通过）和 `test_batch_scheduler.py` 在基线 `63719a7` 上同样失败，失败用例相同，原因是 Windows 缺 `git` 与 `true`、控制台为 GBK，不归因于本批。
+    - Windows `py`（经 `\\wsl.localhost` 路径）：`test_telemetry.py` 9 个、`test_flag.py` 8 个、`test_route_gate.py` 45 个、`test_receipt_gate.py` 12 个都通过。`test_telemetry.py` 起初 9 个用例出错，原因是测试把 Windows 路径放进 `NODE_OPTIONS` 的双引号里，Node 把反斜杠当转义符，预载脚本加载失败；改为正斜杠路径后通过。`test_session_start.py` 的 GBK 用例与 `test_runner_contract.py`（2/24 通过）在基线 `63719a7` 上同样失败，失败用例相同；`test_batch_scheduler.py` 在两边停在同一个断言上，其后的用例在 Windows `py` 下没有执行，由 WSL 覆盖。这些失败的原因是 Windows 缺 `git` 与 `true`、控制台为 GBK，不归因于本批。
     - 两侧真实 home 下都没有 `~/.fable-advisor/telemetry.jsonl`，测试没有写入真实台账。
 - **加载行为对照。** 这一项依赖模型行为，测试替代不了。发布并完成两侧更新后，在新会话里核对：
   - Claude Code（WSL 与 Windows 各一次）：开场上下文里有判断卡；交一个接口定死的独立后端模块，看到判断行加 `codex` 派发；交一个前端小改，看到 `who=self` 的判断行，并且没有加载编排技能。

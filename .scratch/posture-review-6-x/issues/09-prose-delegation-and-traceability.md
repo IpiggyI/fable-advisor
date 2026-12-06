@@ -185,7 +185,7 @@ Status: resolved
 - 2026-12-06 单元 3 第 3 层验收（插件 `advisor`，`codex` 车道报告模式，`gpt-6.2-sol[medium]`，会话 `01a24c14`）。第 1 轮 `ACCEPT-WITH-REWORK`：已改「独立」参照源（只改 `SKILL.md`，判断卡按验收标准 1 的原句）、「全程编排」触发条件、`rescue` 不接受 `key-difficulty`、协调件仍由主代理写、关键规则须跨厂商验收；判为不阻断的：删去 `pages`（页面属于 UI），以及中英「写出计划」的重新判断时点差异（基线已有）。第 2 轮 `REJECT`，剩两项：档位应为「不低于 `crux`」；ADR 0040 决策 2 未写明协调件除外。两轮已满，椰椰选择按两项改、不再送审；已改 `SKILL.md`、孪生、ADR 0040 决策 2 与本工单 A2。
 - 2026-12-06 单元 5（主代理自写）：`plugin/scripts/flag.py` 与 `tests/test_flag.py` 8 个用例，WSL 与 Windows `py` 都通过；随单元 3 提交于 `6663db0`。
 - 2026-12-06 单元 6（`codex` 车道 `worker`，`gpt-6.2-sol[medium]`）：第 1 层验收通过，并用两侧真实数据加 `--redact` 跑过一次，输出无路径泄漏；提交于 `612f773`。记为 `suggestion`、未返工的两项：
-  - `NotebookEdit` 的行数按单元格计，与文本编辑的计法不同。
+  - `NotebookEdit` 不计写入行数：含它的单文件小单元不计入 0038-4，单列为「NotebookEdit 的写入行数待定」（`scripts/audit-telemetry.py:198`、`:430`）；ADR 0041 口径表没有定这一行的计法。
   - 只出现在自由文本里、带空格的路径不在脱敏范围内（`AGENTS.md`「Telemetry audit」与 `README.md` 已写明输出提交前要读一遍）。
 - 2026-12-06 单元 4（`codex` 车道 `worker`，`gpt-6.2-sol[medium]`，会话 `01a24c11`）：返工 1 次，阻断项是台账模块导入失败或写入后的代码抛错时，路由门会放行（fail open）；返工后加了导入失败的回归测试。第 3 层验收（`claude` 车道插件 `advisor`，`opus-5-5[medium]`）结论 `ACCEPT`，5 项 `suggestion` 未返工：
   1. `receipt-gate.py:58-60`：spec 读不出时，照样阻断，但 `blocked_specs` 为空。
