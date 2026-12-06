@@ -48,7 +48,7 @@
 
 9. **实证决定剩下的文字（E1）。** 用 6.x 现有的会话记录、回执与台账统计各段规则的触发次数，结果脱敏后写进任务件，作为 D2 删减与迁移的依据。阈值在统计之前定好并写明理由。7.0.0 发布后，ADR 0041 的台账与复盘脚本给出遵守率，作为以后各轮删减的依据。
 
-10. **主会话加载路径上的文件设字符上限（D2）。** 新增 `tests/test_context_budget.py`，为 `SKILL.md`、`runners.md`、`lanes-claude-code.md` 与 `routing-profile.md` 设字符上限，取 D2 定稿后的实测值加少量余量；判断卡的 3,000 字符上限不变。上调任一上限要同时改测试并在 ADR 里写明理由。理由：ADR 0030 决策 9 取消词数预算之后，两版之间 `SKILL.md` 涨了约 31%，没有任何检查提示。
+10. **主会话加载路径上的文件设字符上限（D2）。** 新增 `tests/test_context_budget.py`，为 `SKILL.md`、`runners.md`、`lanes-claude-code.md` 与 `routing-profile.md` 设字符上限，取 D2 定稿后的实测值加少量余量；判断卡的 3,000 字符上限不变。上调任一上限要同时改测试并在 ADR 里写明理由。定稿上限：`SKILL.md` 30,500，`runners.md` 29,900，`lanes-claude-code.md` 7,200，`routing-profile.md` 5,200（各为实测值加约 3%）。326a25d 先按插件内部第 3 层复核之前的实测设过 `runners.md` 29,100 与 `lanes-claude-code.md` 6,900；复核找出的限定（Windows 停止路径、报告模式优先级、续用窗口的回执规则、批次标记交接、路由门引言与规则 3、7）补回后，按定稿实测重设。理由：ADR 0030 决策 9 取消词数预算之后，两版之间 `SKILL.md` 涨了约 31%，没有任何检查提示。
 
 11. **回执门的提示语可直接执行（C1-6）。** `receipt-gate.py` 的阻断提示把完整的 runner 命令放进一个代码片段，`<plugin-root>` 由钩子按自身位置展开；模块文档字符串去掉「it is not the primary check」这句无对照对象的比较。
 

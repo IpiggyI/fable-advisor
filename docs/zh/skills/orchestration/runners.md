@@ -182,7 +182,7 @@ node "<plugin-root>/scripts/run-batch.mjs" --batch ".fable-advisor/batches/<批�
 
 只有全部契约 `complete` 且全部宽检查 `passed` 时，退出码才为 0；有一项宽检查 `skipped`，批次就是 `partial`。
 
-**receipt gate。** 批次运行期间，调度器在主工作目录里为每份排队中的契约刷新一个运行中标记。非隔离契约的 runner 启动前一刻，调度器删除那个标记；runner 的 spec 通过校验后，runner 取得自己的标记，`spec_invalid` 的 runner 不取标记。隔离契约的标记一直归调度器，直到它的 runner 退出。新鲜标记允许本轮结束，调度器退出时宿主会唤醒会话；结束请求落在 runner 取得标记之前的短暂间隙里时，会被阻止一次，批次运行期间再次结束本轮即可成功。调度器开始时发现某份契约的 spec 已有新鲜的运行中标记，就记为 `marker_conflict`：这份契约不运行，它的 pending spec 保留，已有的标记属于持有它的 runner。调度器退出后，没有 `complete` receipt 的契约仍留着 pending spec；一旦没有新鲜标记覆盖它，receipt gate 就阻止结束，直到主代理处理它。
+**receipt gate。** 批次运行期间，调度器在主工作目录里为每份排队中的契约刷新一个运行中标记。非隔离契约的 runner 启动前一刻，调度器删除那个标记；runner 的 spec 通过校验后，runner 取得自己的标记，`spec_invalid` 的 runner 不取标记。隔离契约的标记一直归调度器，直到它的 runner 退出。新鲜标记允许本轮结束，调度器退出时宿主会唤醒会话；结束请求落在 runner 取得标记之前的短暂间隙里时，即使批次正在运行，也可能被阻止；再次结束本轮即可。调度器开始时发现某份契约的 spec 已有新鲜的运行中标记，就记为 `marker_conflict`：这份契约不运行，它的 pending spec 保留，已有的标记属于持有它的 runner。调度器退出后，没有 `complete` receipt 的契约仍留着 pending spec；一旦没有新鲜标记覆盖它，receipt gate 就阻止结束，直到主代理处理它。
 
 **中断。** 收到 SIGINT 或 SIGTERM 时，调度器向它的 runner 转发 SIGINT，runner 按第 3 节停止各自的 CLI；调度器停止正在运行的宽检查，不再启动新契约，并写 `interrupted` 批次 receipt。
 
