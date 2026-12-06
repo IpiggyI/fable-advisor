@@ -57,7 +57,7 @@ def write_running_marker(tmpdir, spec_bytes, age_sec=0):
     os.makedirs(running_dir, exist_ok=True)
     path = os.path.join(running_dir, digest + ".json")
     with open(path, "w", encoding="utf-8") as f:
-        json.dump({"runner": "grok", "pid": 1}, f)
+        json.dump({"runner": "codex", "pid": 1}, f)
     stamp = time.time() - age_sec
     os.utime(path, (stamp, stamp))
     return path

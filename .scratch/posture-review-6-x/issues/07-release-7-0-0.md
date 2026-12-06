@@ -26,3 +26,8 @@ Status: ready-for-human
   - 阻断项（椰椰决定先记录，发布前修）：`.claude-plugin/marketplace.json` 第 4 行（顶层 `description`）写「orchestrating or implementing posture」，第 15 行（`plugins[0].description`）写「two postures (orchestrating…; implementing…)」，与 7.0.0 的行为不符。触发路径：`/plugin` 的 marketplace 列表显示这段说明。依据：工单 06 的目标「对外说明与 7.0.0 的行为一致」；工单 06 的三条标准只点名 `plugin.json`，漏了这个同类。第 15 行的「currently GPT-6 Astra default」自 6.7.0 起已过时，一并改。修法：两处按 `plugin.json` 的 7.0.0 描述改写；检查：JSON 能解析，`python3 tests/test_shipped_wording.py` 通过。
   - 状态改为 `ready-for-human`：步骤 3–5 按椰椰指示暂停，等椰椰的指示再继续；继续之前先修上面的阻断项。
 - 2026-12-06 评审修复完成（主代理在主会话完成，未提交）：B1–B3（含上面 `marketplace.json` 的阻断项）与 S1–S5 的处理结果见 [../review.md](../review.md) 第六节；全量测试重跑通过，记在 spec「Comments」。未做：跨厂商第 3 层验收（椰椰声明全部在主会话完成）；步骤 3–5 仍等椰椰的指示。
+- 2026-12-06 另一会话（移除 grok 与 Cursor）追记：
+  - 7.0.0 另依赖 [drop-grok-cursor 工单 01](../../drop-grok-cursor/issues/01-drop-grok-cursor-prune-window.md) 与 [ADR 0042](../../../docs/adr/0042-drop-grok-cursor-prune-codex-window.md)。
+  - 步骤 4 的伴生安装器 `scripts/install-user-level.py` 已删除；两侧只做 `claude plugin` 更新。
+  - 说明书第一、二部分要覆盖 ADR 0042。说明书目前有 40 处提到 grok 或 Cursor。
+  - spec 里此前记录的全量测试通过已经失效，因为之后代码改过；现行证据是 drop-grok-cursor 工单 01 的「Batch checks」。

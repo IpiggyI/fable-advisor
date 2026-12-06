@@ -1,6 +1,6 @@
 # 0025 — Cursor 下 Grok 只经钉型号的 Task 到达，不跑 grok runner
 
-- **Status**: accepted（2026-09-29 椰椰声明："cursor 里不会跑 grok runner，grok 是 cursor 的本家模型"）
+- **Status**: accepted（2026-09-29 椰椰声明："cursor 里不会跑 grok runner，grok 是 cursor 的本家模型"；整篇已被 [ADR 0042](./0042-drop-grok-cursor-prune-codex-window.md) 取代：grok 车道与 Cursor 支持移除）
 - **Date**: 2026-09-29
 - **影响范围**: `plugin/skills/orchestration/lanes-cursor.md`（删去 grok runner 经 Shell 一段，grok lane 回到原生列表）；`plugin/skills/orchestration/routing-profile.md` 的 "Cursor candidates" 调用入口句与声明日期；两者的中文孪生；`docs/manuals/6.0.0.html`。并入未发布的 6.0.0。
 - **关联**: 取代 [ADR 0018](./0018-post-5-1-tuning.md) 决策 9 中"grok runner 经 Shell 在 Cursor 可用"的部分；该决策的 cursor lane 部分不变。任务件 `.scratch/doc-healthcheck-6-0/review.md` 的 P02、R02（方向被本决定推翻）。

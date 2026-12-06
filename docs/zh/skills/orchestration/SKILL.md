@@ -37,7 +37,7 @@ description: 角色（`explorer` / `worker` / `advisor`）、档位、车道与�
 
 仓库的路径映射写在其 AGENTS.md 或等价物中。类别不清则按交付物处理。
 
-**同模派发** 是 `claude lane` 的一个拨盘：模型钉为会话模型。仓库的 AGENTS.md 写明它服务哪一类产物。只有 `worker` 用它；它的路由是档位 `same-model`、依据种类 `same-model`，`ref` 写那一类产物。Cursor：`generalPurpose` 且不带 `model`（inherit）。Claude Code：某个 `worker-*` agent，每次派发的 `model` 设为会话模型。
+**同模派发** 是 `claude lane` 的一个拨盘：模型钉为会话模型。仓库的 AGENTS.md 写明它服务哪一类产物。只有 `worker` 用它；它的路由是档位 `same-model`、依据种类 `same-model`，`ref` 写那一类产物。Claude Code：某个 `worker-*` agent，每次派发的 `model` 设为会话模型。
 
 ## 角色与档位
 
@@ -57,7 +57,6 @@ description: 角色（`explorer` / `worker` / `advisor`）、档位、车道与�
 
 | 车道 | 机制 |
 |---|---|
-| `grok lane` | 经 grok runner（Claude Code）或钉死派发（Cursor）到达 Grok 家族 |
 | `codex lane` | 经 codex runner 到达 GPT 家族；model 与 effort 从其白名单可选 |
 | `claude lane` | Claude 子代理，按（角色，effort）每组一份 agent 文件：effort 只从该文件来，派发时的 `model` 选定填充。无外部 CLI。从 Claude 主代理出发时披露：同族（无跨厂评审）、共享 Anthropic 额度 |
 | `handoff lane` | 用户把 spec 文件带到自选 harness；见 [handoff-lane.md](handoff-lane.md) |
@@ -68,10 +67,9 @@ description: 角色（`explorer` / `worker` / `advisor`）、档位、车道与�
 
 - 在 Claude Code 中，第一次派发 `claude lane` 之前：[lanes-claude-code.md](lanes-claude-code.md)
 - 第一次运行 runner 之前：[runners.md](runners.md)
-- 在 Cursor 中，第一次派发之前：[lanes-cursor.md](lanes-cursor.md)
-- 在其他宿主中，第一次派发之前：[lanes-other-hosts.md](lanes-other-hosts.md)。其他宿主指加载本技能、但既不是 Claude Code 也不是 Cursor 的宿主，包括导入 Claude Code 设置或插件、自身运行方式不同的宿主。
+- 在其他宿主中，第一次派发之前：[lanes-other-hosts.md](lanes-other-hosts.md)。其他宿主指加载本技能、但不是 Claude Code 的宿主，包括导入 Claude Code 设置或插件、自身运行方式不同的宿主。
 
-执行侧契约有两份：[lane-preamble.md](lane-preamble.md) 给 `worker`，[lane-preamble-report.md](lane-preamble-report.md) 给 `explorer` 或 `advisor`。runner 前置 `mode` 所指的那份；Cursor 派发和其他宿主的派发指向其角色所需的那份。两份都不要重述。
+执行侧契约有两份：[lane-preamble.md](lane-preamble.md) 给 `worker`，[lane-preamble-report.md](lane-preamble-report.md) 给 `explorer` 或 `advisor`。runner 前置 `mode` 所指的那份；其他宿主的派发指向其角色所需的那份。两份都不要重述。
 
 ## 路由 —— 两阶段
 
@@ -102,7 +100,7 @@ Route: role=<explorer|worker|advisor> tier=<mainstay|crux|rescue|same-model> dia
 
 **阶段 2 —— 格内选择。** 第一个候选是默认；没有声明时取它的 `*` 拨盘。任务落在档案为某个候选声明的擅长点上时选它（价格低也算擅长点）。几个候选同样合适，或需要替换候选时，按档案声明的车道顺序。在其他宿主中，[lanes-other-hosts.md](lanes-other-hosts.md) 取代本阶段。
 
-**改道。** 不可用或超时的候选（整条车道、单个候选，或 codex runner 启动失败），其契约原样转到同一格的另一个候选，按档案声明的车道顺序，并披露；这不算能力失败。两条 CLI 车道都挂了 → `claude lane`，并说明跨厂评审上的任何损失。可用性由派发决定，而非探测。在其他宿主中，改道按 [lanes-other-hosts.md](lanes-other-hosts.md) 进行。
+**改道。** 不可用或超时的候选（整条车道、单个候选，或 codex runner 启动失败），其契约原样转到同一格的另一个候选，按档案声明的车道顺序，并披露；这不算能力失败。codex 车道挂了 → `claude lane`，并说明跨厂评审上的任何损失。可用性由派发决定，而非探测。在其他宿主中，改道按 [lanes-other-hosts.md](lanes-other-hosts.md) 进行。
 
 **升级 —— 升级梯。** R1：一次验收失败得到返工票，同拨盘，在续用窗口和返工上限之内用同一会话；契约缺口得到修正契约，条件相同；超出窗口或上限时见「会话续用」。没有声明的编排姿态时，缺陷局部、所需上下文已在主线程（一处类型错误、一个符号、一行文字），主代理可以改为把修补当作新的工作单元自己做，并写判断行；在该姿态下，修补交给 `worker`。需要车道上下文或范围更大的缺陷仍开返工票。自己收尾一份 runner 契约按回执门的改道路径处理：删除待处理契约、告知用户、自己跑该契约的 Verification；正确性关键的修补走第 3 层验收。R2：返工票也失败且原因是能力 → 记一次能力失败，升到下一档（`mainstay` → `crux` → `rescue` → 用户）：新会话、接管契约（原契约、先前报告、receipt）。在下一档里按任务特点选型号，新型号在档案排名中不低于失败的型号，除非没有别的候选；同一型号必须提高 effort；不同型号之间不比较 effort 名。R3：同一型号最多提升一次，按完整模型标识计数。R4：执行时的较大问题（工具反复失败、跑飞、触碰保留项）可跳过返工票，记一次能力失败（进入下一档）。环境问题和契约缺口不算失败。首轮就在 `crux` 的任务在 `crux` 失败一次即进 `rescue`；`rescue` 失败交给用户。在其他宿主中，R2 的型号选择与 R3 的计数按 [lanes-other-hosts.md](lanes-other-hosts.md)。
 
@@ -110,7 +108,7 @@ Route: role=<explorer|worker|advisor> tier=<mainstay|crux|rescue|same-model> dia
 
 阶段 2 的输入只作为声明进入。
 
-**持久判断。** **填充表**，（角色, 档位）→ 候选车道与拨盘，以及专长备注，写在 [routing-profile.md](routing-profile.md) 里，这是随本技能发布的用户路由档案。在 Claude Code 与 Cursor 中，首次分配模型前阅读，档案变化或滑出上下文时再读；读不到 → 上报缺口，不做任何假设。其他宿主不读档案，按 [lanes-other-hosts.md](lanes-other-hosts.md) 处理。`dial` 记作 `model[a*, b, c]`：该格内这一型号可选的 effort，`*` 标默认，没有 `*` 时以第一个列出的为默认；没有 effort 维度的型号裸写。
+**持久判断。** **填充表**，（角色, 档位）→ 候选车道与拨盘，以及专长备注，写在 [routing-profile.md](routing-profile.md) 里，这是随本技能发布的用户路由档案。在 Claude Code 中，首次分配模型前阅读，档案变化或滑出上下文时再读；读不到 → 上报缺口，不做任何假设。其他宿主不读档案，按 [lanes-other-hosts.md](lanes-other-hosts.md) 处理。`dial` 记作 `model[a*, b, c]`：该格内这一型号可选的 effort，`*` 标默认，没有 `*` 时以第一个列出的为默认；没有 effort 维度的型号裸写。
 
 **易变状态**（额度余额、时限压力）在开工时口头声明，只对该会话有效，从不写入磁盘。
 

@@ -37,7 +37,7 @@ In a declared orchestrating posture, and only there, whether the architect may e
 
 The repo's path mapping lives in its AGENTS.md or equivalent. An unclear class is a deliverable.
 
-**Same-model dispatch** is a dial of the claude lane: the model is pinned to the session model. The repo's AGENTS.md names the artifact class it serves. Only a worker takes it; its route is tier `same-model` with basis kind `same-model`, and the ref names that artifact class. Cursor: `generalPurpose` with no `model` (inherit). Claude Code: a `worker-*` agent with per-dispatch `model` set to the session model.
+**Same-model dispatch** is a dial of the claude lane: the model is pinned to the session model. The repo's AGENTS.md names the artifact class it serves. Only a worker takes it; its route is tier `same-model` with basis kind `same-model`, and the ref names that artifact class. Claude Code: a `worker-*` agent with per-dispatch `model` set to the session model.
 
 ## Roles and tiers
 
@@ -57,7 +57,6 @@ A lane answers how a vendor is reached; roles and tiers answer what is dispatche
 
 | Lane | Mechanism |
 |---|---|
-| grok lane | the Grok family through the grok runner (Claude Code) or a pinned dispatch (Cursor) |
 | codex lane | the GPT family through the codex runner; model and effort selectable from its whitelist |
 | claude lane | Claude subagents, one agent file per (role, effort): effort comes only from that file, the per-dispatch `model` picks the fill. No external CLI. From a Claude main agent disclose: same family (no cross-vendor review), shared Anthropic quota |
 | handoff lane | the user carries a spec file to a harness of their own; see [handoff-lane.md](handoff-lane.md) |
@@ -68,10 +67,9 @@ Identify the harness by the host you run in and its tools' parameter structure, 
 
 - In Claude Code, before the first claude-lane dispatch: [lanes-claude-code.md](lanes-claude-code.md)
 - Before the first runner run: [runners.md](runners.md)
-- In Cursor, before the first dispatch: [lanes-cursor.md](lanes-cursor.md)
-- In any other host, before the first dispatch: [lanes-other-hosts.md](lanes-other-hosts.md). Another host is one that loads this skill and is neither Claude Code nor Cursor, including one that imports Claude Code settings or plugins but runs differently.
+- In any other host, before the first dispatch: [lanes-other-hosts.md](lanes-other-hosts.md). Another host is one that loads this skill and is not Claude Code, including one that imports Claude Code settings or plugins but runs differently.
 
-Two executor-side contracts: [lane-preamble.md](lane-preamble.md) for a worker, [lane-preamble-report.md](lane-preamble-report.md) for an explorer or advisor. Runners prepend the one `mode` names; a Cursor or other-host dispatch points at the one its role needs. Restate neither.
+Two executor-side contracts: [lane-preamble.md](lane-preamble.md) for a worker, [lane-preamble-report.md](lane-preamble-report.md) for an explorer or advisor. Runners prepend the one `mode` names; an other-host dispatch points at the one its role needs. Restate neither.
 
 ## Routing — two stages
 
@@ -102,7 +100,7 @@ For example, `Route: role=explorer tier=mainstay dial=haiku-5-5[medium]`, or `Ro
 
 **Stage 2 — choosing inside the cell.** The first candidate is the default, at its `*` dial absent declarations. Pick another when the task falls on a specialty the profile declares for it (price counts). Equal fits and replacements follow the profile's lane order. In any other host, [lanes-other-hosts.md](lanes-other-hosts.md) replaces this stage.
 
-**Re-routing.** An unavailable or timed-out candidate (whole lane, single candidate, or codex runner start failure) hands its contract unchanged to another in the cell, in the profile's lane order, disclosed; not a capability failure. Both CLI lanes down → the claude lane, stating any lost cross-vendor review. Availability is decided by dispatch, not probes. In any other host, re-routing follows [lanes-other-hosts.md](lanes-other-hosts.md).
+**Re-routing.** An unavailable or timed-out candidate (whole lane, single candidate, or codex runner start failure) hands its contract unchanged to another in the cell, in the profile's lane order, disclosed; not a capability failure. The codex lane down → the claude lane, stating any lost cross-vendor review. Availability is decided by dispatch, not probes. In any other host, re-routing follows [lanes-other-hosts.md](lanes-other-hosts.md).
 
 **Escalation — the ladder.** R1: a failed acceptance gets a rework ticket, same dial, in the same session while its reuse window and rework limit hold; a contract gap gets a corrected contract on the same terms; past the window or the limit, see "Session reuse". Without a declared orchestrating posture, a local defect whose context is already in the main thread (a type error, a symbol, a line of text) may instead be repaired by the main agent as a new unit, with its judgment line; under that posture the repair goes to a worker. A defect that needs the lane's context or a wider scope still gets the rework ticket. Finishing a runner contract yourself follows the receipt gate's re-route path: delete the pending contract, tell the user, and run that contract's Verification yourself; a correctness-critical repair gets Tier 3 acceptance. R2: the rework ticket fails too, cause capability → a capability failure: raise to the next tier (`mainstay` → `crux` → `rescue` → user), fresh session, takeover contract (original contract, prior report, receipt). Pick its model by the task, not below the failed model in the profile's ranking unless no other candidate exists; the same model must raise effort; effort names never compare across models. R3: a model is raised at most once, counted by full model id. R4: a major execution problem (repeated tool failures, runaway, a reserved item touched) may skip the rework ticket, counting as a capability failure (next tier). Environment problems and contract gaps are not failures. A task started in `crux` reaches `rescue` after one failure there; a `rescue` failure goes to the user. In any other host, R2's model choice and R3's count follow [lanes-other-hosts.md](lanes-other-hosts.md).
 
@@ -110,7 +108,7 @@ For example, `Route: role=explorer tier=mainstay dial=haiku-5-5[medium]`, or `Ro
 
 Stage 2 inputs enter only as declarations.
 
-**Persistent judgments.** The **fill table**, (role, tier) → candidate lanes and dials, and specialty notes live in [routing-profile.md](routing-profile.md), the user's routing profile shipped with this skill. In Claude Code and Cursor, read it before the first model assignment, again when it changes or slides out of context; unreadable → report the gap, assume nothing. Any other host does not read it and follows [lanes-other-hosts.md](lanes-other-hosts.md). A `dial` is written `model[a*, b, c]`: that model's efforts available in the cell, `*` the default, else the first listed; a model without an effort dimension is written bare.
+**Persistent judgments.** The **fill table**, (role, tier) → candidate lanes and dials, and specialty notes live in [routing-profile.md](routing-profile.md), the user's routing profile shipped with this skill. In Claude Code, read it before the first model assignment, again when it changes or slides out of context; unreadable → report the gap, assume nothing. Any other host does not read it and follows [lanes-other-hosts.md](lanes-other-hosts.md). A `dial` is written `model[a*, b, c]`: that model's efforts available in the cell, `*` the default, else the first listed; a model without an effort dimension is written bare.
 
 **Volatile state** (quota balance, deadline pressure) is declared verbally at kickoff, holds for that session only, never written to disk.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline batch scheduler tests with two stub lane runners."""
+"""Offline batch scheduler tests with a stub Codex runner."""
 import hashlib
 import json
 import os
@@ -97,8 +97,7 @@ class Batch:
             assert original in source
             source = source.replace(original, "const HEARTBEAT_MS = 100;")
         self.scheduler.write_text(source, encoding="utf-8")
-        for lane in ("codex", "grok"):
-            (self.root / f"run-{lane}.mjs").write_text(STUB, encoding="utf-8")
+        (self.root / "run-codex.mjs").write_text(STUB, encoding="utf-8")
         self.contracts = []
         self.wide_checks = []
         self.process = None
@@ -176,7 +175,7 @@ def batch(fast_heartbeat=False):
 
 def case_schedule():
     with batch() as fixture:
-        fixture.contract("dependent", runner="grok", needs=["first", "second"])
+        fixture.contract("dependent", needs=["first", "second"])
         for id_ in ("first", "second", "third"):
             fixture.contract(id_, hold=True)
         fixture.start()
@@ -196,7 +195,7 @@ def case_schedule():
             if item["event"] == "start":
                 if id_ == "dependent":
                     assert {"first", "second"} <= finished, item
-                    assert item["runner"] == "run-grok", item
+                    assert item["runner"] == "run-codex", item
                 running.add(id_)
                 peak = max(peak, len(running))
             else:
@@ -225,6 +224,19 @@ def case_invalid(kind):
         if kind == "covers_isolated":
             assert "covers isolated contract a" in result["reason"], result
         assert [row["id"] for row in result["contracts"]] == ["a", "b"], result
+        assert not (fixture.cwd / ".fable-advisor/running").exists()
+
+
+def case_removed_runner_is_invalid():
+    with batch() as fixture:
+        invalid_runner = "grok"
+        (fixture.root / f"run-{invalid_runner}.mjs").write_text(STUB, encoding="utf-8")
+        fixture.contract("valid")
+        fixture.contract("removed", runner=invalid_runner)
+        fixture.start()
+        receipt = fixture.finish("batch_invalid")
+        assert receipt["reason"] == f"removed: invalid runner: {invalid_runner}; runner must be codex", receipt
+        assert not fixture.events()
         assert not (fixture.cwd / ".fable-advisor/running").exists()
 
 
@@ -417,6 +429,7 @@ if __name__ == "__main__":
     print("PASS dependency order, runner routing and default concurrency cap")
     for kind in ("cycle", "overlap", "unknown", "runner", "missing", "covers", "covers_isolated", "limit"):
         case_invalid(kind)
+    case_removed_runner_is_invalid()
     print("PASS pre-launch validation")
     case_failure()
     print("PASS failure propagation and independent continuation")

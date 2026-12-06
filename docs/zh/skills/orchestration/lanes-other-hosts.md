@@ -1,6 +1,6 @@
 # 其他宿主中的各车道 —— 宿主自己的入口
 
-在其他宿主中第一次派发之前阅读本文。其他宿主指加载本技能、但既不是 Claude Code 也不是 Cursor 的宿主，包括导入 Claude Code 设置或插件、自身运行方式不同的宿主。[SKILL.md](SKILL.md) 中的角色、档位、升级梯、交付契约与核验照常适用。下列规则只替代 SKILL.md 中依赖路由档案的部分。
+在其他宿主中第一次派发之前阅读本文。其他宿主指加载本技能、但不是 Claude Code 的宿主，包括导入 Claude Code 设置或插件、自身运行方式不同的宿主。[SKILL.md](SKILL.md) 中的角色、档位、升级梯、交付契约与核验照常适用。下列规则只替代 SKILL.md 中依赖路由档案的部分。
 
 宿主不执行插件的 `SessionStart` 钩子时，加载本技能后先读 [delegation-card.md](delegation-card.md)：逐单元判断、委派默认、`explorer` 判据与决策类型门清单都在其中。
 

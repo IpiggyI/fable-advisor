@@ -1,10 +1,10 @@
-# runner —— codex lane 与 grok lane
+# runner —— codex lane 与批次调度器
 
-第一次运行 runner 之前阅读本文。主代理通过确定性 runner 直接驱动两个 CLI 生产者。`grok lane` 需要 [Grok CLI](https://x.ai/cli)；`codex lane` 需要 codex CLI 与 Node。两条 CLI 车道流程相同；以 codex 演练为典范，grok 的差异紧随其后。两条 runner 默认服务 `worker` 角色，并在 report mode 下服务只读角色（见下文「报告模式」）。
+第一次运行 runner 之前阅读本文。主代理通过确定性 runner 直接驱动 codex CLI。`codex lane` 需要 codex CLI 与 Node。runner 默认服务 `worker` 角色，并在 report mode 下服务只读角色（见下文「报告模式」）。
 
 ## 0. 路由与前言到达每一条车道
 
-两条 runner 都读取其 `mode` 所点名的前言——`implement` 用 `lane-preamble.md`，`report` 用 `lane-preamble-report.md`（相对它们自己的目录 `<plugin-root>/scripts/` 解析）——并将其原文前置到车道提示，排在五个部分之前。当前模式所需的前言缺失会使 runner 在拉起任何东西之前以非零退出——执行侧契约从不被静默丢掉。runner 的路由就是它的 spec：键 `role`、`tier` 与 `basis`，拨盘取自 `model` 与 `effort`（第 1 节）。
+runner 读取其 `mode` 所点名的前言——`implement` 用 `lane-preamble.md`，`report` 用 `lane-preamble-report.md`（相对它自己的目录 `<plugin-root>/scripts/` 解析）——并将其原文前置到车道提示，排在五个部分之前。当前模式所需的前言缺失会使 runner 在拉起任何东西之前以非零退出——执行侧契约从不被静默丢掉。runner 的路由就是它的 spec：键 `role`、`tier` 与 `basis`，拨盘取自 `model` 与 `effort`（第 1 节）。
 
 ## 1. 撰写 spec
 
@@ -21,12 +21,12 @@
 }
 ```
 
-路由键在两条 runner 上都必填：
+路由键必填：
 
 - `role` — runner 对照 `mode` 检查它。
 - `tier` — runner 拒绝 `same-model`：同模派发是 `claude lane` 的拨盘。
 - `basis` — `{"kind": …, "ref": …}`，高于 `mainstay` 时必填，在 `mainstay` 可省略，形状与种类由 runner 检查。
-- runner 对照 Claude Code 表与 Cursor 表里该角色、该档位两格的并集检查拨盘（`model` 加 `effort`），因为 runner 在两个宿主上都会运行。codex runner 校验有效拨盘：省略的 `model` 或 `effort` 按下文的省略默认值计。grok runner 要求 `model` 与 `effort` 都显式写出（见「Grok 差异」）。
+- runner 对照 Claude Code 表里该角色、该档位的格检查拨盘（`model` 加 `effort`）。它校验有效拨盘：省略的 `model` 或 `effort` 按下文的省略默认值计。
 
 路由未通过这些校验的 spec，在 CLI 启动之前被拒绝为 `spec_invalid`。校验只查依据存在且格式合规，不查真假。
 
@@ -58,7 +58,7 @@ node "<plugin-root>/scripts/run-codex.mjs" --spec .fable-advisor/pending/<slug>.
 
 完成证据是 pending 文件消失，或 receipt 出现在 `.fable-advisor/receipts/` 下。
 
-runner 工作期间，在 `.fable-advisor/running/<spec_hash>.json` 维护一个运行中标记（runner、pid、spec 路径、开始时间、阶段 `preparing | cli | verifying`、事件数、`session_id`），每 60 秒刷新一次。每次刷新同时向 stderr 写一行进度，例如 `[run-grok] running 4m00s; phase cli; 132 events; last event 0m12s ago`。runner 在它观察到的每条退出路径上都删除该标记；180 秒未刷新的标记属于已死的 runner。在标记仍新鲜的 spec 上启动的 runner 以状态 1 退出，不写 receipt，也不启动 CLI：同一份 spec 同一时间最多只有一个 runner。
+runner 工作期间，在 `.fable-advisor/running/<spec_hash>.json` 维护一个运行中标记（runner、pid、spec 路径、开始时间、阶段 `preparing | cli | verifying`、事件数、`session_id`），每 60 秒刷新一次。每次刷新同时向 stderr 写一行进度，例如 `[run-codex] running 4m00s; phase cli; 132 events; last event 0m12s ago`。runner 在它观察到的每条退出路径上都删除该标记；180 秒未刷新的标记属于已死的 runner。在标记仍新鲜的 spec 上启动的 runner 以状态 1 退出，不写 receipt，也不启动 CLI：同一份 spec 同一时间最多只有一个 runner。
 
 CLI 主进程退出后，runner 停止运行计时器，最多等待两秒来排空后代继承的输出管道。到期后，runner 释放剩余管道、记录诊断，并依据已观察到的退出状态继续核验和生成 receipt。预检、Git 检查和核验命令使用同样的排空期限；仍在运行的核验命令不因此获得总运行时限。
 
@@ -68,7 +68,7 @@ CLI 主进程退出后，runner 停止运行计时器，最多等待两秒来排
 
 CLI 车道运行期间没有传递消息的通道：runner 只交付一次提示词。要在运行中纠偏，用 `kill <pid>` 停止它的 runner，pid 取自运行中标记：这只发送 SIGTERM，中断路径能完整走完；CLI 收到 SIGINT 不退出时，这最多需要七秒。在 Claude Code 中，对 runner 的后台任务调用 `TaskStop` 同样先发 SIGTERM，但随后很快强制结束，可能截断 receipt 的写入。然后删除旧的 pending spec，用 `resume_session_id` 指向那份 `interrupted` receipt 的 session id，排入修正后的契约；车道带着原有上下文继续。
 
-静默截止只看事件是否停止：一条车道持续吐事件却没有进展时，静默截止切不断它；不设 `timeout_sec` 时，也没有别的时钟限制它。长车道在后台运行期间，主代理在做其他工作的间隙检查它：读它最新的一行进度和工作树的改动；这种检查不代替等待 runner 退出。车道可能长时间搜索、分析或跑测试而不改任何文件，所以长时间没有改动本身不算失控；它提示主代理去 CLI 自己的会话记录里读车道最新的输出：grok 车道是 `~/.grok/sessions/<工作目录，URL 编码>/<session id>/events.jsonl`，codex 车道是 `$CODEX_HOME/sessions/<YYYY>/<MM>/<DD>/rollout-<timestamp>-<session id>.jsonl`（`$CODEX_HOME` 默认为 `~/.codex`）。要读的记录是 session id 等于运行中标记里 `session_id` 的那一份。grok 车道的标记从一开始就带着它；codex 车道的标记为 `null`，直到 runner 从 CLI 的事件流里读到 session id 之后的第一次刷新，续跑的 codex 车道从一开始就带着它的 `resume_session_id`。`session_id` 为 `null` 时，主代理不按猜测的记录停止车道。只有那份输出表明车道在原地重复、没有进展时，主代理才按上文用 `kill <pid>` 停止它的 runner。
+静默截止只看事件是否停止：一条车道持续吐事件却没有进展时，静默截止切不断它；不设 `timeout_sec` 时，也没有别的时钟限制它。长车道在后台运行期间，主代理在做其他工作的间隙检查它：读它最新的一行进度和工作树的改动；这种检查不代替等待 runner 退出。车道可能长时间搜索、分析或跑测试而不改任何文件，所以长时间没有改动本身不算失控；它提示主代理去 CLI 自己的会话记录里读车道最新的输出，即 `$CODEX_HOME/sessions/<YYYY>/<MM>/<DD>/rollout-<timestamp>-<session id>.jsonl`（`$CODEX_HOME` 默认为 `~/.codex`）。要读的记录是 session id 等于运行中标记里 `session_id` 的那一份。标记为 `null`，直到 runner 从 CLI 的事件流里读到 session id 之后的第一次刷新；续跑的车道从一开始就带着它的 `resume_session_id`。`session_id` 为 `null` 时，主代理不按猜测的记录停止车道。只有那份输出表明车道在原地重复、没有进展时，主代理才按上文用 `kill <pid>` 停止它的 runner。
 
 ### 经 Bash 等待（仅 Claude Code）
 
@@ -96,7 +96,7 @@ runner 把 receipt 打印到 stdout，并写入 `.fable-advisor/receipts/<spec_h
 - `error_class` — `complete | spec_invalid | codex_unavailable | preparation_stalled | idle_timeout | timeout | interrupted | codex_failed | verification_failed | no_diff | unexpected_diff | empty_report | git_status_failed`。
 - `codex_session_id` — 绑定到所拉起进程的事件流，不受并发会话串扰；在恢复运行上它等于被恢复的 id。
 - `model_requested`、`model_used`、`fallback_reason`（恒为 null）、`resumed_from`（无恢复时为 null）、`end_to_close_ms`（终止事件到进程自然触发 `close` 的时长；未见终止事件或管道被强制释放时为 `null`——这是诊断，不是门禁）、`max_idle_ms`（CLI 流上相邻两个事件之间的最长间隔，从子进程拉起量到最后一个事件；未观察到任何事件时为 null——这是诊断，不是门禁：一次 `idle_timeout` 之后它说明静默截止是不是定得太紧，正常跑完的运行上它显示还剩多少余量）、`idle_timeout_sec` 与 `timeout_sec`（本次实际生效的值；未设绝对上限时 `timeout_sec` 为 null）。三层：`model_requested` 是 spec 请求的值；`model_used` 与 `effort` 是 runner 提交给 CLI 的值；runner 不读取 CLI 运行事件来获知实际执行的配置，因此那一层仍未知——引用 receipt 的 model 或 effort 时，写 "submitted, not observed"。
-- `dirty_baseline` — 开跑前一次 `git status --porcelain` 非空为 `true`，空为 `false`，该次 `git status` 本身失败为 `null`（运行继续）。两种模式、两条 runner 都记录。
+- `dirty_baseline` — 开跑前一次 `git status --porcelain` 非空为 `true`，空为 `false`，该次 `git status` 本身失败为 `null`（运行继续）。两种模式都记录。
 - `role`、`tier` 与 `basis` — spec 提交的路由，原样记录。`lane_finished_at` — CLI 进程退出的时刻，在 runner 跑核验之前记录；它是续用窗口的时间来源（见「返工票」）。
 - `changed_files`，外加每条核验命令的实际 `exit_code`、`output_tail`（合并输出的最后 2,000 个字符）与 `output_log`：相对于 `--cwd` 的路径 `.fable-advisor/receipts/<spec_hash>.verification-<n>.log`，文件里是该命令的完整输出；runner 写不出该文件时为 `null`。
 
@@ -110,6 +110,8 @@ CLI 退出之后，runner 自己跑契约的检查列表 `verification`，receip
 
 CLI 车道验收 = `error_class: complete`、非空 session id、可对照工作树抽查的核验输出，**并且** diff 通过 [SKILL.md](SKILL.md) 中的分层验收。缺失或非 complete 的 receipt 即未完成。第 3 层是 `advisor` 的验收形状；由哪种填充来答，是填充表中 `advisor` 那一行。
 
+SessionStart 钩子删除 `.fable-advisor/` 下超过 7 天的 receipt、核验日志、批次文件和运行中标记；仍在 `.fable-advisor/pending/` 里的 spec，其 receipt 与核验日志保留。要更久保存某份 receipt，把它另存到别处。
+
 把 `.fable-advisor/` 加入目标仓库的 `.gitignore`——receipt 内嵌命令输出。receipt 按 spec 哈希键控，因此带不同 spec 文件的并行 runner 调用不会在 receipt 上碰撞——但在同一工作树上改同一批文件的两个执行者会互相覆盖对方的改动，不同的 pending 文件名不是隔离。一次「挑选更强 diff」的竞速需要每位选手一个隔离工作目录（`git worktree add`），各自持有自己的 pending spec 并收到自己的 receipt，runner 的 `--cwd` 指向该 worktree。同时进行的契约只在满足 SKILL.md「并行」里的四个条件时共用一个工作目录；否则各在自己的工作目录里运行（`git worktree add`），runner 的 `--cwd` 指向其中。共用的工作目录里，`changed_files` 与 `no_diff` 统计其中的全部改动，不只是这条车道的：验收读契约的 Files（按路径限定的 `git diff`，加上 `git status --porcelain -- <Files>` 列出的未跟踪新文件）；共用期间，主代理不在那里提交、暂存或切分支。worktree 的 `.fable-advisor/receipts/` 存着它的 receipt 与核验日志，所以删除 worktree 之前，先把它们另存出来。
 
 ### receipt gate（仅 Claude Code）
@@ -118,13 +120,13 @@ receipt 由机械强制执行：插件 Stop hook（**receipt gate**）在 `.fabl
 
 ## 返工票
 
-返工票是一份新的五部 pending 文件，携带 `resume_session_id` —— 被返工那次运行的 `codex_session_id`（或 `grok_session_id`）。runner 调用 `codex exec resume <id>`（grok：`--resume <id>`），因此车道保留它已经付过的上下文；receipt 记录 `resumed_from`，其 session id 等于被恢复的那个。Objective = 缺陷，Files = 原范围，Verification = 能覆盖失败用例和修复波及范围的最小可运行检查——里面不写修复方案（形态见 [SKILL.md](SKILL.md)）。返工票也失败时，归因决定（SKILL.md「升级」）：契约缺口在修正契约下保留 `resume_session_id`，以返工上限为限（SKILL.md「会话续用」）；能力失败则按 SKILL.md 升级梯升到下一档、新会话——省略 `resume_session_id`，并把原契约、先前车道的报告及其 receipt 交给接管契约。
+返工票是一份新的五部 pending 文件，携带 `resume_session_id` —— 被返工那次运行的 `codex_session_id`。runner 调用 `codex exec resume <id>`，因此车道保留它已经付过的上下文；receipt 记录 `resumed_from`，其 session id 等于被恢复的那个。Objective = 缺陷，Files = 原范围，Verification = 能覆盖失败用例和修复波及范围的最小可运行检查——里面不写修复方案（形态见 [SKILL.md](SKILL.md)）。返工票也失败时，归因决定（SKILL.md「升级」）：契约缺口在修正契约下保留 `resume_session_id`，以返工上限为限（SKILL.md「会话续用」）；能力失败则按 SKILL.md 升级梯升到下一档、新会话——省略 `resume_session_id`，并把原契约、先前车道的报告及其 receipt 交给接管契约。
 
 车道会话的每一次续用都只在该车道的续用窗口之内进行（SKILL.md「会话续用」；取值在路由档案的「会话续用窗口」一节）。这包括返工票、修正契约、被时钟切断后的续跑所带的 `resume_session_id`，以及发给 `claude lane` 子代理的任何 `SendMessage`。窗口从车道上次活动算起。runner 车道取 receipt 的 `lane_finished_at`。绝不用 receipt 的 `finished_at`：它在核验之后才记录。超出窗口或返工上限时，省略 `resume_session_id`，在同一档位、同一拨盘上新开会话，带上缺陷、原契约、上轮报告和 receipt。
 
 ## 报告模式
 
-`mode` 是两条 runner 上的可选键：`implement`（默认，上文所述语义）或 `report`。报告模式把只读角色——`explorer` 或 `advisor`——派到 Grok 或 GPT 家族，且不期望 diff：
+`mode` 是可选键：`implement`（默认，上文所述语义）或 `report`。报告模式把只读角色——`explorer` 或 `advisor`——派到 GPT 家族，且不期望 diff：
 
 - CLI 以只读工具集运行；`files` 是读取范围，可为空；`verification` 可为空。
 - CLI 由报告前言交代，而不是 `worker` 前言。
@@ -137,19 +139,6 @@ receipt 由机械强制执行：插件 Stop hook（**receipt gate**）在 `.fabl
 
 pending/receipt 流程、等待协议和 `resume_session_id` 不变。
 
-## Grok 差异（仅 Claude Code）
-
-`scripts/run-grok.mjs` —— 同一 CLI 契约（`--spec`、`--cwd`），同一前言，同一 pending/receipt 流程，同一 receipt gate，同一等待协议，同一 `mode` 取值。
-
-```bash
-node "<plugin-root>/scripts/run-grok.mjs" --spec .fable-advisor/pending/<slug>.json --cwd "$(pwd)"
-```
-
-- Spec 键：五个部分，加上必填的 `role`、`tier`、`model` 与 `effort`，高于 `mainstay` 时必填的 `basis`，以及可选的 `mode`、`title`、`idle_timeout_sec`、`timeout_sec` 和 `resume_session_id`。
-- `effort` — 必填。runner 无从得知 CLI 自己的默认值，不显式写 `effort` 就无法校验拨盘；省略它的 spec 在 CLI 启动之前被拒绝为 `spec_invalid`。receipt 记录 runner 提交给 CLI 的值，从不是 CLI 实际跑的值。这就是在不换车道的情况下给 grok `worker` 设定拨盘的方式。
-- `model` — 必填，理由相同；省略它的 spec 在 CLI 启动之前被拒绝为 `spec_invalid`。当目录可读时，`model` 还要对照 `grok models` 列出的每一个条目校验。目录不可读不是 `grok_unavailable`：runner 记录一条诊断、跳过目录校验，由真正的运行决定可用性。
-- 错误类镜像 `codex lane`（`grok_unavailable | grok_failed | …`，外加 `no_diff`、`unexpected_diff`、`empty_report` 和 `git_status_failed`）。receipt 携带同样的 `role` / `tier` / `basis` / `lane_finished_at` / `model_requested` / `model_used` / `fallback_reason` / `resumed_from` / `end_to_close_ms` / `max_idle_ms` / `idle_timeout_sec` / `timeout_sec` 字段（`fallback_reason` 恒为 null：两条 runner 都不换型号），并额外记录 grok 结束事件中的 `usage` 与 `total_cost_usd`。`grok_session_id` 由 runner 注入（`--session-id`），而非从流中嗅探。
-
 ## 批次调度器
 
 同一批里有两份以上 runner 契约时，主代理可以把它们交给 `scripts/run-batch.mjs`（**批次调度器**，`batch scheduler`），不必把每个 runner 各作为一次后台调用启动；这样主会话只在调度器退出时被唤醒一次。一份契约在它需要的契约都拿到 `complete` receipt 后启动；调度器限制同时运行的数量，隔离标了隔离的契约，收集 receipt，并跑这一批的宽检查。并行车道仍可以把每个 runner 各作为一次后台调用启动（见「经 Bash 等待」）。只有一份 runner 契约时，直接用对应的 runner 跑。
@@ -160,7 +149,7 @@ node "<plugin-root>/scripts/run-grok.mjs" --spec .fable-advisor/pending/<slug>.j
 node "<plugin-root>/scripts/run-batch.mjs" --batch ".fable-advisor/batches/<批次名>.json" --cwd "$(pwd)"
 ```
 
-调度器为每份契约调用 `run-codex.mjs` 或 `run-grok.mjs`，参数为 `--spec` 与 `--cwd`；所有契约和宽检查都结束后，调度器退出一次。
+调度器为每份契约调用 `run-codex.mjs`，参数为 `--spec` 与 `--cwd`；所有契约和宽检查都结束后，调度器退出一次。
 
 **清单**是 JSON：
 
@@ -168,7 +157,7 @@ node "<plugin-root>/scripts/run-batch.mjs" --batch ".fable-advisor/batches/<批�
 {
   "contracts": [
     {"spec": ".fable-advisor/pending/api.json", "runner": "codex", "needs": [], "isolate": false},
-    {"spec": ".fable-advisor/pending/client.json", "runner": "grok", "needs": [], "isolate": true}
+    {"spec": ".fable-advisor/pending/client.json", "runner": "codex", "needs": [], "isolate": true}
   ],
   "wide_checks": [
     {"name": "full-suite", "command": "npm test", "covers": ["api"]}
@@ -177,7 +166,7 @@ node "<plugin-root>/scripts/run-batch.mjs" --batch ".fable-advisor/batches/<批�
 }
 ```
 
-- `contracts` — 必填。`spec` 是直接位于 `.fable-advisor/pending/` 下的文件，文件名去掉 `.json` 就是契约的 id。`runner` 取 `codex` 或 `grok`。`needs` 列出必须先拿到 `complete` receipt 的 id；没有时写 `[]`。`isolate` 取 `true` 或 `false`，必填。
+- `contracts` — 必填。`spec` 是直接位于 `.fable-advisor/pending/` 下的文件，文件名去掉 `.json` 就是契约的 id。`runner` 取 `codex`。`needs` 列出必须先拿到 `complete` receipt 的 id；没有时写 `[]`。`isolate` 取 `true` 或 `false`，必填。
 - `wide_checks` — 必填；没有时写 `[]`。每项有 `name`（一个普通文件名）、一条 shell `command`，以及它覆盖的 id 列表 `covers`。
 - `max_parallel` — 可选，正整数，默认 2。
 
@@ -205,4 +194,4 @@ node "<plugin-root>/scripts/run-batch.mjs" --batch ".fable-advisor/batches/<批�
 
 ## 派发，而非探测
 
-切勿预先探测 CLI 的认证状态（例如 `grok models` 登录快照之类）：grok CLI 只在真正运行时刷新登录，且用户侧的提供商配置可以完全绕过认证，因此登出快照不是该车道宕机的证据。预检最多可检查安装（`which grok`）。把 spec 路由出去，让 runner 的 receipt 决定——`*_unavailable` 触发 [SKILL.md](SKILL.md) 中的改道规则。
+切勿预先探测 CLI 的认证状态（例如登录状态快照之类）：CLI 可能只在真正运行时刷新登录，且用户侧的提供商配置可以完全绕过认证，因此登出快照不是该车道宕机的证据。预检最多可检查安装（`which codex`）。把 spec 路由出去，让 runner 的 receipt 决定——`*_unavailable` 触发 [SKILL.md](SKILL.md) 中的改道规则。

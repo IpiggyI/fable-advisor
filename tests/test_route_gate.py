@@ -35,11 +35,11 @@ PROFILE = "\n".join([
     "|---|---|---|---|",
     "| explorer | %s | %s | %s |" % (
         cell("haiku-5-5[medium*, high]", "haiku-4-5", "gpt-6-luna[high*, xhigh]"),
-        cell("sonnet-5-5[medium*, high]", "grok-4.7[xhigh]"),
+        "sonnet-5-5[medium*, high]",
         cell("opus-5-5[high*, xhigh]"),
     ),
     "| worker | %s | %s | %s |" % (
-        cell("grok-4.7[high*, xhigh]", "gpt-6.2-sol[high]"),
+        "gpt-6.2-sol[high]",
         cell("opus-5-5[medium*, high]"),
         "opus-5-5[xhigh]",
     ),
@@ -48,12 +48,6 @@ PROFILE = "\n".join([
         cell("opus-5-5[xhigh]", "fable-5-2[high]"),
         "fable-5-2[xhigh]",
     ),
-    "",
-    "## Cursor candidates",
-    "",
-    "| Role | `mainstay` | `crux` | `rescue` |",
-    "|---|---|---|---|",
-    "| explorer | composer-2.5-fast | sonnet-5-5[high] | opus-5-5[xhigh] |",
     "",
 ])
 
@@ -249,9 +243,10 @@ def send_call(to, message, transcript, notify=None, content=None, include_messag
 
 
 def case_parse_profile():
-    """Parser returns claude_code role → tier → sorted dials, and stops before Cursor."""
+    """Parser returns sorted Claude Code dials and stops at the next heading."""
     module = load_hook()
-    table = module.parse_routing_profile(PROFILE)
+    later_section = "\n## Other roles\n\n| explorer | outside-table | outside-table | outside-table |\n"
+    table = module.parse_routing_profile(PROFILE + later_section)
     assert set(table) == {"claude_code"}, table.keys()
     mainstay = table["claude_code"]["explorer"]["mainstay"]
     assert mainstay == [
@@ -261,7 +256,6 @@ def case_parse_profile():
     assert mainstay == sorted(mainstay)
     assert "sonnet-5-5[medium]" in table["claude_code"]["explorer"]["crux"]
     assert "sonnet-5-5[high]" in table["claude_code"]["explorer"]["crux"]
-    assert "composer-2.5-fast" not in json.dumps(table)
     assert module.bare_model_ids(table) == {"haiku-4-5"}
     assert module.normalize_model("claude-haiku-4-5-20251001") == "haiku-4-5"
     assert module.normalize_model("claude-sonnet-4-5-20250929") == "sonnet-4-5"

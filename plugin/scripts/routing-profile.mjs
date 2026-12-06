@@ -48,12 +48,11 @@ export function parseRoutingProfile(markdown) {
   let section = null;
   for (let index = 0; index < lines.length; index += 1) {
     if (lines[index] === "## Tiers and choosing inside a cell") section = "claude_code";
-    else if (lines[index] === "## Cursor candidates") section = "cursor";
     if (lines[index] !== HEADER) continue;
     if (section === null || tables[section]) throw new Error("unexpected or duplicate role table");
     tables[section] = parseTable(lines, index);
   }
-  if (!tables.claude_code || !tables.cursor) throw new Error("missing Claude Code or Cursor role table");
+  if (!tables.claude_code) throw new Error("missing Claude Code role table");
   return tables;
 }
 
@@ -77,9 +76,7 @@ export function validateRoute(role, tier, dial, basis, tables) {
   if (basis !== undefined && !allowed.includes(basis.kind)) {
     return invalid(`basis.kind must be one of: ${allowed.join(", ")}`);
   }
-  const legal = [...new Set([
-    ...tables.claude_code[role][tier], ...tables.cursor[role][tier],
-  ])].sort();
+  const legal = tables.claude_code[role][tier];
   if (!legal.includes(dial)) return invalid(`dial ${dial} is outside ${role}/${tier}; legal dials: ${legal.join(", ")}`);
   return { valid: true, message: null };
 }

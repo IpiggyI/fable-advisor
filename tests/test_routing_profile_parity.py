@@ -41,8 +41,6 @@ CLAUDE_CODE = {
         "mainstay": [
             "gpt-6.2-sol[high]",
             "gpt-6.2-sol[medium]",
-            "grok-4.7[high]",
-            "grok-4.7[xhigh]",
             "sonnet-5-5[high]",
             "sonnet-5-5[xhigh]",
         ],
@@ -83,73 +81,6 @@ CLAUDE_CODE = {
         ],
     },
 }
-
-CURSOR = {
-    "explorer": {
-        "mainstay": [
-            "composer-2.5-fast",
-            "grok-4.7[high]",
-            "grok-4.7[medium]",
-        ],
-        "crux": [
-            "grok-4.7[xhigh]",
-            "sonnet-5-5[high]",
-            "sonnet-5-5[medium]",
-        ],
-        "rescue": [
-            "gpt-6.2-sol[high]",
-            "gpt-6.2-sol[xhigh]",
-            "opus-5-5[high]",
-            "opus-5-5[xhigh]",
-        ],
-    },
-    "worker": {
-        "mainstay": [
-            "gpt-6.2-sol[high]",
-            "gpt-6.2-sol[medium]",
-            "grok-4.7[high]",
-            "grok-4.7[xhigh]",
-            "sonnet-5-5[high]",
-            "sonnet-5-5[xhigh]",
-        ],
-        "crux": [
-            "gpt-6.2-astra[low]",
-            "gpt-6.2-astra[medium]",
-            "gpt-6.2-sol[max]",
-            "gpt-6.2-sol[xhigh]",
-            "opus-5-5[high]",
-            "opus-5-5[medium]",
-        ],
-        "rescue": [
-            "gpt-6.2-astra[high]",
-            "gpt-6.2-astra[xhigh]",
-            "opus-5-5[xhigh]",
-        ],
-    },
-    "advisor": {
-        "mainstay": [
-            "fable-5-2[low]",
-            "fable-5-2[medium]",
-            "gpt-6.2-astra[low]",
-            "gpt-6.2-astra[medium]",
-            "gpt-6.2-sol[high]",
-            "gpt-6.2-sol[medium]",
-            "opus-5-5[high]",
-            "opus-5-5[medium]",
-        ],
-        "crux": [
-            "fable-5-2[high]",
-            "gpt-6.2-astra[high]",
-            "gpt-6.2-sol[xhigh]",
-            "opus-5-5[xhigh]",
-        ],
-        "rescue": [
-            "fable-5-2[xhigh]",
-            "gpt-6.2-astra[xhigh]",
-        ],
-    },
-}
-
 
 def profile_arg():
     if len(sys.argv) > 2:
@@ -215,12 +146,9 @@ def assert_python(table, error):
 def assert_js(table, error):
     if error is not None:
         raise AssertionError(error)
-    if not isinstance(table, dict):
-        raise AssertionError("output is not an object")
-    for key, expected in (("claude_code", CLAUDE_CODE), ("cursor", CURSOR)):
-        if key not in table:
-            raise AssertionError("missing %s" % key)
-        assert_shape(table[key], expected, key)
+    if not isinstance(table, dict) or "claude_code" not in table:
+        raise AssertionError("missing claude_code")
+    assert_shape(table["claude_code"], CLAUDE_CODE, "claude_code")
 
 
 def assert_cell(table, error, section, role, tier, expected):
@@ -263,7 +191,6 @@ def main():
                    lambda: assert_js(js_table, js_error)))
     add_cells(checks, "python claude_code", py_table, py_error, "claude_code", CLAUDE_CODE)
     add_cells(checks, "js claude_code", js_table, js_error, "claude_code", CLAUDE_CODE)
-    add_cells(checks, "js cursor", js_table, js_error, "cursor", CURSOR)
 
     passed = 0
     failed = 0

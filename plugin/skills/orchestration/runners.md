@@ -1,10 +1,10 @@
-# The runners — the codex lane and the grok lane
+# The runners — the codex lane and the batch scheduler
 
-Read this before the first runner run. The main agent drives both CLI producers directly through deterministic runners. The grok lane requires the [Grok CLI](https://x.ai/cli); the codex lane requires the codex CLI and Node. Same flow for both CLI lanes; the codex walkthrough is canonical, the grok deltas follow it. Both runners serve the worker role by default and the read-only roles in report mode (see "Report mode" below).
+Read this before the first runner run. The main agent drives the codex CLI directly through a deterministic runner. The codex lane requires the codex CLI and Node. The runner serves the worker role by default and the read-only roles in report mode (see "Report mode" below).
 
 ## 0. The route and the preamble reach every lane
 
-Both runners read the preamble their `mode` names — `lane-preamble.md` for implement, `lane-preamble-report.md` for report (resolved relative to their own directory, `<plugin-root>/scripts/`) — and prepend it verbatim to the lane prompt, ahead of the five parts. A missing preamble for the current mode makes the runner exit non-zero before spawning anything — the executor-side contract is never silently dropped. A runner's route is its spec: the keys `role`, `tier` and `basis`, with the dial from `model` and `effort` (section 1).
+The runner reads the preamble its `mode` names — `lane-preamble.md` for implement, `lane-preamble-report.md` for report (resolved relative to its own directory, `<plugin-root>/scripts/`) — and prepend it verbatim to the lane prompt, ahead of the five parts. A missing preamble for the current mode makes the runner exit non-zero before spawning anything — the executor-side contract is never silently dropped. A runner's route is its spec: the keys `role`, `tier` and `basis`, with the dial from `model` and `effort` (section 1).
 
 ## 1. Write the spec
 
@@ -21,12 +21,12 @@ Write the five-part spec as JSON to `.fable-advisor/pending/<slug>.json` in the 
 }
 ```
 
-The route keys are required on both runners:
+The route keys are required:
 
 - `role` — the runner checks it against `mode`.
 - `tier` — the runners reject `same-model`: same-model dispatch is a claude-lane dial.
 - `basis` — `{"kind": …, "ref": …}`, required above `mainstay` and optional at it, with its shape and kind checked by the runner.
-- The runner checks the dial, `model` with `effort`, against the union of the Claude Code and Cursor tables' cells for that role and tier, because a runner runs on both hosts. The codex runner checks the effective dial: an omitted `model` or `effort` counts as its omission default below. The grok runner requires both `model` and `effort` (see "Grok deltas").
+- The runner checks the dial, `model` with `effort`, against the Claude Code table's cell for that role and tier. It checks the effective dial: an omitted `model` or `effort` counts as its omission default below.
 
 A spec whose route fails these checks is rejected as `spec_invalid` before the CLI starts. The checks verify that a basis is present and well formed, not that it is true.
 
@@ -58,7 +58,7 @@ The lane is done when the **runner process exits** — not when the event stream
 
 Completion evidence is the pending file disappearing or the receipt appearing under `.fable-advisor/receipts/`.
 
-While it works, the runner keeps a running marker at `.fable-advisor/running/<spec_hash>.json` (runner, pid, spec path, start time, phase `preparing | cli | verifying`, event count, `session_id`) and refreshes it every 60 seconds. Each refresh also writes one progress line to stderr, such as `[run-grok] running 4m00s; phase cli; 132 events; last event 0m12s ago`. The runner deletes the marker on every exit it observes; a marker not refreshed for 180 seconds belongs to a dead runner. A runner started on a spec whose marker is fresh exits with status 1, without a receipt and without starting the CLI: one spec has at most one runner at a time.
+While it works, the runner keeps a running marker at `.fable-advisor/running/<spec_hash>.json` (runner, pid, spec path, start time, phase `preparing | cli | verifying`, event count, `session_id`) and refreshes it every 60 seconds. Each refresh also writes one progress line to stderr, such as `[run-codex] running 4m00s; phase cli; 132 events; last event 0m12s ago`. The runner deletes the marker on every exit it observes; a marker not refreshed for 180 seconds belongs to a dead runner. A runner started on a spec whose marker is fresh exits with status 1, without a receipt and without starting the CLI: one spec has at most one runner at a time.
 
 After the CLI process exits, the runner stops its execution timers and allows up to two seconds for inherited output pipes to drain. It then releases any remaining pipes, records a diagnostic, and continues to verification and the receipt using the observed exit status. Preflight, Git checks, and verification commands use the same drain bound; this does not impose a runtime limit on a verification command that is still running.
 
@@ -68,7 +68,7 @@ Letting the runner finish is always cheaper than killing it. The CLI child is sp
 
 A CLI lane has no channel for a message while it runs: the runner hands the prompt over once. To correct one mid-run, stop its runner with `kill <pid>`, the pid in its running marker: that sends SIGTERM and lets the interrupt path finish, which takes up to seven seconds when the CLI does not exit on SIGINT. In Claude Code, `TaskStop` on the runner's background task also sends SIGTERM but force-kills shortly after, which can cut off the receipt. Then delete the old pending spec and queue the corrected contract with `resume_session_id` set to the `interrupted` receipt's session id; the lane resumes with its context.
 
-The idle deadline detects only silence: a lane that keeps emitting events without making progress is not cut by it, and without `timeout_sec` no other clock caps it. While a long lane runs in the background, the main agent checks it between other work by reading its latest progress line and the working tree's changes; such a check does not replace waiting for the runner's exit. A lane can search, analyse or run tests for a long stretch without changing a file, so a stretch with no change is not by itself a runaway; it prompts the main agent to read the lane's latest output in the CLI's own session record: for the grok lane `~/.grok/sessions/<working directory, URL-encoded>/<session id>/events.jsonl`, for the codex lane `$CODEX_HOME/sessions/<YYYY>/<MM>/<DD>/rollout-<timestamp>-<session id>.jsonl` (`$CODEX_HOME` defaults to `~/.codex`). The record to read is the one whose session id equals the marker's `session_id`. A grok marker carries it from the start; a codex marker carries `null` until the first refresh after the runner reads the id from the CLI's event stream, and a resumed codex lane carries its `resume_session_id` from the start. While `session_id` is `null`, the main agent does not stop the lane based on a guessed record. Only when that output shows the lane repeating itself without progress does the main agent stop its runner with `kill <pid>`, as described above.
+The idle deadline detects only silence: a lane that keeps emitting events without making progress is not cut by it, and without `timeout_sec` no other clock caps it. While a long lane runs in the background, the main agent checks it between other work by reading its latest progress line and the working tree's changes; such a check does not replace waiting for the runner's exit. A lane can search, analyse or run tests for a long stretch without changing a file, so a stretch with no change is not by itself a runaway; it prompts the main agent to read the lane's latest output in the CLI's own session record, `$CODEX_HOME/sessions/<YYYY>/<MM>/<DD>/rollout-<timestamp>-<session id>.jsonl` (`$CODEX_HOME` defaults to `~/.codex`). The record to read is the one whose session id equals the marker's `session_id`. The marker carries `null` until the first refresh after the runner reads the id from the CLI's event stream, and a resumed lane carries its `resume_session_id` from the start. While `session_id` is `null`, the main agent does not stop the lane based on a guessed record. Only when that output shows the lane repeating itself without progress does the main agent stop its runner with `kill <pid>`, as described above.
 
 ### Waiting through Bash (Claude Code only)
 
@@ -96,7 +96,7 @@ The runner prints the receipt to stdout and writes it to `.fable-advisor/receipt
 - `error_class` — `complete | spec_invalid | codex_unavailable | preparation_stalled | idle_timeout | timeout | interrupted | codex_failed | verification_failed | no_diff | unexpected_diff | empty_report | git_status_failed`.
 - `codex_session_id` — bound to the spawned process's event stream, immune to concurrent-session mix-ups; on a resumed run it equals the resumed id.
 - `model_requested`, `model_used`, `fallback_reason` (always null), `resumed_from` (null when none), `end_to_close_ms` (terminal event to natural process close; null when the terminal event was not seen or pipes were forcibly released — a diagnostic, not a gate), `max_idle_ms` (the longest gap between consecutive events on the CLI's stream, measured from child spawn to the last event; null when no event was observed — a diagnostic, not a gate: after an `idle_timeout` it says whether the idle deadline was too tight, on a clean run how much headroom was left), `idle_timeout_sec` and `timeout_sec` (the values actually in force; `timeout_sec` null when the run was uncapped). Three layers: `model_requested` is the value the spec asked for; `model_used` and `effort` are the values the runner submitted to the CLI; the runner does not read the CLI's run events for the configuration it actually executed, so that stays unknown — when you cite a receipt's model or effort, write "submitted, not observed".
-- `dirty_baseline` — `true` when the pre-run `git status --porcelain` was non-empty, `false` when it was empty, `null` when that pre-run `git status` itself failed (the run continues). Recorded in both modes on both runners.
+- `dirty_baseline` — `true` when the pre-run `git status --porcelain` was non-empty, `false` when it was empty, `null` when that pre-run `git status` itself failed (the run continues). Recorded in both modes.
 - `role`, `tier` and `basis` — the route as the spec submitted it. `lane_finished_at` — the time the CLI process exited, recorded before the runner's verification; it is the time source for the reuse window (see "Rework tickets").
 - `changed_files`, plus each verification command's actual `exit_code`, its `output_tail` (the last 2,000 characters of its combined output), and its `output_log`: the path, relative to `--cwd`, of `.fable-advisor/receipts/<spec_hash>.verification-<n>.log`, which holds that command's complete output; `null` when the runner could not write the file.
 
@@ -110,6 +110,8 @@ The runner runs the contract's check list, `verification`, itself after the CLI 
 
 CLI-lane acceptance = `error_class: complete`, a non-null session id, verification output you can spot-check against the working tree, **and** the diff passes the tiered acceptance in [SKILL.md](SKILL.md). A missing or non-complete receipt is not done. Tier 3 is the advisor's acceptance shape; which fill answers it is the fill table's row for the advisor.
 
+The SessionStart hook deletes receipts, verification logs, batch files and running markers under `.fable-advisor/` that are older than 7 days; the receipt and verification logs of a spec still in `.fable-advisor/pending/` stay. Copy a receipt elsewhere to keep it longer.
+
 Add `.fable-advisor/` to the target repo's `.gitignore` — receipts embed command output. Receipts are keyed by spec hash, so parallel runner invocations with distinct spec files don't collide on the receipt — but two executors editing the same files in one working tree overwrite each other's edits, and distinct pending file names are not isolation. A pick-the-stronger-diff race needs one isolated working directory per contestant (`git worktree add`), each holding its own pending spec and receiving its own receipt, with the runner's `--cwd` pointing at that worktree. Contracts that run at the same time share one working directory only under the four conditions in SKILL.md "Parallelism"; otherwise each runs in its own working directory (`git worktree add`), with the runner's `--cwd` pointing into it. In a shared working directory `changed_files` and `no_diff` count every change in it, not only the lane's: acceptance reads the contract's Files (path-scoped `git diff` plus the new untracked files `git status --porcelain -- <Files>` lists), and the main agent does not commit, stage or switch branches there while it is shared. A worktree's `.fable-advisor/receipts/` holds its receipts and verification logs, so save them elsewhere before removing the worktree.
 
 ### The receipt gate (Claude Code only)
@@ -118,13 +120,13 @@ The receipt is mechanically enforced: a plugin Stop hook (the **receipt gate**) 
 
 ## Rework tickets
 
-A rework ticket is a new five-part pending file that carries `resume_session_id` — the `codex_session_id` (or `grok_session_id`) from the run being reworked. The runner invokes `codex exec resume <id>` (grok: `--resume <id>`), so the lane keeps the context it already paid for; the receipt records `resumed_from` and its session id equals the resumed one. Objective = the defect, Files = the original scope, Verification = the smallest runnable check covering the failing cases and the fix's reach — no fix inside (shape in [SKILL.md](SKILL.md)). When the rework ticket also fails, attribution decides (SKILL.md "Escalation"): a contract gap keeps `resume_session_id` under a corrected contract, within the rework limit (SKILL.md "Session reuse"); a capability failure is a raise to the next tier per the SKILL.md ladder, in a fresh session — omit `resume_session_id`, and give the takeover contract the original contract, the prior lane's report, and its receipt.
+A rework ticket is a new five-part pending file that carries `resume_session_id` — the `codex_session_id` from the run being reworked. The runner invokes `codex exec resume <id>`, so the lane keeps the context it already paid for; the receipt records `resumed_from` and its session id equals the resumed one. Objective = the defect, Files = the original scope, Verification = the smallest runnable check covering the failing cases and the fix's reach — no fix inside (shape in [SKILL.md](SKILL.md)). When the rework ticket also fails, attribution decides (SKILL.md "Escalation"): a contract gap keeps `resume_session_id` under a corrected contract, within the rework limit (SKILL.md "Session reuse"); a capability failure is a raise to the next tier per the SKILL.md ladder, in a fresh session — omit `resume_session_id`, and give the takeover contract the original contract, the prior lane's report, and its receipt.
 
 Every reuse of a lane session happens only within the lane's reuse window (SKILL.md "Session reuse"; the values are in the routing profile's "Session reuse windows"). This covers `resume_session_id` on a rework ticket, a corrected contract or a resumption after a clock cut, and any `SendMessage` to a claude-lane subagent. The window counts from the lane's last activity. For a runner lane, that is the receipt's `lane_finished_at`. Never use a receipt's `finished_at`: it is recorded after verification. Past the window or the rework limit, omit `resume_session_id` and dispatch a fresh session at the same tier and dial, carrying the defect, the original contract, the prior report and the receipt.
 
 ## Report mode
 
-`mode` is an optional key on both runners: `implement` (the default, the semantics described above) or `report`. Report mode dispatches the read-only roles — an explorer or an advisor — to the Grok or GPT family without expecting a diff:
+`mode` is an optional key: `implement` (the default, the semantics described above) or `report`. Report mode dispatches the read-only roles — an explorer or an advisor — to the GPT family without expecting a diff:
 
 - The CLI runs with a read-only tool set; `files` is the read scope and may be empty; `verification` may be empty.
 - The CLI is briefed by the report preamble, not the worker preamble.
@@ -137,19 +139,6 @@ Every reuse of a lane session happens only within the lane's reuse window (SKILL
 
 The pending/receipt flow, the wait protocol, and `resume_session_id` are unchanged.
 
-## Grok deltas (Claude Code only)
-
-`scripts/run-grok.mjs` — same CLI contract (`--spec`, `--cwd`), same preamble, same pending/receipt flow, same receipt gate, same wait protocol, same `mode` values.
-
-```bash
-node "<plugin-root>/scripts/run-grok.mjs" --spec .fable-advisor/pending/<slug>.json --cwd "$(pwd)"
-```
-
-- Spec keys: the five parts plus the required `role`, `tier`, `model` and `effort`, `basis` above `mainstay`, and the optional `mode`, `title`, `idle_timeout_sec`, `timeout_sec`, and `resume_session_id` only.
-- `effort` — required. The runner cannot know the CLI's own default, so without an explicit `effort` it could not check the dial; a spec that omits it is rejected as `spec_invalid` before the CLI starts. The receipt records the value the runner submitted to the CLI, never the value the CLI ran with. This is how a grok worker's dial is set without changing lane.
-- `model` — required, for the same reason; a spec that omits it is rejected as `spec_invalid` before the CLI starts. When the catalog is readable, `model` is also validated against every entry `grok models` lists. An unreadable catalog is not `grok_unavailable`: the runner logs a diagnostic, skips the catalog check, and the real run decides availability.
-- Error classes mirror the codex lane's (`grok_unavailable | grok_failed | …`, plus `no_diff`, `unexpected_diff`, `empty_report`, and `git_status_failed`). The receipt carries the same `role` / `tier` / `basis` / `lane_finished_at` / `model_requested` / `model_used` / `fallback_reason` / `resumed_from` / `end_to_close_ms` / `max_idle_ms` / `idle_timeout_sec` / `timeout_sec` fields (`fallback_reason` is always null: neither runner switches models), and additionally records `usage` and `total_cost_usd` from grok's end event. `grok_session_id` is injected by the runner (`--session-id`), not sniffed from the stream.
-
 ## The batch scheduler
 
 When one batch holds two or more runner contracts, the main agent can hand them to `scripts/run-batch.mjs` (the **batch scheduler**) instead of starting each runner as its own background call; the main session then wakes once, when the scheduler exits. The scheduler starts each contract once the contracts it needs have `complete` receipts, caps how many run at once, isolates the contracts marked for it, collects the receipts and runs the batch's wide checks. Starting each runner as its own background call stays valid for parallel lanes (see "Waiting through Bash"). A single runner contract runs through its runner directly.
@@ -160,7 +149,7 @@ Write each contract's spec to `.fable-advisor/pending/<id>.json` as in section 1
 node "<plugin-root>/scripts/run-batch.mjs" --batch ".fable-advisor/batches/<batch name>.json" --cwd "$(pwd)"
 ```
 
-The scheduler calls `run-codex.mjs` or `run-grok.mjs` with `--spec` and `--cwd` for each contract, and exits once, after every contract and wide check has finished.
+The scheduler calls `run-codex.mjs` with `--spec` and `--cwd` for each contract, and exits once, after every contract and wide check has finished.
 
 **The manifest** is JSON:
 
@@ -168,7 +157,7 @@ The scheduler calls `run-codex.mjs` or `run-grok.mjs` with `--spec` and `--cwd` 
 {
   "contracts": [
     {"spec": ".fable-advisor/pending/api.json", "runner": "codex", "needs": [], "isolate": false},
-    {"spec": ".fable-advisor/pending/client.json", "runner": "grok", "needs": [], "isolate": true}
+    {"spec": ".fable-advisor/pending/client.json", "runner": "codex", "needs": [], "isolate": true}
   ],
   "wide_checks": [
     {"name": "full-suite", "command": "npm test", "covers": ["api"]}
@@ -177,7 +166,7 @@ The scheduler calls `run-codex.mjs` or `run-grok.mjs` with `--spec` and `--cwd` 
 }
 ```
 
-- `contracts` — required. `spec` is a file directly in `.fable-advisor/pending/`, and its basename without `.json` is the contract's id. `runner` is `codex` or `grok`. `needs` lists the ids that must have `complete` receipts first; `[]` for none. `isolate` is `true` or `false`, and is required.
+- `contracts` — required. `spec` is a file directly in `.fable-advisor/pending/`, and its basename without `.json` is the contract's id. `runner` is `codex`. `needs` lists the ids that must have `complete` receipts first; `[]` for none. `isolate` is `true` or `false`, and is required.
 - `wide_checks` — required; `[]` for none. Each entry has a `name` (a plain file name), a shell `command` and the ids it `covers`.
 - `max_parallel` — optional positive integer, default 2.
 
@@ -205,4 +194,4 @@ The exit code is 0 only when every contract is `complete` and every wide check `
 
 ## Dispatch, not probes
 
-Never pre-probe a CLI's auth state (a `grok models` login snapshot or the like): the grok CLI refreshes its login only during a real run, and a user-side provider config can bypass auth entirely, so a logged-out snapshot is not evidence that the lane is down. The most a pre-flight may check is installation (`which grok`). Route the spec and let the runner's receipt decide — `*_unavailable` triggers the re-routing rule in [SKILL.md](SKILL.md).
+Never pre-probe a CLI's auth state (a login-status snapshot or the like): a CLI may refresh its login only during a real run, and a user-side provider config can bypass auth entirely, so a logged-out snapshot is not evidence that the lane is down. The most a pre-flight may check is installation (`which codex`). Route the spec and let the runner's receipt decide — `*_unavailable` triggers the re-routing rule in [SKILL.md](SKILL.md).

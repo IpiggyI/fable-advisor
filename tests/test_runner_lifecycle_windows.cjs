@@ -16,7 +16,7 @@ fs.writeFileSync(preload, `
 const cp = require('node:child_process');
 const real = cp.spawn;
 cp.spawn = (cmd, args, opts) => {
-  if (['codex', 'grok', 'git'].includes(cmd) ||
+  if (['codex', 'git'].includes(cmd) ||
       (cmd === 'taskkill' && process.env.KILL_MODE === 'hang')) {
     return real(process.execPath, [process.env.FIXTURE, cmd, ...args], opts);
   }
@@ -29,7 +29,6 @@ const fs = require('node:fs');
 const {spawn} = require('node:child_process');
 const args = process.argv.slice(3), cmd = process.argv[2];
 if (cmd === 'git' || args.includes('--version')) process.exit(0);
-if (args.includes('models')) { console.log('* grok-test (default)'); process.exit(0); }
 if (cmd === 'taskkill') {
   fs.appendFileSync(process.env.PIDS, process.pid + '\\n');
   setInterval(() => {}, 1000);
@@ -40,39 +39,34 @@ if (cmd === 'taskkill') {
   });
   child.unref();
   fs.appendFileSync(process.env.PIDS, process.pid + '\\n' + child.pid + '\\n');
-  if (cmd === 'codex') {
-    console.log(JSON.stringify({type:'thread.started', thread_id:'native-session'}));
-    console.log(JSON.stringify({type:'item.completed', item:{type:'agent_message', text:'x'.repeat(262144)}}));
-    console.log(JSON.stringify({type:'turn.completed'}));
-  } else {
-    console.log(JSON.stringify({type:'text', data:'x'.repeat(262144)}));
-    console.log(JSON.stringify({type:'end', stopReason:'done'}));
-  }
+  console.log(JSON.stringify({type:'thread.started', thread_id:'native-session'}));
+  console.log(JSON.stringify({type:'item.completed', item:{type:'agent_message', text:'x'.repeat(262144)}}));
+  console.log(JSON.stringify({type:'turn.completed'}));
   if (process.env.KILL_MODE) setInterval(() => {}, 1000);
   else process.stdout.write('', () => process.exit(0));
 }
 `);
-async function run(binary, killMode) {
-  const dir = path.join(tmp, binary + '-' + (killMode || 'exit'));
+async function run(killMode) {
+  const dir = path.join(tmp, 'codex-' + (killMode || 'exit'));
   const scripts = path.join(dir, 'plugin', 'scripts');
   const preambles = path.join(dir, 'plugin', 'skills', 'orchestration');
   const cwd = path.join(dir, 'work');
   for (const folder of [scripts, preambles, cwd]) fs.mkdirSync(folder, {recursive: true});
-  const runner = path.join(scripts, 'run-' + binary + '.mjs');
-  fs.copyFileSync(path.join(root, 'plugin', 'scripts', 'run-' + binary + '.mjs'), runner);
+  const runner = path.join(scripts, 'run-codex.mjs');
+  fs.copyFileSync(path.join(root, 'plugin', 'scripts', 'run-codex.mjs'), runner);
   fs.copyFileSync(path.join(root, 'plugin', 'scripts', 'routing-profile.mjs'), path.join(scripts, 'routing-profile.mjs'));
-  const cell = 'gpt-6.2-sol[max] › grok-test[high]';
+  const cell = 'gpt-6.2-sol[max]';
   const table = '| Role | `mainstay` | `crux` | `rescue` |\n|---|---|---|---|\n' +
     ['explorer', 'worker', 'advisor'].map(role => `| ${role} | ${cell} | ${cell} | ${cell} |\n`).join('');
-  fs.writeFileSync(path.join(preambles, 'routing-profile.md'), '## Tiers and choosing inside a cell\n\n' + table + '\n## Cursor candidates\n\n' + table);
+  fs.writeFileSync(path.join(preambles, 'routing-profile.md'), '## Tiers and choosing inside a cell\n\n' + table);
   fs.writeFileSync(path.join(preambles, 'lane-preamble.md'), 'Fixture preamble');
   fs.writeFileSync(path.join(preambles, 'lane-preamble-report.md'), 'Fixture report preamble');
   const specPath = path.join(cwd, '.fable-advisor', 'pending', 'job.json');
   fs.mkdirSync(path.dirname(specPath), {recursive:true});
   fs.writeFileSync(specPath, JSON.stringify({
     objective:'native pipes', files:[], interfaces:'none', constraints:'none',
-    role:'explorer', tier:'mainstay', effort:binary === 'codex' ? 'max' : 'high',
-    mode:'report', verification:[], model:binary === 'codex' ? 'gpt-6.2-sol' : 'grok-test',
+    role:'explorer', tier:'mainstay', effort:'max',
+    mode:'report', verification:[], model:'gpt-6.2-sol',
     ...(killMode ? {timeout_sec:0.3} : {}),
   }));
   const pids = path.join(dir, 'pids');
@@ -92,7 +86,7 @@ async function run(binary, killMode) {
     const receipt = JSON.parse(stdout);
     assert.equal(code, killMode ? 1 : 0, stderr);
     assert.equal(receipt.error_class, killMode ? 'timeout' : 'complete', stderr);
-    if (binary === 'codex') assert.equal(receipt.model_used, 'gpt-6.2-sol');
+    assert.equal(receipt.model_used, 'gpt-6.2-sol');
     assert(elapsed < 6500, elapsed);
     assert.equal(receipt.report, 'x'.repeat(262144));
     const receiptDir = path.join(cwd, '.fable-advisor', 'receipts');
@@ -110,7 +104,7 @@ async function run(binary, killMode) {
       const descendant = Number(fs.readFileSync(pids, 'utf8').trim().split(/\s+/)[1]);
       process.kill(descendant, 0);
     }
-    console.log('PASS native Windows ' + binary + ' ' + (killMode || 'inherited') +
+    console.log('PASS native Windows codex ' + (killMode || 'inherited') +
       ' ' + elapsed + 'ms');
   } finally {
     clearTimeout(timer);
@@ -123,11 +117,9 @@ async function run(binary, killMode) {
 }
 (async () => {
   try {
-    for (const binary of ['codex','grok']) {
-      await run(binary, '');
-      await run(binary, 'timeout');
-      await run(binary, 'hang');
-    }
+    await run('');
+    await run('timeout');
+    await run('hang');
   } finally {
     fs.rmSync(tmp, {recursive:true, force:true});
   }

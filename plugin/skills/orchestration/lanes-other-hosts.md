@@ -1,6 +1,6 @@
 # The lanes in other hosts — the host's own entrances
 
-Read this before the first dispatch in another host: one that loads this skill and is neither Claude Code nor Cursor, including one that imports Claude Code settings or plugins but runs differently. Roles, tiers, the ladder, the delivery contract and verification in [SKILL.md](SKILL.md) apply as usual. The rules below replace only the parts of SKILL.md that depend on the routing profile.
+Read this before the first dispatch in another host: one that loads this skill and is not Claude Code, including one that imports Claude Code settings or plugins but runs differently. Roles, tiers, the ladder, the delivery contract and verification in [SKILL.md](SKILL.md) apply as usual. The rules below replace only the parts of SKILL.md that depend on the routing profile.
 
 When the host does not run the plugin's `SessionStart` hook, read [delegation-card.md](delegation-card.md) first after loading this skill: it holds the per-unit judgment, the delegation defaults, the `explorer` criteria and the decision-type gate list.
 

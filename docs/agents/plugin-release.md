@@ -48,19 +48,9 @@ CMD refuses a WSL UNC path as its working directory — change to a Windows driv
 cd /mnt/c && cmd.exe /c "claude plugin marketplace update fable-advisor && claude plugin update fable-advisor@fable-advisor"
 ```
 
-## 5. Run the companion installer
+## 5. Restart and spot-check
 
-From the checkout:
-
-```bash
-python3 scripts/install-user-level.py --home ~ --home /mnt/c/Users/Shy
-```
-
-`--check` is what the drift test runs.
-
-## 6. Restart and spot-check
-
-Both CLIs report "Restart to apply changes" — running Claude Code / Cursor sessions keep the old version until restarted. Cursor consumes the same installed plugin through its Claude-plugin compatibility paths (see ADR 0010), so one update serves both harnesses per side.
+Both sides report "Restart to apply changes" — running Claude Code sessions keep the old version until restarted.
 
 Optional spot-check that the new content actually landed — a version directory existing does not prove its content:
 

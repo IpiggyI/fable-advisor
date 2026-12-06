@@ -14,26 +14,20 @@ from test_runner_contract import (
 )
 
 
-def case_inherited_pipes(binary, mode="inherited"):
+def case_inherited_pipes(mode="inherited"):
     with tempfile.TemporaryDirectory() as tmp:
         bin_dir = Path(tmp) / "bin"
         bin_dir.mkdir()
         fake_git(bin_dir)
-        write_executable(bin_dir, binary, '''#!/usr/bin/env python3
+        write_executable(bin_dir, "codex", '''#!/usr/bin/env python3
 import json, os, signal, subprocess, sys, time
 from pathlib import Path
 args = sys.argv[1:]
 if args == ["--version"]:
     raise SystemExit(0)
-if args == ["models"]:
-    print("* grok-test (default)")
-    raise SystemExit(0)
-codex = "exec" in args
-if codex:
-    sys.stdin.read()
+sys.stdin.read()
 mode = os.environ["PIPE_MODE"]
-late = ({"type": "item.completed", "item": {"type": "agent_message", "text": "tail report"}}
-        if codex else {"type": "text", "data": "tail report"})
+late = {"type": "item.completed", "item": {"type": "agent_message", "text": "tail report"}}
 child_code = ("import time; time.sleep(0.2); print(%r, flush=True)" % json.dumps(late)
               if mode == "drain" else "import time; time.sleep(60)")
 descendant = subprocess.Popen(
@@ -46,11 +40,8 @@ Path(os.environ["PIDS"]).write_text(json.dumps([os.getpid(), descendant.pid]))
 if mode == "kill_failed":
     time.sleep(60)
     raise SystemExit(0)
-if codex:
-    print(json.dumps({"type": "thread.started", "thread_id": "pipe-session"}))
-    print(json.dumps({"type": "turn.completed"}))
-else:
-    print(json.dumps({"type": "end", "stopReason": "done"}))
+print(json.dumps({"type": "thread.started", "thread_id": "pipe-session"}))
+print(json.dumps({"type": "turn.completed"}))
 sys.stdout.flush()
 if mode == "interrupt":
     os.kill(os.getppid(), signal.SIGTERM)
@@ -58,15 +49,14 @@ if mode in ("timeout", "idle", "interrupt"):
     time.sleep(60)
 raise SystemExit(7 if mode == "nonzero" else 0)
 ''')
-        runner = copy_runner(tmp, "run-%s.mjs" % binary)
+        runner = copy_runner(tmp, "run-codex.mjs")
         env_extra = {"PIDS": str(Path(tmp) / "pids.json"), "PIPE_MODE": mode}
         if mode == "kill_failed":
             preload = Path(tmp) / "kill-failed.cjs"
             preload.write_text("process.kill = () => true;\n", encoding="utf-8")
             env_extra["NODE_OPTIONS"] = "--require=" + str(preload)
-            timer = "SESSION_TIMEOUT_MS" if binary == "codex" else "PREPARATION_TIMEOUT_MS"
             runner.write_text(runner.read_text().replace(
-                "const %s = 30_000;" % timer, "const %s = 100;" % timer,
+                "const SESSION_TIMEOUT_MS = 30_000;", "const SESSION_TIMEOUT_MS = 100;",
             ))
         cwd = Path(tmp) / "work"
         cwd.mkdir()
@@ -76,9 +66,7 @@ raise SystemExit(7 if mode == "nonzero" else 0)
             result, receipt = run_runner(
                 runner, cwd,
                 base_spec(
-                    **({"effort": "high"} if binary == "grok" else {}),
-                    model=("gpt-6.2-astra" if mode == "kill_failed" else "gpt-6.2-sol")
-                    if binary == "codex" else "grok-test",
+                    model="gpt-6.2-astra" if mode == "kill_failed" else "gpt-6.2-sol",
                     **({"timeout_sec": 0.3} if mode == "timeout" else {}),
                     **({"idle_timeout_sec": 0.3} if mode == "idle" else {}),
                     **({"timeout_sec": 0.5, "idle_timeout_sec": 0.3}
@@ -92,14 +80,13 @@ raise SystemExit(7 if mode == "nonzero" else 0)
             elapsed = time.monotonic() - started
             expected = {
                 "timeout": "timeout", "idle": "idle_timeout", "interrupt": "interrupted",
-                "nonzero": binary + "_failed", "kill_failed": "preparation_stalled",
+                "nonzero": "codex_failed", "kill_failed": "preparation_stalled",
             }.get(mode, "complete")
             assert (result.returncode == 0) == (expected == "complete"), (result.stderr, receipt)
             assert receipt["error_class"] == expected, receipt
-            if binary == "codex":
-                assert receipt["model_used"] == (
-                    "gpt-6.2-astra" if mode == "kill_failed" else "gpt-6.2-sol"
-                ), receipt
+            assert receipt["model_used"] == (
+                "gpt-6.2-astra" if mode == "kill_failed" else "gpt-6.2-sol"
+            ), receipt
             if mode == "nonzero":
                 assert receipt["exit_status"] == 7, receipt
             elif expected == "complete":
@@ -126,12 +113,12 @@ raise SystemExit(7 if mode == "nonzero" else 0)
             assert len(receipts) == 1 and json.loads(receipts[0].read_text()) == receipt
             assert list((cwd / ".fable-advisor/running").glob("*")) == []
             print("PASS pipes: %s %s completed in %.2fs" % (
-                binary, mode, elapsed,
+                "codex", mode, elapsed,
             ))
         except subprocess.TimeoutExpired:
             parent, descendant = json.loads(pids_path.read_text())
             print("OBSERVED %s %s: parent_alive=%s descendant_alive=%s" % (
-                binary, mode, process_is_running(parent), process_is_running(descendant),
+                "codex", mode, process_is_running(parent), process_is_running(descendant),
             ))
             raise
         finally:
@@ -141,7 +128,7 @@ raise SystemExit(7 if mode == "nonzero" else 0)
                         os.kill(pid, signal.SIGKILL)
 
 
-def case_auxiliary_pipes(binary, stage):
+def case_auxiliary_pipes(stage):
     with tempfile.TemporaryDirectory() as tmp:
         bin_dir = Path(tmp) / "bin"
         bin_dir.mkdir()
@@ -149,7 +136,7 @@ def case_auxiliary_pipes(binary, stage):
 import json, os, subprocess, sys
 from pathlib import Path
 name = Path(sys.argv[0]).name
-preflight = sys.argv[1:] in (["--version"], ["models"])
+preflight = sys.argv[1:] == ["--version"]
 if (os.environ["STAGE"] == "preflight" and preflight) or name == os.environ["STAGE"]:
     child = subprocess.Popen(
         [sys.executable, "-c", "import time; time.sleep(60)"],
@@ -158,7 +145,7 @@ if (os.environ["STAGE"] == "preflight" and preflight) or name == os.environ["STA
     with open(os.environ["PIDS"], "a") as handle:
         handle.write(str(child.pid) + "\\n")
 if preflight:
-    print("* grok-test (default)")
+    raise SystemExit(0)
 elif name == "verify":
     print("verification output")
     raise SystemExit(17)
@@ -166,12 +153,10 @@ elif name == "codex":
     sys.stdin.read()
     print(json.dumps({"type": "thread.started", "thread_id": "aux-session"}))
     print(json.dumps({"type": "turn.completed"}))
-elif name == "grok":
-    print(json.dumps({"type": "end", "stopReason": "done"}))
 '''
-        for name in (binary, "git", "verify"):
+        for name in ("codex", "git", "verify"):
             write_executable(bin_dir, name, fixture)
-        runner = copy_runner(tmp, "run-%s.mjs" % binary)
+        runner = copy_runner(tmp, "run-codex.mjs")
         cwd = Path(tmp) / "work"
         cwd.mkdir()
         pids_path = Path(tmp) / "pids"
@@ -191,7 +176,7 @@ elif name == "grok":
                 assert "verification output" in receipt["verification"][0]["output_tail"]
             assert pids_path.exists()
             assert all(process_is_running(int(pid)) for pid in pids_path.read_text().split())
-            print("PASS auxiliary pipes: %s %s" % (binary, stage))
+            print("PASS auxiliary pipes: %s %s" % ("codex", stage))
         finally:
             if pids_path.exists():
                 for pid in map(int, pids_path.read_text().split()):
@@ -199,19 +184,16 @@ elif name == "grok":
                         os.kill(pid, signal.SIGKILL)
 
 
-def case_sigint_grace(binary, path, behaviour):
+def case_sigint_grace(path, behaviour):
     with tempfile.TemporaryDirectory() as tmp:
         bin_dir = Path(tmp) / "bin"
         bin_dir.mkdir()
         fake_git(bin_dir)
-        write_executable(bin_dir, binary, """#!/usr/bin/env python3
+        write_executable(bin_dir, "codex", """#!/usr/bin/env python3
 import json, os, signal, sys, time
 from pathlib import Path
 args = sys.argv[1:]
 if args == ["--version"]:
-    raise SystemExit(0)
-if args == ["models"]:
-    print("* grok-test (default)")
     raise SystemExit(0)
 log = Path(os.environ["SIGNAL_LOG"])
 Path(os.environ["PIDS"]).write_text(json.dumps([os.getpid()]))
@@ -222,16 +204,13 @@ def on_sigint(*_):
         log.write_text("sigint\\nexited\\n")
         os._exit(130)
 signal.signal(signal.SIGINT, on_sigint)
-if "exec" in args:
-    sys.stdin.read()
-    print(json.dumps({"type": "thread.started", "thread_id": "grace-session"}), flush=True)
-else:
-    print(json.dumps({"type": "text", "data": "working"}), flush=True)
+sys.stdin.read()
+print(json.dumps({"type": "thread.started", "thread_id": "grace-session"}), flush=True)
 if os.environ["STOP_PATH"] == "interrupt":
     os.kill(os.getppid(), signal.SIGTERM)
 time.sleep(60)
 """)
-        runner = copy_runner(tmp, "run-%s.mjs" % binary)
+        runner = copy_runner(tmp, "run-codex.mjs")
         cwd = Path(tmp) / "work"
         cwd.mkdir()
         pids_path = Path(tmp) / "pids.json"
@@ -241,7 +220,6 @@ time.sleep(60)
             result, receipt = run_runner(
                 runner, cwd,
                 base_spec(
-                    **({"effort": "high", "model": "grok-test"} if binary == "grok" else {}),
                     **({"timeout_sec": 0.3} if path == "timeout" else {}),
                     **({"idle_timeout_sec": 0.3} if path == "idle" else {}),
                 ),
@@ -270,7 +248,7 @@ time.sleep(60)
                 assert receipt["exit_status"] is None, receipt
                 assert elapsed >= 5, elapsed
             print("PASS sigint grace: %s %s %s exit_status=%s completed in %.2fs" % (
-                binary, path, behaviour, receipt["exit_status"], elapsed,
+                "codex", path, behaviour, receipt["exit_status"], elapsed,
             ))
         finally:
             if pids_path.exists():
@@ -281,33 +259,32 @@ time.sleep(60)
 
 def main():
     failed = 0
-    for binary in ("codex", "grok"):
-        for mode in ("redirected", "inherited", "nonzero", "drain", "timeout", "idle",
-                     "interrupt", "kill_failed"):
-            try:
-                case_inherited_pipes(binary, mode)
-            except Exception as error:
-                failed += 1
-                print("FAIL pipes: %s %s: %s: %s" % (
-                    binary, mode, type(error).__name__, error,
-                ))
-        for path, behaviour in (("timeout", "trap"), ("idle", "trap"),
-                                ("interrupt", "trap"), ("timeout", "ignore")):
-            try:
-                case_sigint_grace(binary, path, behaviour)
-            except Exception as error:
-                failed += 1
-                print("FAIL sigint grace: %s %s %s: %s: %s" % (
-                    binary, path, behaviour, type(error).__name__, error,
-                ))
-        for stage in ("preflight", "git", "verify"):
-            try:
-                case_auxiliary_pipes(binary, stage)
-            except Exception as error:
-                failed += 1
-                print("FAIL auxiliary pipes: %s %s: %s: %s" % (
-                    binary, stage, type(error).__name__, error,
-                ))
+    for mode in ("redirected", "inherited", "nonzero", "drain", "timeout", "idle",
+                 "interrupt", "kill_failed"):
+        try:
+            case_inherited_pipes(mode)
+        except Exception as error:
+            failed += 1
+            print("FAIL pipes: %s %s: %s: %s" % (
+                "codex", mode, type(error).__name__, error,
+            ))
+    for path, behaviour in (("timeout", "trap"), ("idle", "trap"),
+                            ("interrupt", "trap"), ("timeout", "ignore")):
+        try:
+            case_sigint_grace(path, behaviour)
+        except Exception as error:
+            failed += 1
+            print("FAIL sigint grace: %s %s %s: %s: %s" % (
+                "codex", path, behaviour, type(error).__name__, error,
+            ))
+    for stage in ("preflight", "git", "verify"):
+        try:
+            case_auxiliary_pipes(stage)
+        except Exception as error:
+            failed += 1
+            print("FAIL auxiliary pipes: %s %s: %s: %s" % (
+                "codex", stage, type(error).__name__, error,
+            ))
     return 1 if failed else 0
 
 

@@ -12,11 +12,7 @@ _Avoid_: 笼统称"护栏/guardrail"而不指明针对主会话；勿与历史�
 
 **决策类型门**:
 对任何主代理、任一姿态都适用的一张关键点清单（架构 / 数据迁移 / API 形状 / 重构策略；推翻既定方案；改公共接口或跨模块依赖；放宽验收标准；同一问题两次失败），到点位咨询 advisor 的决策形状；宿主有自带 advisor 工具时，决策咨询用它。不改接口、结构、数据形状或依赖关系的取值修改不属于任何决策类型，不触发。advisor 的验收形状经验证 Tier 3 到达（正确性关键、同族 diff、主代理自写的正确性关键改动、用户要求评审），不按步数触发。清单的规则源是判断卡。是 doctrine 规则，不是 hook。
-_Avoid_: 沿用旧名"承诺边界"；因为改了一个配置值就咨询；与 receipt gate / lane family gate 这类机械门禁混称；理解成逐 diff 过审或按模型身份触发；把"多步交付完成前"当成门的一项（ADR 0015 已退役）。
-
-**lane family gate**:
-Cursor 用户级 `preToolUse` 门：`Task` 派发本角色池的 advisor 文件（`advisor-l`、`advisor-md`、`advisor-h`、`advisor-xh`）时必须带显式、非 inherit 的 `model`；守的是"静默继承会话模型"，不查家族。ADR 0016 决策 8 把触发名从退役的裸名 `fable-advisor` 改到这一集合。
-_Avoid_: 与 receipt gate 混称；称作插件 hook 或本仓 project hook；把用户级 Task pin 规则当成另一套门禁；把它扩到 `generalPurpose` 派发（无标记可区分 worker 与普通 scout）。
+_Avoid_: 沿用旧名"承诺边界"；因为改了一个配置值就咨询；与 receipt gate / route gate 这类机械门禁混称；理解成逐 diff 过审或按模型身份触发；把"多步交付完成前"当成门的一项（ADR 0015 已退役）。
 
 ### 角色与档位
 
@@ -49,7 +45,7 @@ _Avoid_: 在车道之间比较拨盘；把 runner 的省略默认值（如 sol �
 _Avoid_: 同一档内换型号作为能力失败后的下一步；连升三次 effort 不换型号；升档时换到定位更低的型号；**senior 门**（6.0.0 退役：首轮池内两次能力失败才开 senior，并由 advisor 的 verdict 顺带裁定）。
 
 **续用窗口**:
-车道会话可以续用的时限，从车道上次活动算起。取值是用户声明的续用政策，不是实测的缓存寿命，写在路由档案的「Session reuse windows」。返工票、修正契约、被时钟切断后的续跑、发给子代理的后续消息和新票，都只在窗口之内续用已有会话。时间来源：runner 回执的 `lane_finished_at`；claude 车道子代理记录最后一条助手记录的时刻；Cursor 由主代理在 `Task` 结果返回时记下的时刻。时间不明时按超出窗口处理。超出窗口时在同一档位、同一拨盘上新开会话，带上缺陷、原契约、上轮报告和回执。返工上限：一张契约在同一会话里最多首次派发加两次返工，第二次返工后问题依旧就新开会话，即使仍在窗口之内。
+车道会话可以续用的时限，从车道上次活动算起。取值是用户声明的续用政策，不是实测的缓存寿命，写在路由档案的「Session reuse windows」。返工票、修正契约、被时钟切断后的续跑、发给子代理的后续消息和新票，都只在窗口之内续用已有会话。时间来源：runner 回执的 `lane_finished_at`；claude 车道子代理记录最后一条助手记录的时刻。时间不明时按超出窗口处理。超出窗口时在同一档位、同一拨盘上新开会话，带上缺陷、原契约、上轮报告和回执。返工上限：一张契约在同一会话里最多首次派发加两次返工，第二次返工后问题依旧就新开会话，即使仍在窗口之内。
 _Avoid_: 用回执的 `finished_at` 计算窗口（它在验证之后才记录）；把新开会话当成升档或重置失败计数；续用时改强度。
 
 **路由行**:
@@ -67,12 +63,8 @@ _Avoid_: 把型号排名写进 doctrine 正文（`SKILL.md`、车道文档、age
 ### 车道
 
 **lane（车道）**:
-到达一个供应商的机制：grok lane、codex lane、claude lane、handoff lane；Cursor 宿主另有 cursor lane。车道回答"怎么到达"，角色与档位回答"派什么"。Handoff 是条件成员，仅在用户声明后进入候选。
-_Avoid_: 用车道名表达路由时机（旧名 Routine / Cross-vendor / In-house 已退役）；把车道名与具体型号混为一谈。
-
-**grok lane**:
-到达 Grok 家族的车道：Claude Code 经 grok runner；Cursor 经钉型号的 Task，因为 Grok 是 Cursor 的本家模型，Cursor 不跑 grok runner（ADR 0025）。
-_Avoid_: 称它"默认车道"或 "Routine lane"——默认由填充表给，不由车道名给。
+到达一个供应商的机制：codex lane、claude lane、handoff lane。车道回答"怎么到达"，角色与档位回答"派什么"。Handoff 是条件成员，仅在用户声明后进入候选。
+_Avoid_: 用车道名表达路由时机（旧名 Routine / Cross-vendor / In-house 已退役）；把车道名与具体型号混为一谈；grok lane、cursor lane、Cursor 宿主、lane family gate、伴生安装器（7.0.0 起移除，ADR 0042）。
 
 **codex lane**:
 经 codex runner 到达 GPT 家族的车道。
@@ -82,12 +74,8 @@ _Avoid_: 称它 "Cross-vendor lane"；把"跨厂"理解成任意备用路径。
 以 Claude 子代理到达 Claude 家族的车道，仓内自含、无外部 CLI 依赖。**同模派发**是它的一个拨盘：模型钉为会话模型而非默认别名槽位，只用于仓库 `AGENTS.md` 指定的那类交付物（本仓库是准则散文）。
 _Avoid_: 称它 "In-house lane" 或 "Fallback"；用型号名（Opus/Sonnet）指称该车道；把同模派发当成另一条车道。
 
-**cursor lane**:
-经钉模型的 Task 派发到达 Cursor 自家模型（如 composer）的车道，只在 Cursor 宿主存在。
-_Avoid_: 把它算进 claude lane；让它出现在 Claude Code 侧的填充表里。
-
 **其他宿主**:
-加载本技能、但既不是 Claude Code 也不是 Cursor 的宿主，包括导入 Claude Code 设置或插件、自身运行方式不同的宿主（如只有 grok 型号的 Grok Build）。规则在 `lanes-other-hosts.md`：只经宿主自己的入口派发，不读路由档案；档位按同一型号的强度分，R3 在单型号宿主上按拨盘计数（ADR 0033）。
+加载本技能、但不是 Claude Code 的宿主，包括导入 Claude Code 设置或插件、自身运行方式不同的宿主（如 Cursor、Grok Build）。规则在 `lanes-other-hosts.md`：只经宿主自己的入口派发，不读路由档案；档位按同一型号的强度分，R3 在单型号宿主上按拨盘计数（ADR 0033）。
 _Avoid_: 兜底条款（已由 `lanes-other-hosts.md` 取代）；让其他宿主读 Claude Code 的填充表。
 
 **handoff lane（交接车道）**:
@@ -175,16 +163,6 @@ _Avoid_: 用 README 升级段或 ADR 代替它；放进本机未跟踪的 `outpu
 **协调件**:
 主代理用来组织落地的记录：任务件（issue、spec）、决策记录（ADR、词表）、工作流状态文件、发布版本字段。任一姿态下主代理可直接写。
 _Avoid_: 把协调件当成交付物走车道；借协调件之名修改交付物。
-
-### 正典与活体
-
-**正典 / 活体**:
-正典是仓内的编辑源文件；活体是宿主实际读取的用户级副本（`~/.cursor/…`；路由档案随插件发布，没有活体）。活体只由伴生安装器写入，安装时无条件覆盖。
-_Avoid_: 直接改活体再回抄仓库；把 prompts 仓库的快照当成第三个编辑源；把活体内容的新旧当成需要裁决的事。
-
-**伴生安装器**:
-随本仓发布、由用户在插件更新后从仓库检出运行一次的脚本：把正典覆盖到指定的家目录（默认当前用户，可多次指定）。不是插件 hook，不随 `claude plugin update` 自动运行。
-_Avoid_: 写成插件 `hooks.json` 里的 SessionStart；让它拒绝覆盖"被改过"的活体（那是 codex-advisor 的策略，不是本仓的）；让它改 `~/.cursor/hooks.json`（只检测并警告）。
 
 ### 模型别名
 

@@ -17,7 +17,7 @@ import os
 import sys
 import time
 
-# Keep in step with MARKER_STALE_MS in scripts/run-codex.mjs and scripts/run-grok.mjs.
+# Keep in step with MARKER_STALE_MS in scripts/run-codex.mjs.
 MARKER_STALE_SEC = 180
 
 
@@ -70,8 +70,7 @@ def main():
         sys.stderr.write(
             "RECEIPT GATE: pending spec(s) without a complete receipt and with no runner in flight: "
             + ", ".join(unmatched)
-            + ". Run the matching runner (`node <plugin-root>/scripts/run-codex.mjs` or "
-            "`node <plugin-root>/scripts/run-grok.mjs`) --spec .fable-advisor/pending/<file> --cwd <repo> "
+            + ". Run the runner (`node <plugin-root>/scripts/run-codex.mjs`) --spec .fable-advisor/pending/<file> --cwd <repo> "
             "as a background Bash call, then end the turn; the harness wakes the session when it exits. "
             "If the task was re-routed or abandoned, delete the pending spec file "
             "and disclose that to the user before finishing. "

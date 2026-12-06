@@ -41,7 +41,7 @@ function loadContract(entry, cwd) {
   const id = specPath && path.basename(specPath, ".json");
   requireValid(id && filename(id) && specPath.endsWith(".json")
     && path.dirname(specPath) === path.join(cwd, PENDING), `invalid pending spec path: ${entry?.spec}`);
-  requireValid(["codex", "grok"].includes(entry.runner), `${id}: invalid runner: ${entry.runner}`);
+  requireValid(entry.runner === "codex", `${id}: invalid runner: ${entry.runner}; runner must be codex`);
   requireValid(strings(entry.needs), `${id}: needs must be an array of ids`);
   requireValid(typeof entry.isolate === "boolean", `${id}: isolate must be a boolean`);
   const raw = readFileSync(specPath);
