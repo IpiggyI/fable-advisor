@@ -1424,7 +1424,6 @@ def case_title():
         assert prompt.splitlines()[0] == "[车道] Scout the dirty tree"
         assert prompt.splitlines()[1] == ""
         assert "[fable-advisor]" not in prompt
-        assert "# Scout" not in prompt.splitlines()[0]
         prompt_log.unlink()
         call_log.unlink()
 
@@ -1469,9 +1468,9 @@ def case_real_preamble_files():
     assert report.is_file() and report_text.strip(), report
     assert "WORKER REPORT" in worker_text
     assert "WORKER REPORT" not in report_text
-    assert worker_text.startswith("**Posture.**")
-    assert report_text.startswith("**Posture.**")
-    print("ASSERT real preambles: worker has WORKER REPORT; report does not; both start **Posture.**")
+    assert worker_text.startswith("**Authority.**")
+    assert report_text.startswith("**Authority.**")
+    print("ASSERT real preambles: worker has WORKER REPORT; report does not; both start **Authority.**")
 
 
 def case_last_terminal_event_drives_timing():

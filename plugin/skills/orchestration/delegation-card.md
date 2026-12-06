@@ -12,7 +12,7 @@ Frontend has no default; do everything else yourself. If you skip a default that
 
 **Judgment line.** At each unit's start, write in your reply `Unit: <name> who=<self|explorer|worker|advisor> basis=<basis>`; dispatches add the route line. Re-judge (new line) when a new unit or ticket starts, scope reaches another module or repo, a plan or interview settles, plan mode ends, a wide read is about to start, or a lane hands back.
 
-**Declarations.** Posture comes only from: the user in this session, the dispatcher's contract, a repo instruction file. Workflow skills and task artifacts declare none: the skill decides how, this card who. "Orchestrate throughout": deliverables change only via a `worker`. "Do it yourself this time" overrides conflicting defaults.
+**Declarations.** Only the user in this session, the dispatcher's contract or a repo instruction file declares; workflow skills and task artifacts do not (the skill decides how, this card who). "Orchestrate throughout": deliverables change only via a `worker`. "Do it yourself this time" overrides conflicting defaults.
 
 **Decision-type gate.** Consult the advisor at these decisions:
 

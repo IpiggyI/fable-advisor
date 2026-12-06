@@ -1,7 +1,7 @@
 {
   "name": "fable-advisor",
   "metadata": {
-    "description": "Role pool for Claude Code: any model as the main agent, judging each work unit by an injected delegation card (postures only by declaration), explorer / worker / advisor at mainstay / crux / rescue, codex / claude / handoff lanes, a batch scheduler, and a bundled routing profile."
+    "description": "Role pool for Claude Code: any model as the main agent, judging each work unit by an injected delegation card that two declarations can override, explorer / worker / advisor at mainstay / crux / rescue, codex / claude / handoff lanes, a batch scheduler, and a bundled routing profile."
   },
   "owner": {
     "name": "Dan McAteer",
@@ -12,7 +12,7 @@
       "name": "fable-advisor",
       "version": "7.0.0",
       "source": "./plugin",
-      "description": "A role pool: any model can be the main agent and judges each work unit by an injected delegation card (itself, or a role through a lane; three delegation defaults, a judgment line per unit, postures only by declaration); explorer, worker, and advisor at mainstay, crux, and rescue tiers; codex, claude, and handoff lanes; a bundled routing profile maps (role, tier) to models, with the GPT family through the codex runner (runner default gpt-6.2-astra); a batch scheduler runs pending contracts in dependency order. The advisor has decision and acceptance shapes, with blocking and suggestion findings; escalation climbs a ladder (rework ticket, then the next tier)."
+      "description": "A role pool: any model can be the main agent and judges each work unit by an injected delegation card (itself, or a role through a lane; three delegation defaults, a judgment line per unit, and two declarations that override it); explorer, worker, and advisor at mainstay, crux, and rescue tiers; codex, claude, and handoff lanes; a bundled routing profile maps (role, tier) to models, with the GPT family through the codex runner (runner default gpt-6.2-astra); a batch scheduler runs pending contracts in dependency order. The advisor has decision and acceptance shapes, with blocking and suggestion findings; escalation climbs a ladder (rework ticket, then the next tier)."
     }
   ]
 }

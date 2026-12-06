@@ -1,4 +1,4 @@
-# The lanes in other hosts — the host's own entrances
+# The lanes in other hosts
 
 Read this before the first dispatch in another host: one that loads this skill and is not Claude Code, including one that imports Claude Code settings or plugins but runs differently. Roles, tiers, the ladder, the delivery contract and verification in [SKILL.md](SKILL.md) apply as usual. The rules below replace only the parts of SKILL.md that depend on the routing profile.
 

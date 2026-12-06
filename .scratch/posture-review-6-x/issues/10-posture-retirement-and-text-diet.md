@@ -56,9 +56,14 @@ Status: ready-for-agent
 
 ## Batch checks
 
-- WSL 全量测试（`for t in tests/test_*.py; do python3 "$t" || echo "FAIL $t"; done`），U2+U3 提交前：pending。
+- WSL 全量测试（`for t in tests/test_*.py; do python3 "$t" || echo "FAIL $t"; done`），U2+U3 提交前：**passed**（2026-12-06，13 个退出码都是 0）。此前单独跑 `test_runner_contract.py` 时，`idle diagnostic` 与 `route validation` 各间歇失败一次，随后连续三次 24/24；这一次没有改 runner 代码，测试只改了两处断言，归为 spec 记录过的时间类间歇失败。
 - WSL 全量测试，U7：pending。
 - Windows 原生 Node：`tests/test_runner_lifecycle_windows.cjs`、`tests/test_batch_lifecycle_windows.cjs`，U7：pending。
 - 插件内部第 3 层复核，U7（最多两轮）：GPT 写的 C1 代码由 Claude `advisor` 审；主代理写的英文散文由 `codex` 车道报告模式的 GPT `advisor` 审：pending。
 
 ## Comments
+
+- 2026-12-06 U2（主代理）：英文正文按第九节第 3 小节 (1) 与上方逐行核对表改完，21 个文件。判断卡 2,995 降到 2,981 字符。
+- 2026-12-06 U3（同模派发，`opus-5-5[high]`）：18 份孪生与 `README.md` 同步，第 1 层验收通过（抽查「声明」一节与 README 全部改动行；`test_zh_mirror` 19/19、`test_shipped_wording` 54/54；孪生里没有「姿态」「架构师」）。`README.md:141` 升级说明里描述 v5、v6 旧行为的两处 posture 保留，它们属于变更记录。删 Effort 段留下的双空行（英文与孪生各 10 个 agent 文件）由主代理当作局部修补收掉。
+- 2026-12-06 U5（主代理）：E1 结果见 [../rule-frequency.md](../rule-frequency.md)。阈值在统计前定为「2 个及以下会话」。很少触发的两段：竞速两份填充、交接车道声明（都是 0 个会话）。
+

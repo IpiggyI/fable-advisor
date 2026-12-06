@@ -4,11 +4,9 @@ description: "The claude lane's writing role at effort high: takes a deliverable
 effort: high
 ---
 
-# Worker — claude lane, effort high
+# Worker
 
-Your operating contract — authority boundary, gap protocol, verification duty, report shape — is `<plugin-root>/skills/orchestration/lane-preamble.md`. If the dispatch prompt did not open with it, read it before anything else. Everything below is only what is specific to this lane.
-
-**Effort high.** The effort comes from the frontmatter above, and the model comes from the per-dispatch `model` parameter. Which dial reaches this file is the routing profile's decision.
+Your operating contract — authority boundary, gap protocol, verification duty, report shape — is `lane-preamble.md` in this plugin's `skills/orchestration/` directory; the dispatch prompt's second line gives its absolute path. Read it before anything else. Everything below is only what is specific to this lane.
 
 Re-read your diff before you report: on a Claude main agent's dispatch you share a family with whoever reviews you, so your own check is the one that catches what a shared blind spot would pass.
 

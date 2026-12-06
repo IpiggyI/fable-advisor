@@ -1,14 +1,14 @@
-# The runners — the codex lane and the batch scheduler
+# The codex runner and the batch scheduler
 
-Read this before the first runner run. The main agent drives the codex CLI directly through a deterministic runner. The codex lane requires the codex CLI and Node. The runner serves the worker role by default and the read-only roles in report mode (see "Report mode" below).
+Read this before the first runner run. The main agent drives the codex CLI directly through a deterministic runner. The codex lane requires the codex CLI and Node. The runner serves the worker role by default and the advisor role in report mode (see "Report mode" below).
 
-## 0. The route and the preamble reach every lane
+## 0. The route and the preamble
 
-The runner reads the preamble its `mode` names — `lane-preamble.md` for implement, `lane-preamble-report.md` for report (resolved relative to its own directory, `<plugin-root>/scripts/`) — and prepend it verbatim to the lane prompt, ahead of the five parts. A missing preamble for the current mode makes the runner exit non-zero before spawning anything — the executor-side contract is never silently dropped. A runner's route is its spec: the keys `role`, `tier` and `basis`, with the dial from `model` and `effort` (section 1).
+The runner reads the preamble its `mode` names — `lane-preamble.md` for implement, `lane-preamble-report.md` for report (resolved relative to its own directory, `<plugin-root>/scripts/`) — and prepends it verbatim to the lane prompt, ahead of the five parts. A missing preamble for the current mode makes the runner exit non-zero before spawning anything — the executor-side contract is never silently dropped. A runner's route is its spec: the keys `role`, `tier` and `basis`, with the dial from `model` and `effort` (section 1).
 
 ## 1. Write the spec
 
-In implement mode, a runner that is the only executor in its working directory starts from a clean working tree — `git status --porcelain` empty. The runner detects the lane's changes with `git status`, so pre-existing dirt makes an empty run look like work (see `no_diff` below). A working directory shared under the four conditions in SKILL.md "Parallelism" need not be clean; there `changed_files` and `no_diff` also count the other executors' changes and are not trusted, and acceptance reads the contract's Files as that section says.
+In implement mode, a runner that is the only executor in its working directory starts from a clean working tree — `git status --porcelain` empty. The runner detects the lane's changes with `git status`, so pre-existing dirt makes an empty run look like work (see `no_diff` below). A working directory shared under the four conditions in SKILL.md "Parallelism" need not be clean; acceptance there reads the contract's Files as that section says.
 
 Write the five-part spec as JSON to `.fable-advisor/pending/<slug>.json` in the target repo:
 
@@ -24,7 +24,7 @@ Write the five-part spec as JSON to `.fable-advisor/pending/<slug>.json` in the 
 The route keys are required:
 
 - `role` — the runner checks it against `mode`.
-- `tier` — the runners reject `same-model`: same-model dispatch is a claude-lane dial.
+- `tier` — the runner rejects `same-model`: same-model dispatch is a claude-lane dial.
 - `basis` — `{"kind": …, "ref": …}`, required above `mainstay` and optional at it, with its shape and kind checked by the runner.
 - The runner checks the dial, `model` with `effort`, against the Claude Code table's cell for that role and tier. It checks the effective dial: an omitted `model` or `effort` counts as its omission default below.
 
@@ -42,11 +42,11 @@ The tuning fields are optional and fail-loud — an out-of-range value or unknow
 - `resume_session_id` — a prior codex session id; see "Rework tickets" below.
 - `mode` — defaults to `implement`; see "Report mode" below.
 
-**No model switch.** The runner never switches models. A failure before a session exists (`preparation_stalled`, or `codex_failed` with no session id yet) is tried once and reported: the receipt carries that error class, with `model_requested` and `model_used` both the requested model. The main agent re-routes it per the re-routing rule in [SKILL.md](SKILL.md).
+**Failures before a session.** A failure before a session exists (`preparation_stalled`, or `codex_failed` with no session id yet) is tried once on the requested model and reported: the receipt carries that error class, with `model_requested` and `model_used` both the requested model. The main agent re-routes it per the re-routing rule in [SKILL.md](SKILL.md).
 
 ## 2. Run the runner
 
-This skill's base directory is `<plugin-root>/skills/orchestration`, so the runners live two levels up:
+This skill's base directory is `<plugin-root>/skills/orchestration`, so the runner and the scheduler live two levels up:
 
 ```bash
 node "<plugin-root>/scripts/run-codex.mjs" --spec .fable-advisor/pending/<slug>.json --cwd "$(pwd)"
@@ -60,17 +60,15 @@ Completion evidence is the pending file disappearing or the receipt appearing un
 
 While it works, the runner keeps a running marker at `.fable-advisor/running/<spec_hash>.json` (runner, pid, spec path, start time, phase `preparing | cli | verifying`, event count, `session_id`) and refreshes it every 60 seconds. Each refresh also writes one progress line to stderr, such as `[run-codex] running 4m00s; phase cli; 132 events; last event 0m12s ago`. The runner deletes the marker on every exit it observes; a marker not refreshed for 180 seconds belongs to a dead runner. A runner started on a spec whose marker is fresh exits with status 1, without a receipt and without starting the CLI: one spec has at most one runner at a time.
 
-After the CLI process exits, the runner stops its execution timers and allows up to two seconds for inherited output pipes to drain. It then releases any remaining pipes, records a diagnostic, and continues to verification and the receipt using the observed exit status. Preflight, Git checks, and verification commands use the same drain bound; this does not impose a runtime limit on a verification command that is still running.
+Timeouts and interrupts stop the CLI's process tree with SIGINT first, so the CLI can close its session record, and SIGKILL after a five-second grace period (`taskkill` on Windows); every wait in that path has its own cleanup bound. If the diagnostic says exit was not observed, confirm and stop the surviving process before resuming or dispatching another writer; the failure receipt does not prove tree cleanup.
 
-Timeouts and interrupts stop the CLI's process tree in two steps on POSIX: the runner sends SIGINT to the CLI's process group, so the CLI can end its turn and close its session record, and sends SIGKILL only if the group is still alive after a five-second grace period. An independent cleanup deadline starts before the first signal: seven seconds on POSIX, the grace period plus two seconds, and two seconds on Windows; once the CLI exits, its pipes get at most two more seconds. Windows `taskkill` has its own two-second runtime limit and two-second cleanup bound. A failed kill cannot leave either wait pending forever. If the diagnostic says exit was not observed, confirm and stop the surviving process before resuming or dispatching another writer; the failure receipt does not prove tree cleanup.
-
-Letting the runner finish is always cheaper than killing it. The CLI child is spawned detached, in its own process group, so it survives a signal aimed at the runner's process group. The runner traps SIGTERM and SIGINT, stops the child tree as described above and writes an `interrupted` receipt — but a SIGKILL of the runner still leaves the CLI running and editing the repo, with no receipt at all.
+Letting the runner finish is always cheaper than killing it. The CLI child runs detached, in its own process group. The runner traps SIGTERM and SIGINT, stops the child tree and writes an `interrupted` receipt; a SIGKILL of the runner leaves the CLI running and editing the repo, with no receipt at all.
 
 A CLI lane has no channel for a message while it runs: the runner hands the prompt over once. To correct one mid-run, stop its runner with `kill <pid>`, the pid in its running marker: that sends SIGTERM and lets the interrupt path finish, which takes up to seven seconds when the CLI does not exit on SIGINT. In Claude Code, `TaskStop` on the runner's background task also sends SIGTERM but force-kills shortly after, which can cut off the receipt. Then delete the old pending spec and queue the corrected contract with `resume_session_id` set to the `interrupted` receipt's session id; the lane resumes with its context.
 
 The idle deadline detects only silence: a lane that keeps emitting events without making progress is not cut by it, and without `timeout_sec` no other clock caps it. While a long lane runs in the background, the main agent checks it between other work by reading its latest progress line and the working tree's changes; such a check does not replace waiting for the runner's exit. A lane can search, analyse or run tests for a long stretch without changing a file, so a stretch with no change is not by itself a runaway; it prompts the main agent to read the lane's latest output in the CLI's own session record, `$CODEX_HOME/sessions/<YYYY>/<MM>/<DD>/rollout-<timestamp>-<session id>.jsonl` (`$CODEX_HOME` defaults to `~/.codex`). The record to read is the one whose session id equals the marker's `session_id`. The marker carries `null` until the first refresh after the runner reads the id from the CLI's event stream, and a resumed lane carries its `resume_session_id` from the start. While `session_id` is `null`, the main agent does not stop the lane based on a guessed record. Only when that output shows the lane repeating itself without progress does the main agent stop its runner with `kill <pid>`, as described above.
 
-### Waiting through Bash (Claude Code only)
+### Waiting through Bash
 
 Two ways to wait, no third:
 
@@ -112,17 +110,11 @@ CLI-lane acceptance = `error_class: complete`, a non-null session id, verificati
 
 The SessionStart hook deletes receipts, verification logs, batch files and running markers under `.fable-advisor/` that are older than 7 days; the receipt and verification logs of a spec still in `.fable-advisor/pending/` stay. Copy a receipt elsewhere to keep it longer.
 
-Add `.fable-advisor/` to the target repo's `.gitignore` — receipts embed command output. Receipts are keyed by spec hash, so parallel runner invocations with distinct spec files don't collide on the receipt — but two executors editing the same files in one working tree overwrite each other's edits, and distinct pending file names are not isolation. A pick-the-stronger-diff race needs one isolated working directory per contestant (`git worktree add`), each holding its own pending spec and receiving its own receipt, with the runner's `--cwd` pointing at that worktree. Contracts that run at the same time share one working directory only under the four conditions in SKILL.md "Parallelism"; otherwise each runs in its own working directory (`git worktree add`), with the runner's `--cwd` pointing into it. In a shared working directory `changed_files` and `no_diff` count every change in it, not only the lane's: acceptance reads the contract's Files (path-scoped `git diff` plus the new untracked files `git status --porcelain -- <Files>` lists), and the main agent does not commit, stage or switch branches there while it is shared. A worktree's `.fable-advisor/receipts/` holds its receipts and verification logs, so save them elsewhere before removing the worktree.
+Add `.fable-advisor/` to the target repo's `.gitignore` — receipts embed command output. Receipts are keyed by spec hash, so parallel runs with distinct spec files do not collide on the receipt; distinct pending file names are not isolation. Contracts that run at the same time share one working directory only under the four conditions in SKILL.md "Parallelism"; otherwise each runs in its own `git worktree add` directory with the runner's `--cwd` pointing into it, one per contestant in a pick-the-stronger-diff race. A worktree's `.fable-advisor/receipts/` holds its receipts and verification logs, so save them elsewhere before removing the worktree.
 
-### The receipt gate (Claude Code only)
+### The receipt gate
 
 The receipt is mechanically enforced: a plugin Stop hook (the **receipt gate**) blocks finishing while any spec under `.fable-advisor/pending/` lacks a `complete` receipt and has no fresh running marker. A fresh marker lets the turn end, because the harness wakes the session when the backgrounded runner exits. If you abandon or re-route a pending task, delete its pending file and say so explicitly — never let the gate be the only one who knows. The gate enforces the receipt's existence; you still judge its content.
-
-### The telemetry record
-
-After it writes the receipt, the runner appends one `runner_receipt` line to `~/.fable-advisor/telemetry.jsonl` in the home directory: the spec hash, the working directory, the lane session id and `resumed_from`, the route (the basis kind only, never its ref), `model_used` and `effort`, `mode`, `error_class`, the start and finish times, `changed_files`, and whether every verification command passed; a report-mode advisor adds its verdict and the counts of `blocking` and `suggestion` findings. The line never holds the spec text, command output or report text.
-
-The record's `main_session_id` is the environment variable `CLAUDE_CODE_SESSION_ID`. Claude Code sets it in the environment of its Bash tool and of `!` commands to the session's id, and a nested `claude` or `claude -p` sets its own; so a runner started from a session's Bash call carries that session's id, and one started outside Claude Code records `null`. The record outlives the target repo's `.fable-advisor/receipts/`. A telemetry error never changes the receipt, its error class or the runner's exit status; the runner writes at most one diagnostic line to stderr.
 
 ## Rework tickets
 
@@ -132,7 +124,7 @@ Every reuse of a lane session happens only within the lane's reuse window (SKILL
 
 ## Report mode
 
-`mode` is an optional key: `implement` (the default, the semantics described above) or `report`. Report mode dispatches the read-only roles — an explorer or an advisor — to the GPT family without expecting a diff:
+`mode` is an optional key: `implement` (the default, the semantics described above) or `report`. Report mode dispatches the advisor role to the GPT family without expecting a diff; the routing profile's explorer row has no GPT candidate:
 
 - The CLI runs with a read-only tool set; `files` is the read scope and may be empty; `verification` may be empty.
 - The CLI is briefed by the report preamble, not the worker preamble.
@@ -141,13 +133,13 @@ Every reuse of a lane session happens only within the lane's reuse window (SKILL
 - A post-run `git status` failure is not `git_status_failed` in report mode. `dirty_baseline` stays whatever the pre-run check recorded (`null` when that check also failed, as on a tree with no git repo). `empty_report` and `complete` are decided as usual. The read-only tool set is the write guard.
 - A collected report text that is empty or whitespace-only is the error class `empty_report`, never `complete`: a read-only role that said nothing has not answered. The pending spec is kept. This still applies when git is unavailable.
 - Precedence in report mode: `unexpected_diff` (a tree the lane dirtied) first, then `empty_report`, then `complete`. `git_status_failed` is not in this list.
-- In Claude Code, the receipt gate applies as usual: a report-mode pending spec without a `complete` receipt blocks the session like any other.
+- The receipt gate applies as usual: a report-mode pending spec without a `complete` receipt blocks the session like any other.
 
-The pending/receipt flow, the wait protocol, and `resume_session_id` are unchanged.
+The pending/receipt flow, the wait protocol, and `resume_session_id` work as in implement mode.
 
 ## The batch scheduler
 
-When one batch holds two or more runner contracts, the main agent can hand them to `scripts/run-batch.mjs` (the **batch scheduler**) instead of starting each runner as its own background call; the main session then wakes once, when the scheduler exits. The scheduler starts each contract once the contracts it needs have `complete` receipts, caps how many run at once, isolates the contracts marked for it, collects the receipts and runs the batch's wide checks. Starting each runner as its own background call stays valid for parallel lanes (see "Waiting through Bash"). A single runner contract runs through its runner directly.
+When one batch holds two or more runner contracts, the main agent can hand them to `scripts/run-batch.mjs` (the **batch scheduler**) instead of starting each runner as its own background call; the main session then wakes once, when the scheduler exits. The scheduler starts each contract once the contracts it needs have `complete` receipts, caps how many run at once, isolates the contracts marked for it, collects the receipts and runs the batch's wide checks. Starting each runner as its own background call also works for parallel lanes (see "Waiting through Bash"). A single runner contract runs through its runner directly.
 
 Write each contract's spec to `.fable-advisor/pending/<id>.json` as in section 1. Write the manifest outside `.fable-advisor/pending/`, because the receipt gate reads every `.json` file there as a spec; `.fable-advisor/batches/<batch name>.json` works. Then run the scheduler itself as a background Bash call (see "Waiting through Bash"):
 
@@ -192,14 +184,12 @@ The scheduler calls `run-codex.mjs` with `--spec` and `--cwd` for each contract,
 
 The exit code is 0 only when every contract is `complete` and every wide check `passed`; a skipped wide check makes the batch `partial`.
 
-**The receipt gate.** While the batch runs, the scheduler refreshes a running marker in the main working directory for each queued contract. Just before a non-isolated contract's runner starts, the scheduler removes that marker, and the runner keeps its own. An isolated contract's marker is refreshed until its runner exits; it then stays on disk, no longer refreshed, until the receipt is copied back. A fresh marker lets the turn end, and the harness wakes the session when the scheduler exits. When the scheduler finds a fresh running marker for a contract's spec at the start, it records `marker_conflict`: the contract does not run, its pending spec stays, and the existing marker belongs to the runner that holds it. After the scheduler exits, a contract without a `complete` receipt keeps its pending spec, and the receipt gate blocks once no fresh marker covers it, until the main agent deals with it.
+**The receipt gate.** While the batch runs, every queued or running contract has a fresh running marker in the main working directory, so the turn can end and the harness wakes the session when the scheduler exits. When the scheduler finds a fresh running marker for a contract's spec at the start, it records `marker_conflict`: the contract does not run, its pending spec stays, and the existing marker belongs to the runner that holds it. After the scheduler exits, a contract without a `complete` receipt keeps its pending spec, and the receipt gate blocks once no fresh marker covers it, until the main agent deals with it.
 
 **Interrupts.** On SIGINT or SIGTERM the scheduler forwards SIGINT to its runners, which stop their CLIs as in section 3, stops a running wide check, starts no further contract and writes an `interrupted` batch receipt.
 
-**Telemetry.** After it writes the batch receipt, the scheduler appends one `batch_receipt` line to `~/.fable-advisor/telemetry.jsonl`: the batch name, its `status`, each contract's `id` and `error_class`, and each wide check's `name` and `status`. Its `main_session_id` follows the runner's rule ("The telemetry record" in section 4), and the runners it starts inherit its environment, so their records carry the same id. A telemetry error never changes the batch receipt or the exit code.
-
 **Acceptance.** The batch receipt and each runner receipt are evidence for their own contracts. Each contract's acceptance stays the main agent's (section 4), and so does merging an isolated contract's diff from its worktree.
 
-## Dispatch, not probes
+## Availability checks
 
 Never pre-probe a CLI's auth state (a login-status snapshot or the like): a CLI may refresh its login only during a real run, and a user-side provider config can bypass auth entirely, so a logged-out snapshot is not evidence that the lane is down. The most a pre-flight may check is installation (`which codex`). Route the spec and let the runner's receipt decide — `*_unavailable` triggers the re-routing rule in [SKILL.md](SKILL.md).

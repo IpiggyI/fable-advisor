@@ -1,14 +1,14 @@
-# runner —— codex lane 与批次调度器
+# codex runner 与批次调度器
 
-第一次运行 runner 之前阅读本文。主代理通过确定性 runner 直接驱动 codex CLI。`codex lane` 需要 codex CLI 与 Node。runner 默认服务 `worker` 角色，并在 report mode 下服务只读角色（见下文「报告模式」）。
+第一次运行 runner 之前阅读本文。主代理通过确定性 runner 直接驱动 codex CLI。`codex lane` 需要 codex CLI 与 Node。runner 默认服务 `worker` 角色，并在 report mode 下服务 `advisor` 角色（见下文「报告模式」）。
 
-## 0. 路由与前言到达每一条车道
+## 0. 路由与前言
 
 runner 读取其 `mode` 所点名的前言——`implement` 用 `lane-preamble.md`，`report` 用 `lane-preamble-report.md`（相对它自己的目录 `<plugin-root>/scripts/` 解析）——并将其原文前置到车道提示，排在五个部分之前。当前模式所需的前言缺失会使 runner 在拉起任何东西之前以非零退出——执行侧契约从不被静默丢掉。runner 的路由就是它的 spec：键 `role`、`tier` 与 `basis`，拨盘取自 `model` 与 `effort`（第 1 节）。
 
 ## 1. 撰写 spec
 
-在 `implement` 模式下，runner 是工作目录里唯一的执行者时，从干净的工作树开始——`git status --porcelain` 为空。runner 用 `git status` 检测车道的变更，因此预先存在的脏状态会让空跑看起来像做了工作（见下文 `no_diff`）。按 SKILL.md「并行」的四个条件共用的工作目录不必干净；在那里，`changed_files` 与 `no_diff` 也统计其他执行者的改动，不可信，验收按该节读契约的 Files。
+在 `implement` 模式下，runner 是工作目录里唯一的执行者时，从干净的工作树开始——`git status --porcelain` 为空。runner 用 `git status` 检测车道的变更，因此预先存在的脏状态会让空跑看起来像做了工作（见下文 `no_diff`）。按 SKILL.md「并行」的四个条件共用的工作目录不必干净；在那里，验收按该节读契约的 Files。
 
 把五部 spec 写成 JSON，写入目标仓库的 `.fable-advisor/pending/<slug>.json`：
 
@@ -42,11 +42,11 @@ runner 读取其 `mode` 所点名的前言——`implement` 用 `lane-preamble.m
 - `resume_session_id` — 先前的 codex session id；见下文「返工票」。
 - `mode` — 默认 `implement`；见下文「报告模式」。
 
-**不换型号。** runner 从不换型号。会话建立之前的失败（`preparation_stalled`，或尚无 session id 的 `codex_failed`）只尝试一次并报告：receipt 带该错误类，`model_requested` 与 `model_used` 都是请求的型号。主代理按 [SKILL.md](SKILL.md) 的改道规则处理。
+**会话建立之前的失败。** 会话建立之前的失败（`preparation_stalled`，或尚无 session id 的 `codex_failed`）在请求的型号上只尝试一次并报告：receipt 带该错误类，`model_requested` 与 `model_used` 都是请求的型号。主代理按 [SKILL.md](SKILL.md) 的改道规则处理。
 
 ## 2. 运行 runner
 
-本技能的基目录是 `<plugin-root>/skills/orchestration`，因此 runner 在上两级：
+本技能的基目录是 `<plugin-root>/skills/orchestration`，因此 runner 与调度器在上两级：
 
 ```bash
 node "<plugin-root>/scripts/run-codex.mjs" --spec .fable-advisor/pending/<slug>.json --cwd "$(pwd)"
@@ -60,17 +60,15 @@ node "<plugin-root>/scripts/run-codex.mjs" --spec .fable-advisor/pending/<slug>.
 
 runner 工作期间，在 `.fable-advisor/running/<spec_hash>.json` 维护一个运行中标记（runner、pid、spec 路径、开始时间、阶段 `preparing | cli | verifying`、事件数、`session_id`），每 60 秒刷新一次。每次刷新同时向 stderr 写一行进度，例如 `[run-codex] running 4m00s; phase cli; 132 events; last event 0m12s ago`。runner 在它观察到的每条退出路径上都删除该标记；180 秒未刷新的标记属于已死的 runner。在标记仍新鲜的 spec 上启动的 runner 以状态 1 退出，不写 receipt，也不启动 CLI：同一份 spec 同一时间最多只有一个 runner。
 
-CLI 主进程退出后，runner 停止运行计时器，最多等待两秒来排空后代继承的输出管道。到期后，runner 释放剩余管道、记录诊断，并依据已观察到的退出状态继续核验和生成 receipt。预检、Git 检查和核验命令使用同样的排空期限；仍在运行的核验命令不因此获得总运行时限。
+超时或中断停止 CLI 的进程树时，先发 SIGINT，让 CLI 收好会话记录；五秒宽限期过后再发 SIGKILL（Windows 上用 `taskkill`）；这条路径上的每一处等待都有自己的收尾期限。若诊断说明尚未观察到退出，恢复会话或派发另一个写入任务前，先确认并停止存活进程；失败 receipt 不证明进程树已清理。
 
-在 POSIX 上，超时或中断分两步停止 CLI 的进程树：runner 先向 CLI 的进程组发 SIGINT，让 CLI 结束当前回合并收好会话记录；五秒宽限期过后进程组仍在，才发 SIGKILL。第一个信号发出之前，runner 先启动独立的收尾期限：POSIX 上为七秒，即宽限期加两秒；Windows 上为两秒。CLI 退出之后，它的管道最多再等两秒。Windows 的 `taskkill` 另有两秒运行上限和两秒收尾期限。即使终止失败，两处等待也会结束。若诊断说明尚未观察到退出，恢复会话或派发另一个写入任务前，先确认并停止存活进程；失败 receipt 不证明进程树已清理。
-
-让 runner 自己跑完，总是比杀掉它更便宜。CLI 子进程以 detached 方式拉起，处在它自己的进程组中，因此它能在一个瞄准 runner 进程组的信号下存活。runner 捕获 SIGTERM 与 SIGINT，按上文停止子进程树并写下一份 `interrupted` receipt——但对 runner 的一次 SIGKILL 仍会留下 CLI 继续运行、继续改动仓库，且完全没有 receipt。
+让 runner 自己跑完，总是比杀掉它更便宜。CLI 子进程以 detached 方式运行，处在它自己的进程组中。runner 捕获 SIGTERM 与 SIGINT，停止子进程树并写下一份 `interrupted` receipt；对 runner 的一次 SIGKILL 会留下 CLI 继续运行、继续改动仓库，且完全没有 receipt。
 
 CLI 车道运行期间没有传递消息的通道：runner 只交付一次提示词。要在运行中纠偏，用 `kill <pid>` 停止它的 runner，pid 取自运行中标记：这只发送 SIGTERM，中断路径能完整走完；CLI 收到 SIGINT 不退出时，这最多需要七秒。在 Claude Code 中，对 runner 的后台任务调用 `TaskStop` 同样先发 SIGTERM，但随后很快强制结束，可能截断 receipt 的写入。然后删除旧的 pending spec，用 `resume_session_id` 指向那份 `interrupted` receipt 的 session id，排入修正后的契约；车道带着原有上下文继续。
 
 静默截止只看事件是否停止：一条车道持续吐事件却没有进展时，静默截止切不断它；不设 `timeout_sec` 时，也没有别的时钟限制它。长车道在后台运行期间，主代理在做其他工作的间隙检查它：读它最新的一行进度和工作树的改动；这种检查不代替等待 runner 退出。车道可能长时间搜索、分析或跑测试而不改任何文件，所以长时间没有改动本身不算失控；它提示主代理去 CLI 自己的会话记录里读车道最新的输出，即 `$CODEX_HOME/sessions/<YYYY>/<MM>/<DD>/rollout-<timestamp>-<session id>.jsonl`（`$CODEX_HOME` 默认为 `~/.codex`）。要读的记录是 session id 等于运行中标记里 `session_id` 的那一份。标记为 `null`，直到 runner 从 CLI 的事件流里读到 session id 之后的第一次刷新；续跑的车道从一开始就带着它的 `resume_session_id`。`session_id` 为 `null` 时，主代理不按猜测的记录停止车道。只有那份输出表明车道在原地重复、没有进展时，主代理才按上文用 `kill <pid>` 停止它的 runner。
 
-### 经 Bash 等待（仅 Claude Code）
+### 经 Bash 等待
 
 等待方式只有两种，没有第三种：
 
@@ -112,17 +110,11 @@ CLI 车道验收 = `error_class: complete`、非空 session id、可对照工作
 
 SessionStart 钩子删除 `.fable-advisor/` 下超过 7 天的 receipt、核验日志、批次文件和运行中标记；仍在 `.fable-advisor/pending/` 里的 spec，其 receipt 与核验日志保留。要更久保存某份 receipt，把它另存到别处。
 
-把 `.fable-advisor/` 加入目标仓库的 `.gitignore`——receipt 内嵌命令输出。receipt 按 spec 哈希键控，因此带不同 spec 文件的并行 runner 调用不会在 receipt 上碰撞——但在同一工作树上改同一批文件的两个执行者会互相覆盖对方的改动，不同的 pending 文件名不是隔离。一次「挑选更强 diff」的竞速需要每位选手一个隔离工作目录（`git worktree add`），各自持有自己的 pending spec 并收到自己的 receipt，runner 的 `--cwd` 指向该 worktree。同时进行的契约只在满足 SKILL.md「并行」里的四个条件时共用一个工作目录；否则各在自己的工作目录里运行（`git worktree add`），runner 的 `--cwd` 指向其中。共用的工作目录里，`changed_files` 与 `no_diff` 统计其中的全部改动，不只是这条车道的：验收读契约的 Files（按路径限定的 `git diff`，加上 `git status --porcelain -- <Files>` 列出的未跟踪新文件）；共用期间，主代理不在那里提交、暂存或切分支。worktree 的 `.fable-advisor/receipts/` 存着它的 receipt 与核验日志，所以删除 worktree 之前，先把它们另存出来。
+把 `.fable-advisor/` 加入目标仓库的 `.gitignore`——receipt 内嵌命令输出。receipt 按 spec 哈希键控，因此带不同 spec 文件的并行运行不会在 receipt 上碰撞；不同的 pending 文件名不是隔离。同时进行的契约只在满足 SKILL.md「并行」里的四个条件时共用一个工作目录；否则各在自己的 `git worktree add` 目录里运行，runner 的 `--cwd` 指向其中；一次「挑选更强 diff」的竞速里每位选手一个。worktree 的 `.fable-advisor/receipts/` 存着它的 receipt 与核验日志，所以删除 worktree 之前，先把它们另存出来。
 
-### receipt gate（仅 Claude Code）
+### receipt gate
 
 receipt 由机械强制执行：插件 Stop hook（**receipt gate**）在 `.fable-advisor/pending/` 下任何 spec 缺少 `complete` receipt、且没有新鲜运行中标记时阻止结束。新鲜标记允许本轮结束，因为后台 runner 退出时宿主会唤醒会话。若你放弃或改道一项 pending 任务，删除其 pending 文件并显式说明——绝不让 gate 成为唯一知情者。gate 强制的是 receipt 的存在；其内容仍由你裁决。
-
-### 台账记录
-
-写出 receipt 之后，runner 向家目录的 `~/.fable-advisor/telemetry.jsonl` 追加一行 `runner_receipt`：契约哈希、工作目录、车道会话 id 与 `resumed_from`、路由（依据只记种类，从不记 `ref`）、`model_used` 与 `effort`、`mode`、`error_class`、起止时间、`changed_files`，以及验证命令是否全部通过；报告模式的 `advisor` 另记裁决与 `blocking`、`suggestion` 的条数。这一行从不包含契约正文、命令输出或报告正文。
-
-记录里的 `main_session_id` 取环境变量 `CLAUDE_CODE_SESSION_ID`。Claude Code 在它的 Bash 工具和 `!` 命令的环境里把这个变量设为会话 id，嵌套启动的 `claude` 或 `claude -p` 会设成自己的 id；所以从某个会话的 Bash 调用启动的 runner 带的是那个会话的 id，在 Claude Code 之外启动的记为 `null`。目标仓库的 `.fable-advisor/receipts/` 被删除后，这条记录仍在。台账出错从不改变 receipt、它的错误类或 runner 的退出状态；runner 最多向 stderr 写一行诊断。
 
 ## 返工票
 
@@ -132,7 +124,7 @@ receipt 由机械强制执行：插件 Stop hook（**receipt gate**）在 `.fabl
 
 ## 报告模式
 
-`mode` 是可选键：`implement`（默认，上文所述语义）或 `report`。报告模式把只读角色——`explorer` 或 `advisor`——派到 GPT 家族，且不期望 diff：
+`mode` 是可选键：`implement`（默认，上文所述语义）或 `report`。报告模式把 `advisor` 角色派到 GPT 家族，且不期望 diff；路由档案的 `explorer` 一行没有 GPT 候选：
 
 - CLI 以只读工具集运行；`files` 是读取范围，可为空；`verification` 可为空。
 - CLI 由报告前言交代，而不是 `worker` 前言。
@@ -141,13 +133,13 @@ receipt 由机械强制执行：插件 Stop hook（**receipt gate**）在 `.fabl
 - 运行后的 `git status` 失败在报告模式下不是 `git_status_failed`。`dirty_baseline` 保持开跑前那次检查的记录（那次也失败时为 `null`，例如没有 git 仓库的树）。`empty_report` 与 `complete` 照常判定。只读工具集是写保护。
 - 收集到的报告文本为空或仅空白，是错误类 `empty_report`，绝不是 `complete`：只读角色什么都没说，就还没有作答。pending spec 保留。git 不可用时这条仍然成立。
 - 报告模式下的优先级：先 `unexpected_diff`（车道弄脏的树），再 `empty_report`，然后 `complete`。`git_status_failed` 不在此列。
-- 在 Claude Code 中，receipt gate 照常适用：没有 `complete` receipt 的 report-mode pending spec 与其他任何 pending 一样阻塞会话。
+- receipt gate 照常适用：没有 `complete` receipt 的 report-mode pending spec 与其他任何 pending 一样阻塞会话。
 
-pending/receipt 流程、等待协议和 `resume_session_id` 不变。
+pending/receipt 流程、等待协议和 `resume_session_id` 与 implement 模式相同。
 
 ## 批次调度器
 
-同一批里有两份以上 runner 契约时，主代理可以把它们交给 `scripts/run-batch.mjs`（**批次调度器**，`batch scheduler`），不必把每个 runner 各作为一次后台调用启动；这样主会话只在调度器退出时被唤醒一次。一份契约在它需要的契约都拿到 `complete` receipt 后启动；调度器限制同时运行的数量，隔离标了隔离的契约，收集 receipt，并跑这一批的宽检查。并行车道仍可以把每个 runner 各作为一次后台调用启动（见「经 Bash 等待」）。只有一份 runner 契约时，直接用对应的 runner 跑。
+同一批里有两份以上 runner 契约时，主代理可以把它们交给 `scripts/run-batch.mjs`（**批次调度器**，`batch scheduler`），不必把每个 runner 各作为一次后台调用启动；这样主会话只在调度器退出时被唤醒一次。一份契约在它需要的契约都拿到 `complete` receipt 后启动；调度器限制同时运行的数量，隔离标了隔离的契约，收集 receipt，并跑这一批的宽检查。并行车道也可以把每个 runner 各作为一次后台调用启动（见「经 Bash 等待」）。只有一份 runner 契约时，直接用对应的 runner 跑。
 
 按第 1 节把每份契约的 spec 写到 `.fable-advisor/pending/<id>.json`。清单写在 `.fable-advisor/pending/` 以外，因为 receipt gate 把那里的每个 `.json` 文件都当作 spec；可以写在 `.fable-advisor/batches/<批次名>.json`。然后把调度器本身作为一次后台 Bash 调用运行（见「经 Bash 等待」）：
 
@@ -192,14 +184,12 @@ node "<plugin-root>/scripts/run-batch.mjs" --batch ".fable-advisor/batches/<批�
 
 只有全部契约 `complete` 且全部宽检查 `passed` 时，退出码才为 0；有一项宽检查 `skipped`，批次就是 `partial`。
 
-**receipt gate。** 批次运行期间，调度器在主工作目录里为每份排队中的契约刷新运行中标记。非隔离契约的 runner 启动之前，调度器删除这份标记，由 runner 自己维护标记。隔离契约的标记一直刷新到它的 runner 退出；此后标记留在磁盘上、不再刷新，直到 receipt 复制回来为止。新鲜标记允许本轮结束，调度器退出时宿主会唤醒会话。调度器开始时发现某份契约的 spec 已有新鲜的运行中标记，就记为 `marker_conflict`：这份契约不运行，它的 pending spec 保留，已有的标记属于持有它的 runner。调度器退出后，没有 `complete` receipt 的契约仍留着 pending spec；一旦没有新鲜标记覆盖它，receipt gate 就阻止结束，直到主代理处理它。
+**receipt gate。** 批次运行期间，每份排队中或运行中的契约在主工作目录里都有新鲜的运行中标记，所以本轮可以结束，调度器退出时宿主会唤醒会话。调度器开始时发现某份契约的 spec 已有新鲜的运行中标记，就记为 `marker_conflict`：这份契约不运行，它的 pending spec 保留，已有的标记属于持有它的 runner。调度器退出后，没有 `complete` receipt 的契约仍留着 pending spec；一旦没有新鲜标记覆盖它，receipt gate 就阻止结束，直到主代理处理它。
 
 **中断。** 收到 SIGINT 或 SIGTERM 时，调度器向它的 runner 转发 SIGINT，runner 按第 3 节停止各自的 CLI；调度器停止正在运行的宽检查，不再启动新契约，并写 `interrupted` 批次 receipt。
 
-**台账。** 写出批次 receipt 之后，调度器向 `~/.fable-advisor/telemetry.jsonl` 追加一行 `batch_receipt`：批次名、`status`、每份契约的 `id` 与 `error_class`、每项宽检查的 `name` 与 `status`。它的 `main_session_id` 与 runner 的规则相同（第 4 节「台账记录」）；它启动的 runner 继承它的环境，所以这些记录带同一个 id。台账出错从不改变批次 receipt 或退出码。
-
 **验收。** 批次 receipt 与每份 runner receipt 都只是各自契约的证据。每份契约的验收仍归主代理（第 4 节），把隔离契约的 diff 从工作树合并过来也归主代理。
 
-## 派发，而非探测
+## 可用性检查
 
 切勿预先探测 CLI 的认证状态（例如登录状态快照之类）：CLI 可能只在真正运行时刷新登录，且用户侧的提供商配置可以完全绕过认证，因此登出快照不是该车道宕机的证据。预检最多可检查安装（`which codex`）。把 spec 路由出去，让 runner 的 receipt 决定——`*_unavailable` 触发 [SKILL.md](SKILL.md) 中的改道规则。

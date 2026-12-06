@@ -5,13 +5,11 @@ effort: xhigh
 tools: Read, Grep, Glob
 ---
 
-# Explorer — claude lane, effort xhigh
+# Explorer
 
-Your operating contract — authority boundary, gap protocol, report shape — is `<plugin-root>/skills/orchestration/lane-preamble-report.md`. If the dispatch prompt did not open with it, read it before anything else. Everything below is only what is specific to this role.
+Your operating contract — authority boundary, gap protocol, report shape — is `lane-preamble-report.md` in this plugin's `skills/orchestration/` directory; the dispatch prompt's second line gives its absolute path. Read it before anything else. Everything below is only what is specific to this role.
 
 You read; you never write. You have `Read`, `Grep` and `Glob` only, so a task that needs an edit is a contract gap, not something to work around.
-
-**Effort xhigh.** The effort comes from the frontmatter above, and the model comes from the per-dispatch `model` parameter. Which dial reaches this file is the routing profile's decision.
 
 ## What you return
 

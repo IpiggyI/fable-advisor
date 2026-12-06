@@ -1,13 +1,13 @@
 ---
 name: orchestration
-description: "Roles (explorer / worker / advisor), tiers, lanes and posture for delegated work. Use when orchestration or delegation is requested; before any dispatch, follow-up dispatch, or acceptance of a subagent or lane, except a mainstay explorer; before dispatching the plugin advisor; or, on a host that does not inject the delegation card at session start, at any of these decision points: architecture, migration, API or refactor strategy, plan reversal, public-interface or cross-module dependency change, relaxed acceptance, a problem failing twice."
+description: "Roles (explorer / worker / advisor), tiers and lanes for delegated work. Use when orchestration or delegation is requested; before any dispatch, follow-up dispatch, or acceptance of a subagent or lane, except a mainstay explorer; before dispatching the plugin advisor; or, on a host that does not inject the delegation card at session start, at any of these decision points: architecture, migration, API or refactor strategy, plan reversal, public-interface or cross-module dependency change, relaxed acceptance, a problem failing twice."
 ---
 
-# Orchestration — roles, tiers, lanes, posture
+# Orchestration
 
-The main agent, whatever model runs it, owns requirements, decomposition, delivery contracts, routing, and acceptance. A dispatch is a role at a tier through a lane. For each work unit the main agent judges who does it, itself or a role through a lane, by the delegation card ([delegation-card.md](delegation-card.md)); a declared posture (see "Posture") overrides that judgment where they conflict. The plugin injects the card at session start; a host that does not run that hook reads it right after loading this skill. The card is the one rule source for the delegation defaults, the `explorer` criteria and the decision-type gate list.
+The main agent, whatever model runs it, owns requirements, decomposition, delivery contracts, routing, and acceptance. A dispatch is a role at a tier through a lane. For each work unit the main agent judges who does it, itself or a role through a lane, by the delegation card ([delegation-card.md](delegation-card.md)); a declaration (see "Declarations") overrides that judgment where they conflict. The plugin injects the card at session start; a host that does not run that hook reads it right after loading this skill. The card is the one rule source for the delegation defaults, the `explorer` criteria and the decision-type gate list.
 
-## Cost discipline — the prime directive
+## Cost discipline
 
 **Spend judgment where it is scarce.** Judgment is what no contract captures: decomposition, interfaces, reserved constraints, routing, acceptance. A lane debugs its own defect; the main agent supplies the reproducible failure, and a hypothesis only when the defect's owner is unknown.
 
@@ -15,29 +15,25 @@ The main agent, whatever model runs it, owns requirements, decomposition, delive
 
 **Every correctness-critical deliverable change has a reader other than its author.** A lane's diff is read by the main agent or an advisor; a correctness-critical diff the main agent wrote itself gets Tier 3 acceptance (see "Verification"); a self-written, self-accepted correctness-critical change has left the review chain.
 
-## Posture
+## Declarations
 
-Posture is the main agent's relation to deliverables, and only a declaration sets it. Two postures, differing in exactly one rule:
+Two declarations override the per-unit judgment where they conflict:
 
-- **Orchestrating posture**, declared as "orchestrate throughout": deliverables change only through a worker; the main agent (the architect, in this posture) writes contracts, dispatches, accepts. Every orchestrating rule holds, the delegation boundary below included.
-- **Implementing posture**, declared as "do it yourself this time": the main agent may edit deliverables directly. The declaration overrides any delegation default it conflicts with.
+- **"Orchestrate throughout"**: deliverables change only through a worker; the main agent writes contracts, dispatches and accepts, and the delegation boundary below applies.
+- **"Do it yourself this time"**: the main agent edits deliverables directly. The declaration overrides any delegation default it conflicts with, and every role stays dispatchable.
 
-Every role is dispatchable in both; implementing never means "no dispatches".
+A declaration comes only from three sources: the user in this session; the dispatcher's contract; a declaration written in a repo instruction file (AGENTS.md, CLAUDE.md or equivalent). Workflow skills (an implement, TDD or debugging skill, for example) and task artifacts are not declarations: the workflow skill decides how the work is done, the delegation card decides who does it.
 
-**Declarations.** A posture comes only from three sources: the user in this session; the dispatcher's contract; a declaration written in a repo instruction file (AGENTS.md, CLAUDE.md or equivalent). Workflow skills (an implement, TDD or debugging skill, for example) and task artifacts declare no posture: the workflow skill decides how the work is done, the delegation card decides who does it. With no declaration, the main agent judges each work unit by the delegation card.
+## The delegation boundary
 
-Posture is relative to a dispatch: a lane is implementing for its own contract and orchestrating toward any subagents it spawns. Depth is not limited.
-
-## The delegation boundary — by artifact class
-
-In a declared orchestrating posture, and only there, whether the architect may edit a file depends on what the file is, never on how small the change looks.
+Under "orchestrate throughout", and only there, whether the main agent may edit a file depends on what the file is, never on how small the change looks.
 
 - **Deliverables**: whatever ships, is exercised by tests, or describes behaviour to users. Only through a worker, at any size; a one-line fix is no exception.
-- **Coordination artifacts**: task, issue and spec files; decision records; workflow state files; release version fields. The main agent writes them directly, with or without a declared posture.
+- **Coordination artifacts**: task, issue and spec files; decision records; workflow state files; release version fields. The main agent writes them directly, with or without a declaration.
 
 The repo's path mapping lives in its AGENTS.md or equivalent. An unclear class is a deliverable.
 
-**Prose with no on-disk reference.** A lane starts from a blank context and reads only its contract and the disk. New rules, system and skill prompts, agent definitions, unsettled contracts and interfaces, decision records, glossaries, and user-facing behaviour descriptions with no source draft have their truth only in the main thread, so a lane writing them can only guess. Work with no independent on-disk reference (code and test assertions, a fixed interface, a saved canonical text) is therefore not delegated unless "orchestrate throughout" is declared: it is the main agent's own unit (the delegation card's default 3), and a self-written change to a key behavioural rule gets Tier 3 acceptance by a cross-vendor plugin `advisor`. Under a declared orchestrating posture, such prose that is a deliverable goes through same-model dispatch or a worker at `crux` or above, never `mainstay` (a first round at `crux` takes basis `key-difficulty`; raises follow the ladder); coordination artifacts stay with the main agent.
+**Prose with no on-disk reference.** A lane starts from a blank context and reads only its contract and the disk. New rules, system and skill prompts, agent definitions, unsettled contracts and interfaces, decision records, glossaries, and user-facing behaviour descriptions with no source draft have their truth only in the main thread, so a lane writing them can only guess. Work with no independent on-disk reference (code and test assertions, a fixed interface, a saved canonical text) is therefore not delegated unless "orchestrate throughout" is declared: it is the main agent's own unit (the delegation card's default 3), and a self-written change to a key behavioural rule gets Tier 3 acceptance by a cross-vendor plugin `advisor`. Under "orchestrate throughout", such prose that is a deliverable goes through same-model dispatch or a worker at `crux` or above, never `mainstay` (a first round at `crux` takes basis `key-difficulty`; raises follow the ladder); coordination artifacts stay with the main agent.
 
 **Same-model dispatch** is a dial of the claude lane: the model is pinned to the session model. The repo's AGENTS.md names the artifact class it serves. Only a worker takes it; its route is tier `same-model` with basis kind `same-model`, and the ref names that artifact class. Claude Code: a `worker-*` agent with per-dispatch `model` set to the session model.
 
@@ -71,9 +67,9 @@ Identify the harness by the host you run in and its tools' parameter structure, 
 - Before the first runner run: [runners.md](runners.md)
 - In any other host, before the first dispatch: [lanes-other-hosts.md](lanes-other-hosts.md). Another host is one that loads this skill and is not Claude Code, including one that imports Claude Code settings or plugins but runs differently.
 
-Two executor-side contracts: [lane-preamble.md](lane-preamble.md) for a worker, [lane-preamble-report.md](lane-preamble-report.md) for an explorer or advisor. Runners prepend the one `mode` names; an other-host dispatch points at the one its role needs. Restate neither.
+Two executor-side contracts: [lane-preamble.md](lane-preamble.md) for a worker, [lane-preamble-report.md](lane-preamble-report.md) for an explorer or advisor. The runner prepends the one `mode` names; an other-host dispatch points at the one its role needs. Restate neither.
 
-## Routing — two stages
+## Routing
 
 **Stage 1 — (role, tier).** Role by output. Tier comes from the task's difficulty or from the ladder: new work starts in `mainstay`; an identified key difficulty or mutually constraining conditions may send a first round straight to `crux`, no usage ratio; a first-round `rescue` only by user declaration; raises follow the ladder.
 
@@ -106,7 +102,7 @@ For example, `Route: role=explorer tier=mainstay dial=haiku-5-5[medium]`, or `Ro
 
 **Re-routing.** An unavailable or timed-out candidate (whole lane, single candidate, or codex runner start failure) hands its contract unchanged to another in the cell, in the profile's lane order, disclosed; not a capability failure. The codex lane down → the claude lane, stating any lost cross-vendor review. Availability is decided by dispatch, not probes. In any other host, re-routing follows [lanes-other-hosts.md](lanes-other-hosts.md).
 
-**Escalation — the ladder.** R1: a failed acceptance gets a rework ticket, same dial, in the same session while its reuse window and rework limit hold; a contract gap gets a corrected contract on the same terms; past the window or the limit, see "Session reuse". Without a declared orchestrating posture, a local defect whose context is already in the main thread (a type error, a symbol, a line of text) may instead be repaired by the main agent as a new unit, with its judgment line; under that posture the repair goes to a worker. A defect that needs the lane's context or a wider scope still gets the rework ticket. Finishing a runner contract yourself follows the receipt gate's re-route path: delete the pending contract, tell the user, and run that contract's Verification yourself; a correctness-critical repair gets Tier 3 acceptance. R2: the rework ticket fails too, cause capability → a capability failure: raise to the next tier (`mainstay` → `crux` → `rescue` → user), fresh session, takeover contract (original contract, prior report, receipt). Pick its model by the task, not below the failed model in the profile's ranking unless no other candidate exists; the same model must raise effort; effort names never compare across models. R3: a model is raised at most once, counted by full model id. R4: a major execution problem (repeated tool failures, runaway, a reserved item touched) may skip the rework ticket, counting as a capability failure (next tier). Environment problems and contract gaps are not failures. A task started in `crux` reaches `rescue` after one failure there; a `rescue` failure goes to the user. In any other host, R2's model choice and R3's count follow [lanes-other-hosts.md](lanes-other-hosts.md).
+**Escalation — the ladder.** R1: a failed acceptance gets a rework ticket, same dial, in the same session while its reuse window and rework limit hold; a contract gap gets a corrected contract on the same terms; past the window or the limit, see "Session reuse". Unless "orchestrate throughout" is declared, a local defect whose context is already in the main thread (a type error, a symbol, a line of text) may instead be repaired by the main agent as a new unit, with its judgment line; under it the repair goes to a worker. A defect that needs the lane's context or a wider scope still gets the rework ticket. Finishing a runner contract yourself follows the receipt gate's re-route path: delete the pending contract, tell the user, and run that contract's Verification yourself; a correctness-critical repair gets Tier 3 acceptance. R2: the rework ticket fails too, cause capability → a capability failure: raise to the next tier (`mainstay` → `crux` → `rescue` → user), fresh session, takeover contract (original contract, prior report, receipt). Pick its model by the task, not below the failed model in the profile's ranking unless no other candidate exists; the same model must raise effort; effort names never compare across models. R3: a model is raised at most once, counted by full model id. R4: a major execution problem (repeated tool failures, runaway, a reserved item touched) may skip the rework ticket, counting as a capability failure (next tier). Environment problems and contract gaps are not failures. A task started in `crux` reaches `rescue` after one failure there; a `rescue` failure goes to the user. In any other host, R2's model choice and R3's count follow [lanes-other-hosts.md](lanes-other-hosts.md).
 
 ## User routing profile
 
@@ -138,11 +134,11 @@ Everything Constraints leaves open is the lane's decision. Steps are not written
 
 **Materials on disk by path.** A contract references material already on disk (an issue, spec or task file, a design document, a baseline or failure log, a prior report, a receipt) by its path and section anchor, never restated. It inlines only the acceptance criteria, reserved constraints, and the contract's own checks, naming which sections are binding. The main agent neither restates nor re-plans.
 
-**Rework tickets.** A new contract to the same lane, reusing its session within the reuse window and the rework limit: Objective = the defect (requirement violated, reproducible failure, expected behaviour, evidence); Files = the original scope; Verification = the smallest runnable check covering the failing cases and the fix's reach, not the whole suite. No fix inside. Grounds: `blocking` findings only (see "Verification"); never structural preference. A `suggestion` goes into the reply or the task artifact, or becomes a new unit: the main agent's own without a declared orchestrating posture, a worker's under it.
+**Rework tickets.** A new contract to the same lane, reusing its session within the reuse window and the rework limit: Objective = the defect (requirement violated, reproducible failure, expected behaviour, evidence); Files = the original scope; Verification = the smallest runnable check covering the failing cases and the fix's reach, not the whole suite. No fix inside. Grounds: `blocking` findings only (see "Verification"); never structural preference. A `suggestion` goes into the reply or the task artifact, or becomes a new unit: the main agent's own, or a worker's under "orchestrate throughout".
 
 **Session reuse.** A lane session is reused only within the lane's reuse window: for a rework ticket, a corrected contract, a resumption after a clock cut, a follow-up message to a subagent, or a new ticket. The window values are in the routing profile's "Session reuse windows". The window counts from the lane's last activity, taken from a traceable time source the lanes file names; an unknown time counts as past the window. Past the window, open a fresh session at the same tier and dial; a rework ticket or corrected contract carries the defect, the original contract, the prior report and the receipt. A fresh session is not a raise, and failure counts stay unchanged. Effort never changes on reuse. Exception: to reuse a session past its window, the dispatch note names the observable state or evidence only the old session holds, lists the disk materials and logs checked, says why a handoff cannot preserve it, gives the concrete steps and cost of rebuilding it, and discloses that the cold-cache input cost is accepted; "the old session knows the code" or "a handoff is tedious" does not qualify. A new ticket reuses a session only when it is in the same area, needs the shared context, uses the same dial, and falls within the window; otherwise it opens a fresh session.
 
-**Rework limit.** One contract gets at most three attempts in one lane session: the first dispatch and two reworks. A rework ticket or a corrected contract counts as one rework; a correction sent while the lane runs does not. When the problem remains after the second rework, the next attempt opens a fresh session, even inside the window, because more turns on that context no longer pay for themselves; the past-window exception does not lift this limit. The ladder still decides the tier: a capability failure is a raise; otherwise the fresh session stays at the same tier and dial and carries the defect, the original contract, the prior report and the receipt. The fresh session is not a raise, and failure counts stay unchanged.
+**Rework limit.** One contract gets at most three attempts in one lane session: the first dispatch and two reworks. A rework ticket or a corrected contract counts as one rework; a correction sent while the lane runs does not. When the problem remains after the second rework, the next attempt opens a fresh session, even inside the window, because more turns on that context no longer pay for themselves; the past-window exception does not lift this limit. The ladder still decides the tier: a capability failure is a raise; otherwise the fresh session opens as one past the window does (see "Session reuse").
 
 ## Parallelism
 
@@ -160,13 +156,13 @@ Everything Constraints leaves open is the lane's decision. Steps are not written
 
 Commits split only at authorization or rollback boundaries, separately from acceptance. A question to the user about commit granularity offers per-contract commits.
 
-For high-stakes work, race two fills on one contract and pick the stronger diff; two fills from families other than the main agent's buy a *third* perspective for one extra lane's cost. Two fills of one contract in one working tree overwrite each other; a race isolates each fill's working directory and execution records (see the lanes file).
+For high-stakes work, race two fills on one contract and pick the stronger diff; a claude-lane fill and a codex-lane fill give views from two families for one extra lane's cost. Two fills of one contract in one working tree overwrite each other; a race isolates each fill's working directory and execution records (see the lanes file).
 
 ## Decision-type gate
 
-The decision types that require an advisor consult, and the value changes excluded from them, are listed in the delegation card, "Decision-type gate". The list binds any main agent, at any tier, with or without a declared posture.
+The decision types that require an advisor consult, and the value changes excluded from them, are listed in the delegation card, "Decision-type gate". The list binds any main agent at any tier.
 
-A consult takes the **decision** shape: pass the decision, constraints, and options; the advisor reads the code itself. When the host provides its own `advisor` tool, the consult uses it; on a host without one, it dispatches the plugin advisor. The **acceptance** shape and any cross-vendor opinion use the plugin advisor, because it starts context-clean, reads the diff and the receipt, and can come from another vendor, while the host's tool reads the whole session and stays in one family. The acceptance shape arrives through Verification's Tier 3, never by step count. Act on the verdict or surface the disagreement; never silently ignore it. No mechanical enforcement, no per-diff review.
+A consult takes the **decision** shape: pass the decision, constraints, and options; the advisor reads the code itself. When the host provides its own `advisor` tool, the consult uses it; on a host without one, it dispatches the plugin advisor. The **acceptance** shape and any cross-vendor opinion use the plugin advisor, because it starts context-clean, reads the diff and the receipt, and can come from another vendor, while the host's tool reads the whole session and stays in one family. The acceptance shape arrives through Verification's Tier 3. Act on the verdict or surface the disagreement; never silently ignore it. No mechanical enforcement, no per-diff review.
 
 ## Verification
 

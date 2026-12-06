@@ -1,7 +1,7 @@
 {
   "name": "fable-advisor",
   "version": "7.0.0",
-  "description": "A role pool: any model can be the main agent and judges each work unit by an injected delegation card (itself, or a role through a lane; three delegation defaults, a judgment line per unit, postures only by declaration); explorer, worker, and advisor at mainstay, crux, and rescue tiers; codex, claude, and handoff lanes named by mechanism; a fill table in the bundled routing profile maps (role, tier) to models; a batch scheduler runs pending contracts in dependency order. The advisor has decision and acceptance shapes, with blocking and suggestion findings; escalation climbs a ladder (rework ticket, then the next tier).",
+  "description": "A role pool: any model can be the main agent and judges each work unit by an injected delegation card (itself, or a role through a lane; three delegation defaults, a judgment line per unit, and two declarations that override it); explorer, worker, and advisor at mainstay, crux, and rescue tiers; codex, claude, and handoff lanes named by mechanism; a fill table in the bundled routing profile maps (role, tier) to models; a batch scheduler runs pending contracts in dependency order. The advisor has decision and acceptance shapes, with blocking and suggestion findings; escalation climbs a ladder (rework ticket, then the next tier).",
   "author": {
     "name": "Dan McAteer",
     "url": "https://github.com/DannyMac180"
@@ -14,7 +14,6 @@
     "fable",
     "advisor",
     "orchestration",
-    "architect",
     "codex"
   ]
 }
