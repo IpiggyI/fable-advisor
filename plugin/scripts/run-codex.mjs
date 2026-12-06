@@ -778,7 +778,7 @@ function receiptGuidance(state) {
     case "codex_unavailable":
       return ["The Codex CLI is unavailable on PATH.", reroute];
     case "preparation_stalled":
-      return [`The Codex CLI produced no events during preparation, which has a ${SESSION_TIMEOUT_MS / 1_000}-second cap.`, reroute];
+      return [`The Codex CLI emitted no event before it exited or reached the ${SESSION_TIMEOUT_MS / 1_000}-second preparation cap.`, reroute];
     case "codex_failed":
       return [
         state.reason ?? "The Codex CLI ended without an exit code.",

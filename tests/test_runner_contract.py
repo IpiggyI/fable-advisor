@@ -1382,6 +1382,9 @@ def case_idle_and_wall_deadlines():
     )
     assert result.returncode != 0, result.stderr
     assert receipt["error_class"] == "preparation_stalled", receipt
+    assert receipt["reason"] == (
+        "The Codex CLI emitted no event before it exited or reached the 30-second preparation cap."
+    ), receipt
     assert receipt["verification"] == []
     assert pending_kept
     assert not verified
