@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Shipped text under plugin/** and its docs/zh/** twins, plus the descriptions in
 .claude-plugin/marketplace.json: no known remark about
-the text itself (AGENTS.md "Wording of shipped text"), and models and dials in
-canonical form (AGENTS.md "Canonical notation for the user's declarations")."""
+the text itself (AGENTS.md "Wording of shipped text"), no retired term
+(ADR 0043 decision 2), and models and dials in canonical form (AGENTS.md
+"Canonical notation for the user's declarations")."""
 import os
 import re
 import sys
@@ -14,6 +15,7 @@ PROFILE = "skills/orchestration/routing-profile.md"
 MARKETPLACE = os.path.join(".claude-plugin", "marketplace.json")
 WORDING = 'AGENTS.md "Wording of shipped text"'
 NOTATION = 'AGENTS.md "Canonical notation for the user\'s declarations"'
+RETIRED = "ADR 0043 decision 2 (retired term)"
 
 # Each pattern names one known way of talking about the text instead of
 # stating a result: what it lists or omits, why it exists, what it replaced,
@@ -57,6 +59,10 @@ WORDING_PATTERNS = [
     (r"棘轮", 0),
 ]
 WORDING_RES = [(re.compile(p, f), p) for p, f in WORDING_PATTERNS]
+
+# Terms ADR 0043 retired; CONTEXT.md lists them under _Avoid_.
+RETIRED_PATTERNS = [r"\bpostures?\b", r"\barchitects?\b", r"姿态", r"架构师"]
+RETIRED_RES = [(re.compile(p, re.I), p) for p in RETIRED_PATTERNS]
 
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 EFFORT = r"(?:%s)\*?" % "|".join(EFFORTS)
@@ -176,6 +182,9 @@ def main():
             for regex, pattern in WORDING_RES:
                 if rel != "README.md" and regex.search(line):
                     problems.append("%s:%d matches %r — %s" % (rel, number, pattern, WORDING))
+            for regex, pattern in RETIRED_RES:
+                if rel != "README.md" and regex.search(line):
+                    problems.append("%s:%d matches %r — %s" % (rel, number, pattern, RETIRED))
             for match in DIAL_RE.finditer(line):
                 for problem in check_dial(match.group(1), match.group(2), anchor_set):
                     problems.append("%s:%d %r: %s — %s" % (rel, number, match.group(0), problem, NOTATION))

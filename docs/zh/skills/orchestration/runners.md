@@ -116,7 +116,7 @@ receipt 由机械强制执行：插件 Stop hook（**receipt gate**）在 `.fabl
 
 ## 返工票
 
-返工票是一份新的五部 pending 文件，携带 `resume_session_id` —— 被返工那次运行的 `codex_session_id`。runner 调用 `codex exec resume <id>`，因此车道保留它已经付过的上下文；receipt 记录 `resumed_from`，其 session id 等于被恢复的那个。Objective = 缺陷，Files = 原范围，Verification = 能覆盖失败用例和修复波及范围的最小可运行检查——里面不写修复方案（形态见 [SKILL.md](SKILL.md)）。返工票也失败时，归因决定（SKILL.md「升级」）：契约缺口在修正契约下保留 `resume_session_id`，以返工上限为限（SKILL.md「返工上限」）；能力失败则按 SKILL.md 升级梯升到下一档、新会话——省略 `resume_session_id`，并把原契约、先前车道的报告及其 receipt 交给接管契约。
+返工票是一份新的五部 pending 文件，携带 `resume_session_id` —— 被返工那次运行的 `codex_session_id`。排入返工票时，删除被返工那次运行的 pending spec：没有 `complete` receipt 的 pending spec 会让 receipt gate 一直阻止结束。runner 调用 `codex exec resume <id>`，因此车道保留它已经付过的上下文；receipt 记录 `resumed_from`，其 session id 等于被恢复的那个。Objective = 缺陷，Files = 原范围，Verification = 能覆盖失败用例和修复波及范围的最小可运行检查——里面不写修复方案（形态见 [SKILL.md](SKILL.md)）。返工票也失败时，归因决定（SKILL.md「升级」）：契约缺口在修正契约下保留 `resume_session_id`，以返工上限为限（SKILL.md「返工上限」）；能力失败则按 SKILL.md 升级梯升到下一档、新会话——省略 `resume_session_id`，并把原契约、先前车道的报告及其 receipt 交给接管契约。
 
 runner 检查续用窗口（SKILL.md「会话续用」；取值是路由档案「会话续用窗口」一节里 `codex lane` 那一条）。窗口从 `--cwd` 下 `codex_session_id` 等于被续接 id 的各份 receipt 中最晚的 `lane_finished_at` 算起；没有有效 `lane_finished_at` 时间戳的 receipt 不计入。没有这样的 receipt，或已超出窗口时，spec 在 CLI 启动之前判为 `spec_invalid`。`allow_stale_reuse_reason` 带有 SKILL.md「会话续用」要求的超窗说明的 spec 跳过这项检查；runner 只检查这份说明非空；它是否满足那些要求，仍由主代理判断。隔离批次契约的 receipt 会复制到主工作目录，所以在主工作目录里续接它。
 

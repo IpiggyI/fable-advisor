@@ -22,7 +22,7 @@ Fable 作为 advisor 需要账户启用 usage credits。`fable` 派发失败时�
 
 ### 路由门
 
-插件的 `PreToolUse` 钩子 `hooks/route-gate.py`（**路由门**，`route gate`）校验每一次 `subagent_type` 为 `fable-advisor:*` 的 `Agent` 派发，以及每一条发给本角色池子代理的 `SendMessage` 消息。未通过的调用被拒绝，理由写明改法；路由有误时，理由给出按路由所写档位填写的路由行模板（读不出档位时按 `mainstay`）、那一格的合法拨盘，以及高于 `mainstay` 时合法的依据种类。模板跟随那个档位，不跟随派发的型号：推出的拨盘落在另一档位的格里时，改写那个档位并带上它的依据，或者改型号与 agent 文件。按理由所说改正调用后重新发出。路由门校验提交的配置；实际运行的型号仍以子代理记录里的 `message.model` 为准。规则如下：
+插件的 `PreToolUse` 钩子 `hooks/route-gate.py`（**路由门**，`route gate`）校验每一次 `subagent_type` 为 `fable-advisor:*` 的 `Agent` 派发，以及每一条发给本角色池子代理的 `SendMessage` 消息。未通过的调用被拒绝，理由写明改法。`Agent` 的路由有误时，理由给出按路由所写档位填写的路由行模板（读不出档位时按 `mainstay`）、那一格的合法拨盘，以及高于 `mainstay` 时合法的依据种类；推出的拨盘落在另一档位的格里时，改写那个档位并带上它的依据，或者改型号与 agent 文件。对 `SendMessage`，模板保留目标的拨盘，并写出一个格里含有该拨盘的档位；目标是跑在会话型号上的 `worker` 时，写 `same-model`。按理由所说改正调用后重新发出。路由门校验提交的配置；实际运行的型号仍以子代理记录里的 `message.model` 为准。规则如下：
 
 1. **角色。** 路由写的角色与 agent 文件的前缀一致：`explorer-*`、`worker-*` 或 `advisor-*`。
 2. **拨盘。** 本角色池的每次 `Agent` 派发都显式带 `model`；拨盘是这个型号加 agent 文件的 `effort:`，所以 `explorer-h` 配 `sonnet` 的路由写 `sonnet-5-5[high]`。别名所属家族与会话型号相同时，跑会话型号；其他别名在设了它的 `ANTHROPIC_DEFAULT_<FAMILY>_MODEL` 变量时按变量解析，否则对应到它的档案锚点。规范化后不是锚点型号的，拒绝：在跑 `claude-sonnet-4-5` 的会话里，`sonnet` 跑的是 `claude-sonnet-4-5`。`CLAUDE_CODE_SUBAGENT_MODEL_FORCE` 为真时，宿主去掉 `model`，路由门改按 `CLAUDE_CODE_SUBAGENT_MODEL` 推出拨盘，该变量未设或为 `inherit` 时按会话型号推出。

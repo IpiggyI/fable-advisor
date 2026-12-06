@@ -1,6 +1,6 @@
 # 10 — 姿态退役、残留清理与文字精简（并入 7.0.0）
 
-Status: ready-for-human
+Status: resolved
 
 上游：[review.md](../review.md) 第九节（2026-12-06 椰椰确认的合并定案，唯一对账基准）、第七节与第八节（条目来源）；[ADR 0043](../../../docs/adr/0043-posture-retirement-and-code-over-prose.md)。椰椰 2026-12-06 的指令：按第九节第 4 小节第 1–5 步推进；全部测试与插件内部第 3 层复核通过后停下，交跨厂商会话终验；不重写 `docs/manuals/7.0.0.html`，不推送。
 
@@ -73,7 +73,12 @@ Status: ready-for-human
   - 英文散文，第 2 轮（同一会话续接，只审第 1 轮修正的差异；回执 `complete`）：**REJECT**，3 条阻断，主代理核实都成立，都是措辞精度：(A) 续用窗口段还要写明时间戳无效的回执也不算，以及填了 `allow_stale_reuse_reason` 时整个检查跳过；(B) 批次标记交接：调度器先删标记再启动 runner，runner 规格校验通过后才取得标记，`spec_invalid` 时不取得，中间的短暂空档里停止会被阻断一次；(C) 路由门引言：读不到档位时模板按 `mainstay` 给出，派发的型号与 agent 文件推出的拨盘不在该格时，只改路由行仍会被拒绝。三处由主代理按代码改写。两轮上限已用完，没有开第三轮。交接前的顾问工具复核又指出其中两句不准，主代理对照代码再改：批次段「再次结束即成功」的原因其实是回执门在 `stop_hook_active` 时放行（`receipt-gate.py:52`），不是标记已在，改为「可能被阻断，再结束一次」，不写原因；路由门引言「同时改型号与 agent 文件」会把读者引向降级，改为「模板按那个档位给出：派生拨盘在别的档位时，写那个档位并补依据，或改型号与 agent 文件」。这几处修正都没有经过插件内部复核。第 1 轮第 1 条（"Escalation" 引文）作为建议保留不改。
 - WSL 全量测试，第 3 层两轮修正之后：**passed**（2026-12-06，14 个退出码都是 0）。两轮修正只改 md 与上限表；Windows 两份 `.cjs` 在 fe7b35b 上重跑通过（见上条）。
 - WSL 全量测试，交接前最后两句修正之后（只改 md 与 ADR）：13 个通过；`test_runner_contract.py` 失败一次，当时没有留下失败用例名，随后连续三次 25/25。这次改动不涉及代码，归为本工单与 spec 已记录的时间类间歇失败，但失败用例未确认。
-- 上下文预算上限：第 1、2 轮的修正给 `runners.md`、`lanes-claude-code.md` 加了字。ADR 0043 决策 10 规定上限取「D2 定稿后的实测值加少量余量」，复核修正属于定稿，所以按最终实测重设：`runners.md` 28,956 字符，上限 29,900；`lanes-claude-code.md` 6,981 字符，上限 7,200；`SKILL.md`（29,545，上限 30,500）与 `routing-profile.md`（4,992，上限 5,200）不变。
+- 上下文预算上限：第 1、2 轮的修正给 `runners.md`、`lanes-claude-code.md` 加了字。ADR 0043 决策 10 规定上限取「D2 定稿后的实测值加少量余量」，复核修正属于定稿，所以按最终实测重设：`runners.md` 28,956 字符，上限 29,900；`lanes-claude-code.md` 6,981 字符，上限 7,200；`SKILL.md`（29,545，上限 30,500）与 `routing-profile.md`（4,992，上限 5,200）不变。 实测随后的提交继续变化：a8724d1 为 `runners.md` 28,951、`lanes-claude-code.md` 7,044；第十节返工（B1、B2、S3）之后为 `SKILL.md` 29,686、`runners.md` 29,086、`lanes-claude-code.md` 7,141，都在上限之内，上限不变。
+- 跨厂商终验（review.md 第十节，`ACCEPT-WITH-REWORK`）之后的返工，2026-12-06，未提交：
+  - B1 与 B2 的新断言，以及 S3 的新断言，换回 a8724d1 的代码都会失败，换成新代码都通过。
+  - WSL 全量测试 **passed**，14 个退出码都是 0：`test_route_gate` 46/46，`test_runner_contract` 25/25。
+  - Windows 原生 Node v24.19.0 上两份 `.cjs` **passed**，退出码都是 0。这是 `run-codex.mjs` 改动之后、在当前工作区副本上跑的，副本已删。
+  - 这次的自写改动只改拒绝与回执的提示文字，不改放行、拒绝与错误类别的判定（已有判定类测试全部通过），按判断卡不属于须第 3 层验收的正确性关键改动，所以没有再开插件内部复核。
 
 ## Comments
 
@@ -87,3 +92,12 @@ Status: ready-for-human
   - 范围：`43dd313..HEAD`（提交 3075cc7、77ea710、5a3a26e、326a25d、6fb710c、fe7b35b 与其后的交接提交）。
   - 插件内部复核没有覆盖 `docs/zh/` 孪生与 `README.md`：它们只有 `test_zh_mirror`、`test_shipped_wording` 与 `worker` 自己的逐段对照。
   - 没有重写 `docs/manuals/7.0.0.html`，没有推送。终验通过后按第九节处理说明书重写（另起小工单）、版本发布与推送。
+- 2026-12-06 第十节返工（主代理；孪生与 `README.md` 由同模 `worker` 同步）：
+  - B1：`route-gate.py` 新增 `send_route_fix`。`SendMessage` 的拒绝模板保留目标的实际拨盘，档位取路由所写、且其格含该拨盘的档位，否则取最低的这类档位；工作者跑会话型号时也可取 `same-model`。依据种类沿用路由已写的合法种类。`tier_error` 与 `match_route` 加 `send` 参数，`SendMessage` 的提示不再要求改型号或 agent 文件；拨盘不在任何格时，提示开新代理。`test_route_gate.py` 新增 22b，往返校验 5 种情形：缺路由行、误写 `mainstay`、沿用已写依据、同模派发缺依据、同模工作者缺路由行。`lanes-claude-code.md` 引言补 `SendMessage` 一支，同时压缩措辞，字符数保持在上限之内。
+  - B2：`run-codex.mjs` 新增 `claudeLaneError`；`routing-profile.mjs` 的 `validateRoute` 在格内没有 GPT 候选时返回 `claudeLane: true`。报告模式的 `explorer` 与无 GPT 候选的格，`next_action` 都改为「删除待处理规格、告知用户、改由 claude 车道派发」。`case_mode_validation` 与 `case_route_validation` 加了断言，后者还覆盖「格内有 GPT 候选时仍是改规格」。
+  - S1：ADR 0030 第 3 行的「决策 8」改为「决策 7」。ADR 0030（决策 6、7）、0038（决策 14）、0014（决策 4、11、12）、0013（决策 7）补了指向 ADR 0042 与 0043 的反向指针。
+  - S2：`README.md:60` 与 `runners.md`「Report mode」的口径对齐。
+  - S3：`SKILL.md`「Re-routing」改为「会话建立之前的 runner 失败才改道；会话建立之后被时钟切断的，在窗口内续跑」；`runners.md`「Rework tickets」写明排返工票时删除旧的待处理规格。`receiptGuidance` 的改动：时钟切断时分三种（报告模式、没有会话 id、实现模式）；排新票的文案都要求删除旧的待处理规格；改道文案要求删除待处理规格并告知用户。`test_runner_contract.py` 新增报告模式空闲超时与无会话 id 超时两例。
+  - S4：`test_shipped_wording.py` 新增退役词检查（`posture`、`architect`、`姿态`、`架构师`，`README.md` 除外）；在 `race.md` 里人为写入这些词时测试失败，复原后通过。字符数记录已更新（见上）。
+  - S5：`case_route_validation` 的 `>= 2` 秒改为 `>= 1.9` 秒（回执时间戳截到毫秒）；`fake_stream` 终止事件之后的休眠由 0.9 秒改为 1.5 秒，`max_idle_ms` 上限由 800 改为 1200，`end_to_close_ms` 下限由 850 改为 1400。改后的上限仍能区分终止事件之后的空档。
+- 2026-12-06 结项：椰椰转达跨厂商会话对第十节返工的复验结论：「跨厂商终验已给出 ACCEPT（零阻断、零新增建议）」。工单 10 标为 `resolved`，第十节返工随本次提交落地。下一步按第九节第 4 小节第 6 步另起小工单重写 `docs/manuals/7.0.0.html`，再发版与推送；两者都要椰椰当次授权。

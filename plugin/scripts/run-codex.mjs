@@ -116,6 +116,15 @@ function parseArguments(argv) {
   return { specPath, cwd, error: null };
 }
 
+const CLAUDE_LANE_NEXT_ACTION = "This contract cannot run on the codex lane: delete the pending spec, tell the user, and dispatch it on the claude lane (SKILL.md \"Re-routing\").";
+
+// A spec_invalid cause that no spec edit fixes: the contract belongs on the claude lane.
+function claudeLaneError(message) {
+  const error = new Error(message);
+  error.nextAction = CLAUDE_LANE_NEXT_ACTION;
+  return error;
+}
+
 function requireString(value, name, { nonEmpty = false } = {}) {
   if (typeof value !== "string" || (nonEmpty && value.trim() === "")) {
     throw new Error(`Set ${name} to ${nonEmpty ? "a non-empty string" : "a string"}`);
@@ -155,7 +164,7 @@ function normalizeSpec(value) {
   const mode = value.mode ?? "implement";
   const role = mode === "implement" ? "worker" : "advisor";
   if (mode === "report" && value.role === "explorer") {
-    throw new Error("The routing profile's explorer row has no GPT candidate; dispatch the explorer on the claude lane");
+    throw claudeLaneError("The routing profile's explorer row has no GPT candidate; dispatch the explorer on the claude lane");
   }
   if (value.role !== role) {
     throw new Error(`Set role to ${role} for ${mode} mode`);
@@ -768,8 +777,13 @@ function initialState(startedAt) {
 
 function receiptGuidance(state) {
   const resume = state.codexSessionId ? ` with resume_session_id=${state.codexSessionId}` : "";
-  const reroute = "Re-route the contract unchanged to the next candidate in the cell, in the profile's lane order (SKILL.md \"Re-routing\"); this is not a capability failure.";
-  const clock = `A clock cut the lane and verification did not run. Within the reuse window, queue a rework ticket${resume} so the lane finishes its own verification; do not hand-verify the working tree.`;
+  const reroute = "Delete the pending spec, tell the user, and re-route the contract unchanged to the next candidate in the cell, in the profile's lane order (SKILL.md \"Re-routing\"); this is not a capability failure.";
+  // A rework ticket is a new pending file; the old one stays without a complete receipt and blocks the receipt gate.
+  const clock = !resume
+    ? `A clock cut the lane before it reported a session id, so it cannot resume. ${reroute}`
+    : state.mode === "report"
+      ? `A clock cut the read-only lane before it answered. Within the reuse window, delete the old pending spec and queue the same question${resume}.`
+      : `A clock cut the lane and verification did not run. Within the reuse window, delete the old pending spec and queue a rework ticket${resume} so the lane finishes its own verification; do not hand-verify the working tree.`;
   switch (state.errorClass) {
     case "complete":
       return [null, null];
@@ -783,7 +797,7 @@ function receiptGuidance(state) {
       return [
         state.reason ?? "The Codex CLI ended without an exit code.",
         resume
-          ? `Read the CLI failure in the runner's stderr; for an environment cause, fix it and resume${resume} within the reuse window; otherwise count it as a failed attempt (SKILL.md "Escalation").`
+          ? `Read the CLI failure in the runner's stderr; for an environment cause, fix it, delete the old pending spec and resume${resume} within the reuse window; otherwise count it as a failed attempt (SKILL.md "Escalation").`
           : reroute,
       ];
     case "idle_timeout":
@@ -800,7 +814,7 @@ function receiptGuidance(state) {
         exit_code === 0 ? [] : [`command ${index + 1} exited with code ${exit_code}`]);
       return [
         `Verification failed: ${failures.join("; ")}.`,
-        "Read each failing command's output_log and re-run only its failing cases; send a rework ticket whose Objective is the defect, or a corrected contract for a contract gap.",
+        "Read each failing command's output_log and re-run only its failing cases; then delete the old pending spec and queue a rework ticket whose Objective is the defect, or a corrected contract for a contract gap.",
       ];
     }
     case "no_diff":
@@ -811,10 +825,10 @@ function receiptGuidance(state) {
     case "unexpected_diff":
       return [
         `The read-only lane left changes in: ${state.changedFiles.join(", ")}.`,
-        "A read-only lane changed the working tree, which is a failure: inspect and revert its changes, then re-dispatch or re-route.",
+        "A read-only lane changed the working tree, which is a failure: inspect and revert its changes, then run this pending spec again, or delete it, tell the user and re-route.",
       ];
     case "empty_report":
-      return ["The Codex CLI returned an empty report.", "The read-only lane returned no answer: re-dispatch or re-route it; the pending spec stays."];
+      return ["The Codex CLI returned an empty report.", "The read-only lane returned no answer: run this pending spec again, or delete it, tell the user and re-route."];
     case "git_status_failed":
       return ["Git status failed while checking the working tree for changes.", "The runner could not tell what changed: check that --cwd is a git working tree and run the runner again."];
   }
@@ -1071,7 +1085,7 @@ async function main() {
     state.idleTimeoutSec = spec.idle_timeout_sec;
     state.timeoutSec = spec.timeout_sec;
   } catch (error) {
-    return rejectSpec(state, errorMessage(error));
+    return rejectSpec(state, errorMessage(error), error?.nextAction ?? null);
   }
 
   let profile;
@@ -1084,9 +1098,9 @@ async function main() {
     const tables = parseRoutingProfile(profile);
     const routeModel = ROUTE_MODELS.get(spec.model) ?? spec.model;
     const verdict = validateRoute(spec.role, spec.tier, `${routeModel}[${spec.effort}]`, spec.basis, tables);
-    if (!verdict.valid) throw new Error(verdict.message);
+    if (!verdict.valid) throw verdict.claudeLane ? claudeLaneError(verdict.message) : new Error(verdict.message);
   } catch (error) {
-    return rejectSpec(state, `Routing profile ${ROUTING_PROFILE_PATH}: ${errorMessage(error)}`);
+    return rejectSpec(state, `Routing profile ${ROUTING_PROFILE_PATH}: ${errorMessage(error)}`, error?.nextAction ?? null);
   }
   if (spec.resume_session_id !== null && spec.allow_stale_reuse_reason === null) {
     let windowMs;

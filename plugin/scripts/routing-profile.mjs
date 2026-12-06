@@ -76,7 +76,7 @@ export function parseCodexReuseWindow(markdown) {
 }
 
 export function validateRoute(role, tier, dial, basis, tables) {
-  const invalid = (message) => ({ valid: false, message });
+  const invalid = (message, claudeLane = false) => ({ valid: false, message, claudeLane });
   if (!ROLES.includes(role)) return invalid(`Set role to one of: ${ROLES.join(", ")}`);
   if (!TIERS.includes(tier)) return invalid(`Set tier to one of: ${TIERS.join(", ")}`);
   const allowed = tier === "mainstay"
@@ -102,9 +102,9 @@ export function validateRoute(role, tier, dial, basis, tables) {
     const fix = gpt.length > 0
       ? `set model and effort to a GPT dial: ${gpt.join(", ")}`
       : "dispatch a Claude candidate on the claude lane";
-    return invalid(`dial ${dial} is outside ${role}/${tier}; ${fix}; legal dials: ${legal.join(", ")}`);
+    return invalid(`dial ${dial} is outside ${role}/${tier}; ${fix}; legal dials: ${legal.join(", ")}`, gpt.length === 0);
   }
-  return { valid: true, message: null };
+  return { valid: true, message: null, claudeLane: false };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

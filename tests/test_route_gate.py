@@ -111,6 +111,24 @@ def assert_deny(result, *fragments):
     assert reason.startswith("fable-advisor route gate: "), reason
     for fragment in fragments:
         assert fragment in reason, reason
+    return reason
+
+
+def template_of(reason):
+    """The route line between the backticks after "use " in a deny reason."""
+    start = reason.index("; use `") + len("; use `")
+    return reason[start:reason.index("`", start)]
+
+
+def assert_send_round_trip(payload, plugin, line, *fragments):
+    """A SendMessage deny names a template that passes when pasted as the first line."""
+    reason = assert_deny(run_hook(payload, plugin), *fragments)
+    for wrong in ("model and agent file", "set model", "worker file"):
+        assert wrong not in reason, reason
+    template = template_of(reason)
+    assert template == line, (template, reason)
+    payload["tool_input"]["message"] = prompt_of(template)
+    assert_allow(run_hook(payload, plugin))
 
 
 def route(role, tier, dial, kind=None, ref="stated"):
@@ -562,6 +580,39 @@ def case_send_missing_route():
         assert_deny(run_hook(payload, fx.plugin), "target dial is fable-5-2[high]")
 
 
+def case_send_template_round_trip():
+    """Templates keep the target's dial at a tier that holds it, including same-model."""
+    with fixture() as fx:
+        transcript = fx.transcript([assistant("claude-opus-5-5", "high"), user()])
+        advisor = agent_id("7")
+        fx.meta(transcript, advisor, "fable-advisor:advisor-xh", model="fable")
+        fx.sub_jsonl(transcript, advisor, [assistant("claude-fable-5-2-20251001", "high"), user()])
+        crux = "Route: role=advisor tier=crux dial=fable-5-2[high] basis=low-confidence ref=<non-empty reference>"
+        assert_send_round_trip(send_call(advisor, "continue the work", transcript), fx.plugin, crux,
+                               "add a Route line as the first line", "tiers holding the target dial: crux")
+        wrong_tier = route("advisor", "mainstay", "fable-5-2[high]")
+        assert_send_round_trip(send_call(advisor, prompt_of(wrong_tier), transcript), fx.plugin, crux,
+                               "target dial fable-5-2[high] is outside advisor mainstay",
+                               "legal basis kinds: low-confidence, user-declaration")
+        kept = route("advisor", "crux", "fable-5-2[medium]", "user-declaration", "the user asked for fable")
+        assert_send_round_trip(
+            send_call(advisor, prompt_of(kept), transcript), fx.plugin,
+            "Route: role=advisor tier=crux dial=fable-5-2[high] basis=user-declaration ref=the user asked for fable",
+            "does not match the target dial fable-5-2[high]")
+
+        worker = agent_id("8")
+        fx.meta(transcript, worker, "fable-advisor:worker-h", model="opus")
+        fx.sub_jsonl(transcript, worker, [assistant("claude-opus-5-5", "high"), user()])
+        assert_send_round_trip(
+            send_call(worker, prompt_of("Route: role=worker tier=same-model dial=opus-5-5[high]"), transcript),
+            fx.plugin,
+            "Route: role=worker tier=same-model dial=opus-5-5[high] basis=same-model ref=<non-empty reference>",
+            "tiers holding the target dial: crux, same-model")
+        assert_send_round_trip(
+            send_call(worker, "continue the work", transcript), fx.plugin,
+            "Route: role=worker tier=crux dial=opus-5-5[high] basis=key-difficulty ref=<non-empty reference>")
+
+
 def case_send_record_without_effort():
     """A record with no effort writes a bare dial, including for a bracketed model."""
     with fixture() as fx:
@@ -574,7 +625,8 @@ def case_send_record_without_effort():
         ])
         line = route("explorer", "crux", "sonnet-5-5[high]", "key-difficulty")
         payload = send_call(agent, prompt_of(line), transcript)
-        assert_deny(run_hook(payload, fx.plugin), "does not match derived dial sonnet-5-5;")
+        assert_deny(run_hook(payload, fx.plugin), "does not match the target dial sonnet-5-5;",
+                    "sits in no explorer cell, so dispatch a fresh agent at a legal dial")
 
 
 def case_send_meta_without_model():
@@ -741,6 +793,7 @@ CASES = [
     ("21: SendMessage route matches last assistant record allows", case_send_matches_record),
     ("21b: SendMessage skips a trailing synthetic record", case_send_skips_synthetic),
     ("22: SendMessage missing route denies", case_send_missing_route),
+    ("22b: SendMessage deny templates pass when pasted", case_send_template_round_trip),
     ("23: SendMessage meta.json fallback allows", case_send_meta_fallback),
     ("23b: SendMessage record without effort is a bare dial", case_send_record_without_effort),
     ("23c: SendMessage meta.json without model derives under FORCE", case_send_meta_without_model),

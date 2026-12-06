@@ -18,6 +18,13 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 NODE = shutil.which("node")
 
 
+SPEC_FIX_NEXT_ACTION = "Fix the spec as reason says and run the runner again; the pending spec stays."
+CLAUDE_LANE_NEXT_ACTION = (
+    "This contract cannot run on the codex lane: delete the pending spec, tell the user, "
+    'and dispatch it on the claude lane (SKILL.md "Re-routing").'
+)
+
+
 def base_spec(**overrides):
     spec = {
         "role": "advisor" if overrides.get("mode") == "report" else "worker",
@@ -262,7 +269,8 @@ def case_route_validation():
             lane = datetime.fromisoformat(receipt["lane_finished_at"])
             finished = datetime.fromisoformat(receipt["finished_at"])
             if tier == "crux":
-                assert (finished - lane).total_seconds() >= 2, receipt
+                # Receipt timestamps are truncated to milliseconds, so a 2 s check can measure 1.999 s.
+                assert (finished - lane).total_seconds() >= 1.9, receipt
         result, receipt = run_runner(runner, cwd, spec, bin_dir, env)
         assert result.returncode == 0 and receipt["basis"] is None, (result.stderr, receipt)
         call_log.unlink()
@@ -270,7 +278,17 @@ def case_route_validation():
         result, receipt = run_runner(runner, cwd, spec, bin_dir, env)
         assert result.returncode != 0 and receipt["error_class"] == "spec_invalid", (result.stderr, receipt)
         assert "dial gpt-6.2-astra[medium] is outside worker/mainstay" in result.stderr, result.stderr
+        assert "set model and effort to a GPT dial" in receipt["reason"], receipt
+        assert receipt["next_action"] == SPEC_FIX_NEXT_ACTION, receipt
         assert not call_log.exists() and receipt["lane_finished_at"] is None
+        claude_only = "| worker | sonnet-5-5[high] | sonnet-5-5[high] | sonnet-5-5[high] |"
+        profile.write_text("\n".join(
+            claude_only if line.startswith("| worker |") else line for line in fixture_profile().splitlines()))
+        result, receipt = run_runner(runner, cwd, spec, bin_dir, env)
+        assert receipt["error_class"] == "spec_invalid", (result.stderr, receipt)
+        assert "dispatch a Claude candidate on the claude lane" in receipt["reason"], receipt
+        assert receipt["next_action"] == CLAUDE_LANE_NEXT_ACTION, receipt
+        assert not call_log.exists() and receipt["lane_finished_at"] is None, receipt
         profile.unlink()
         result, receipt = run_runner(runner, cwd, spec, bin_dir, env)
         assert receipt["error_class"] == "spec_invalid" and str(profile) in result.stderr
@@ -312,6 +330,7 @@ def case_mode_validation():
         assert receipt["error_class"] == "spec_invalid", receipt
         assert "explorer row has no GPT candidate" in receipt["reason"], receipt
         assert "dispatch the explorer on the claude lane" in receipt["reason"], receipt
+        assert receipt["next_action"] == CLAUDE_LANE_NEXT_ACTION, receipt
         assert not call_log.exists() and not (cwd / ".fable-advisor" / "running").exists()
     print("ASSERT mode validation: invalid=spawn-free implement verification=unchanged")
 
@@ -498,7 +517,8 @@ def case_verification_output_log():
         assert receipt["reason"] == "Verification failed: command 1 exited with code 3.", receipt
         assert receipt["next_action"] == (
             "Read each failing command's output_log and re-run only its failing cases; "
-            "send a rework ticket whose Objective is the defect, or a corrected contract for a contract gap."
+            "then delete the old pending spec and queue a rework ticket whose Objective is the defect, "
+            "or a corrected contract for a contract gap."
         ), receipt
         first, second = receipt["verification"]
         assert first["exit_code"] == 3, first
@@ -1041,7 +1061,7 @@ for delay in ([0.02, 0.02] if mode == "initial_gap" else [0.2, 0.5]):
     print(json.dumps({"type": "progress"}), flush=True)
 time.sleep(0.2)
 print(json.dumps(terminal), flush=True)
-time.sleep(0.9)
+time.sleep(1.5)
 """,
     )
 
@@ -1069,8 +1089,9 @@ def case_idle_diagnostic():
                 assert result.returncode == 0
                 assert receipt["error_class"] == "complete"
                 assert type(receipt["max_idle_ms"]) is int
-                assert 450 <= receipt["max_idle_ms"] < 800, receipt
-                assert receipt["end_to_close_ms"] >= 850, receipt
+                # The bound leaves room for interpreter start-up and stays below the 1.5 s gap after the terminal event.
+                assert 450 <= receipt["max_idle_ms"] < 1200, receipt
+                assert receipt["end_to_close_ms"] >= 1400, receipt
             print("ASSERT idle: runner=%s mode=%s max_idle_ms=%s" % (
                 "codex", mode, receipt["max_idle_ms"],
             ))
@@ -1279,10 +1300,21 @@ def case_idle_and_wall_deadlines():
     assert receipt["reason"] == "The Codex CLI emitted no events for 0.5 seconds.", receipt
     assert receipt["codex_session_id"], receipt
     assert receipt["next_action"] == (
-        "A clock cut the lane and verification did not run. Within the reuse window, queue a rework ticket "
-        f"with resume_session_id={receipt['codex_session_id']} so the lane finishes its own verification; "
-        "do not hand-verify the working tree."
+        "A clock cut the lane and verification did not run. Within the reuse window, delete the old pending spec "
+        f"and queue a rework ticket with resume_session_id={receipt['codex_session_id']} so the lane finishes "
+        "its own verification; do not hand-verify the working tree."
     ), receipt
+
+    _, receipt, _, pending_kept, _ = run_deadline(
+        base_spec(mode="report", idle_timeout_sec=idle, **spec_model),
+        {"DEADLINE_MODE": "silence_after", "DEADLINE_HANG": "60"},
+    )
+    assert receipt["error_class"] == "idle_timeout" and receipt["mode"] == "report", receipt
+    assert receipt["next_action"] == (
+        "A clock cut the read-only lane before it answered. Within the reuse window, delete the old pending spec "
+        f"and queue the same question with resume_session_id={receipt['codex_session_id']}."
+    ), receipt
+    assert pending_kept
     assert receipt["verification"] == []
     assert receipt["idle_timeout_sec"] == idle
     assert receipt["timeout_sec"] is None
@@ -1313,6 +1345,18 @@ def case_idle_and_wall_deadlines():
     print("ASSERT wall-timeout: runner=%s elapsed=%.2f timeout pending=kept" % (
         "codex", elapsed,
     ))
+
+    _, receipt, _, pending_kept, _ = run_deadline(
+        base_spec(idle_timeout_sec=5, timeout_sec=0.3, **spec_model),
+        {"DEADLINE_MODE": "no_events", "DEADLINE_HANG": "2"},
+    )
+    assert receipt["error_class"] == "timeout" and receipt["codex_session_id"] is None, receipt
+    assert receipt["next_action"] == (
+        "A clock cut the lane before it reported a session id, so it cannot resume. Delete the pending spec, "
+        "tell the user, and re-route the contract unchanged to the next candidate in the cell, in the profile's "
+        'lane order (SKILL.md "Re-routing"); this is not a capability failure.'
+    ), receipt
+    assert pending_kept
 
     # No timeout_sec means no absolute ceiling: keep emitting past idle
     # (the scaled stand-in for the old 600s wall default) and still complete.

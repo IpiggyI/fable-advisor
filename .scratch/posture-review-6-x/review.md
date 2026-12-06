@@ -435,4 +435,41 @@ Status: ready-for-human
    - 将完整变更与实测输出交由本独立跨厂商对话（Gemini 4 Carbon High）按本节第 1–4 小节逐项验收。
    - 验收通过后，另开小工单重写 `docs/manuals/7.0.0.html` 并按 `docs/agents/plugin-release.md` 走完版本号更新、推送 `origin` 与双侧 `claude plugin` 更新。
 
+---
+
+## 十、跨厂商独立终验结论（2026-12-06，Gemini 4 Carbon High，范围 `43dd313..a8724d1`）
+
+### 1. 验收裁决与交接事项核定
+
+- **总体结论**：`ACCEPT-WITH-REWORK`（2 项 `blocking`，5 项 `suggestion`）。本轮交付完成了第九节定案中的姿态与架构师退役、18 项清理、`E1` 实证频次表（119 个历史会话）以及上下文字符预算锁。
+- **交接复核裁定**（对应 [issues/10-posture-retirement-and-text-diet.md](issues/10-posture-retirement-and-text-diet.md) 第 85–88 行）：
+  - 插件内部第 3 轮未覆盖的后续三处改写中，[runners.md](../../plugin/skills/orchestration/runners.md) 的「续用窗口」段（`:121`）与批次调度器「回执门」段（`:185`）均与当前实现逐句一致，无需再开第 3 轮插件内部复核；[lanes-claude-code.md](../../plugin/skills/orchestration/lanes-claude-code.md) 的「路由门」引言段（`:25`）受下方 `B1` 影响，随代码修补一并校准。
+  - 全部 20 对 `plugin/**/*.md` 与对应 `docs/zh/**/*.md` 中文镜像文件经全文核对，行数一致、结构对齐、语义一比一对应；全仓发布文件及中文镜像中 `posture`、`姿态`、`architect` 与 `架构师` 已清零，仅 `README.md:141` 历史升级说明与普通形容词 `architectural` 合法保留。
+
+### 2. 阻断项（`blocking`，须修补后结项）
+
+- **B1（`SendMessage` 路由门拒绝模板自相矛盾且指令不可执行，说明引言漏掉续发分支；违反第九节 `C1-1` 与 `ADR 0043` 决策 4）**：
+  - **触发路径**：当角色池子代理运行在 `crux`、`rescue` 或 `same-model` 档位且目标拨盘（例如 `fable-5-2[high]` 或 `opus-5-5[medium]`）不在 `mainstay` 单元格内，主代理调用 `SendMessage` 时漏写首行路由行、路由行格式错误或误写 `tier=mainstay`。
+  - **问题机制与位置**：[route-gate.py](../../plugin/hooks/route-gate.py)（`:427-450`、`:521-532`、`:692-709`）中 `check_send` 将 `suggested_tier` 回退的 `mainstay` 与 `known_dial` 传给 `route_fix`；因目标拨盘不在 `mainstay` 单元格内，`route_fix` 将模板里的 `dial` 替换为 `mainstay` 首个候选，导致同一条拒绝消息在末尾给出 `target dial is fable-5-2[high]` 的同时，给出会再次被 `match_route` 与 `tier_error` 拒绝的 `use` 模板与「选择能产生合法拨盘的型号与代理文件」提示。[lanes-claude-code.md](../../plugin/skills/orchestration/lanes-claude-code.md) 第 25 行及其中文镜像 [lanes-claude-code.md（中文镜像）](../../docs/zh/skills/orchestration/lanes-claude-code.md) 第 25 行也只描述了首次派发。
+  - **验收要求**：`SendMessage` 拒绝模板须按目标实际拨盘 `known_dial` 所在合法档位或 `same-model` 生成可粘贴通过的路由行，且不提示在 `SendMessage` 上修改 `model` 或代理文件；同步校准中英文引言，并在 [test_route_gate.py](../../tests/test_route_gate.py) `:551-563` 补齐对返回模板的往返校验。
+
+- **B2（报告模式传入 `explorer` 角色及无 GPT 候选格路由失败时，回执 `reason` 与 `next_action` 正面冲突；违反第九节 `C1-2`、`C1-5` 与 `ADR 0043` 决策 5、8）**：
+  - **触发路径**：在待处理目录写入 `{"mode": "report", "role": "explorer", ...}` 规格并运行 `codex` 调度脚本，或当路由格无 `gpt-` 候选触发 [routing-profile.mjs](../../plugin/scripts/routing-profile.mjs) `:101-105` 校验失败。
+  - **问题机制与位置**：[run-codex.mjs](../../plugin/scripts/run-codex.mjs)（`:157-159`、`:776-777`、`:957-963`、`:1073-1090`）抛出指向改道 `claude` 车道的 `reason`，却因未向 `rejectSpec` 传入专用 `nextAction` 而落入默认文案（要求修改规格后重跑调度脚本并保留待处理文件）。[runners.md](../../plugin/skills/orchestration/runners.md) 第 96 行要求按 `next_action` 行事，此时保留待处理文件会导致停止钩子阻断会话结束。
+  - **验收要求**：必须离开当前调度脚本的改道型 `spec_invalid` 分支，其 `next_action` 须明确指示删除待处理规格文件、向用户说明并改由 `claude` 车道派发；在 [test_runner_contract.py](../../tests/test_runner_contract.py) `:309-315` 的 `case_mode_validation` 补充 `next_action` 断言。
+
+### 3. 建议项（`suggestion`，不阻断验收，主代理可按自写小单元顺手收口）
+
+- **S1**：修正 [ADR 0030](../../docs/adr/0030-global-plan-route-gate-reuse-window.md) 第 3 行将「决策 8 的 `codex` 续用窗口」错标为第 8 项的问题（实际在决策 7，见 `:109-115`），并按需补齐 `ADR 0030`（决策 6、7）、[ADR 0038](../../docs/adr/0038-per-unit-delegation-judgment.md)（决策 14）、[ADR 0014](../../docs/adr/0014-role-pool-posture.md)（决策 4、11、12）与 [ADR 0013](../../docs/adr/0013-delivery-contract-not-build-instructions.md)（决策 7）对 `ADR 0042` 与 `ADR 0043` 的反向指针。
+- **S2**：将 [README.md](../../README.md) 第 60 行报告模式描述中的 `an unchanged tree is complete` 对齐为 [runners.md](../../plugin/skills/orchestration/runners.md) `:129` 口径（无变更属于正常结果且不触发 `no_diff`，其后仍依次判定 `verification_failed` 与 `empty_report`）。
+- **S3**：理顺 [SKILL.md](../../plugin/skills/orchestration/SKILL.md) 第 103 行（超时候选原样改道）与 [run-codex.mjs](../../plugin/scripts/run-codex.mjs)（`:772`、`:789-792` 时钟切断后在窗口内排返工票续跑核验）之间的字面张力，并区分只读报告模式、无会话编号超时以及重排新票时清理旧待处理规格文件的提示。
+- **S4**：在 [test_shipped_wording.py](../../tests/test_shipped_wording.py) `:21-58` 补锁 `\bposture\b`、`\barchitect\b`、`姿态` 与 `架构师` 防止回潮，并将 [issues/10-posture-retirement-and-text-diet.md](issues/10-posture-retirement-and-text-diet.md) 第 76 行字符数实测更新为 `a8724d1` 口径（`runners.md` `28,951`，`lanes-claude-code.md` `7,044`）。
+- **S5**：记录并酌情放宽 [test_runner_contract.py](../../tests/test_runner_contract.py) 两处既有时钟边界引发的偶发噪音：第 265 行墙上时钟毫秒截断与第 1072 行子进程启动叠加 `0.5` 秒休眠的 `< 800` 毫秒紧上限（均与本次生产改动无关，单独重跑已验证 `25/25` 通过）。
+
+### 4. 收尾门禁约定
+
+- 修补 `B1`、`B2`（以及选修的 `S1`–`S5`）并完成对应中文镜像同步后，在 WSL 重跑全量 `tests/test_*.py`；若涉及 `run-codex.mjs` 或 `tests/test_runner_lifecycle_windows.cjs` 改动，须在 Windows 原生 Node 下重跑两份 `.cjs` 生命周期测试。
+- 上述复验全部通过且阻断项闭环后，工单 10 即可标为 `resolved`，随后按第九节第 4 小节第 6 步另起小工单重写 `docs/manuals/7.0.0.html` 并执行发版与推送。
+
+
 

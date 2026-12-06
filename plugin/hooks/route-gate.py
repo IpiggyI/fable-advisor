@@ -469,6 +469,32 @@ def missing_model_fix(table, role, tier, effort, env, session_model):
     return "select an agent file and model alias that produce a listed dial; this file has no legal alias at this tier"
 
 
+def send_route_fix(reason, table, role, parsed, text, dial, same_model_dial):
+    """A SendMessage template keeps the target's dial and names a tier whose cell holds it."""
+    if not reason or not dial or role not in table["claude_code"]:
+        return reason
+    cells = table["claude_code"].get(role, {})
+    tiers = [tier for tier in TIERS if dial in cells.get(tier, [])]
+    if role == "worker" and same_model_dial == dial:
+        tiers.append("same-model")
+    if not tiers:
+        return "%s; the target dial %s sits in no %s cell, so dispatch a fresh agent at a legal dial" % (
+            reason, dial, role)
+    requested = suggested_tier(parsed, text)
+    tier = requested if requested in tiers else tiers[0]
+    kinds = ("same-model",) if tier == "same-model" else BASIS.get((role, tier), ())
+    line = "Route: role=%s tier=%s dial=%s" % (role, tier, dial)
+    if kinds:
+        kind, ref = kinds[0], "<non-empty reference>"
+        if parsed is not None and parsed[1] == tier and parsed[3] in kinds and (parsed[4] or "").strip():
+            kind, ref = parsed[3], parsed[4]
+        line += " basis=%s ref=%s" % (kind, ref)
+    fix = "%s; use `%s`; tiers holding the target dial: %s" % (reason, line, ", ".join(tiers))
+    if kinds:
+        fix += "; legal basis kinds: %s" % ", ".join(kinds)
+    return fix
+
+
 def basis_error(role, tier, kind, ref):
     if tier == "mainstay":
         if kind is None:
@@ -496,9 +522,12 @@ def basis_error(role, tier, kind, ref):
     return None
 
 
-def tier_error(role, tier, dial, kind, ref, model, session_model, session_error, agent_name, table):
+def tier_error(role, tier, dial, kind, ref, model, session_model, session_error, agent_name, table, send=False):
+    """send: the target already runs, so its model and agent file are fixed and send_route_fix states the fix."""
     if tier == "same-model":
         if not agent_name.startswith("worker-"):
+            if send:
+                return "same-model applies only to a worker agent"
             return "same-model applies only to a worker agent; select a worker file or use a regular tier for this role"
         err = basis_error(role, tier, kind, ref)
         if err:
@@ -507,6 +536,8 @@ def tier_error(role, tier, dial, kind, ref, model, session_model, session_error,
             return "session model unavailable (%s); dispatch after any other reply before using same-model" % (
                 session_error or "no assistant record")
         if model != session_model:
+            if send:
+                return "same-model requires session model %s; the target runs %s" % (session_model, model)
             return "same-model requires session model %s; dispatch with a model that resolves to it (currently %s)" % (
                 session_model, model)
         # The cell check is waived. The derived model still has to appear in the table.
@@ -519,18 +550,22 @@ def tier_error(role, tier, dial, kind, ref, model, session_model, session_error,
     if cell is None:
         return "no Claude Code cell for %s at %s; select a role and tier listed in the profile" % (role, tier)
     if dial not in cell:
+        if send:
+            return "target dial %s is outside %s %s" % (dial, role, tier)
         return "derived dial %s is outside %s %s; select a model and agent file that produce a legal dial" % (dial, role, tier)
     return basis_error(role, tier, kind, ref)
 
 
-def match_route(parsed, role, dial, model, session_model, session_error, agent_name, table):
+def match_route(parsed, role, dial, model, session_model, session_error, agent_name, table, send=False):
     route_role, tier, route_dial, kind, ref = parsed
     if route_role != role:
         return "route role %s does not match agent role %s; set role=%s" % (route_role, role, role)
     if route_dial != dial:
+        if send:
+            return "route dial %s does not match the target dial %s" % (route_dial, dial)
         return "route dial %s does not match derived dial %s; match dial to the selected model and agent file" % (route_dial, dial)
     return tier_error(
-        role, tier, dial, kind, ref, model, session_model, session_error, agent_name, table)
+        role, tier, dial, kind, ref, model, session_model, session_error, agent_name, table, send)
 
 
 def role_of_name(agent_name):
@@ -690,8 +725,8 @@ def check_send(data, env, target):
         route_err = "message is not a string; set message to a string starting with a Route line"
 
     def finish(reason, known_dial, same_model_dial=None):
-        fix = route_fix(reason, table, role or role_of_name(agent_name),
-                        suggested_tier(parsed, message), known_dial, same_model_dial)
+        fix = send_route_fix(reason, table, role or role_of_name(agent_name),
+                             parsed, message, known_dial, same_model_dial)
         return target_reason(fix, known_dial)
 
     if agent_err:
@@ -706,7 +741,8 @@ def check_send(data, env, target):
     if route_err:
         return finish(route_err, dial, same_model_dial)
     return finish(match_route(
-        parsed, role, dial, model, session_model, session_error, agent_name, table), dial, same_model_dial)
+        parsed, role, dial, model, session_model, session_error, agent_name, table, send=True),
+        dial, same_model_dial)
 
 
 def evaluate(raw, target):
