@@ -59,3 +59,4 @@ Status: ready-for-human
   - 说明书用已验收的 `1805c5c` 版。工作区里 2026-12-06 23:48 的一份未经审查的改写，按椰椰的选择不发布，已移到 `outputs/7.0.0-uncommitted-rewrite-2026-12-06-2348.html`（不入库）。
   - 发布前全量测试：WSL 下 15 个 `tests/test_*.py` 全部通过。
   - Codex 的 fast：两侧 `~/.codex/config.toml` 已是 `service_tier = "fast"`，`[features] fast_mode = true`；椰椰确认现状满足，不改插件，两侧更新后复查。
+- 2026-12-07 步骤 3、4 完成：推送 `76e64b5..1e088e4`；WSL 与 Windows 都报告 6.7.0 更新到 7.0.0。两侧缓存 `7.0.0/` 与 `plugin/` 逐文件一致（Windows 侧忽略 CRLF 后比较）。两侧 Codex 配置仍是 `service_tier = "fast"`。步骤 5（加载行为对照）等椰椰重启会话后再做。
