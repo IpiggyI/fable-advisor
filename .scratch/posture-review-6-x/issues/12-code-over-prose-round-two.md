@@ -1,6 +1,6 @@
 # 12 — 第二批代码替代文本与面向代理的精简（并入 7.0.0）
 
-Status: ready-for-agent
+Status: ready-for-human
 
 上游：[review.md](../review.md) 第十一节（2026-12-06 椰椰确认，唯一对账基准）；[ADR 0044](../../../docs/adr/0044-code-over-prose-round-two.md)。椰椰 2026-12-06 的指令：按第十一节第 4 小节第 1 至 4 步推进；工作区里工单 11 未提交的说明书改稿保留不动；全部测试和说明书增量同步完成后停下，不推送，交跨厂商会话终验。
 
@@ -44,11 +44,11 @@ Status: ready-for-agent
 
 ## Batch checks
 
-- WSL 全量测试：**passed**（2026-12-06，U5 第二次同步与两轮复核修正落盘之后）。15 个 `tests/test_*.py` 全部退出 0；`test_context_budget` 5/5，`test_zh_mirror` 21/21，`test_shipped_wording` 59/59，`test_runner_contract` 27/27。
+- WSL 全量测试：**passed**（2026-12-06，U5 第二次同步、代码复核修正与散文第一轮修正落盘之后；散文第二轮修正之后的复跑见 Comments）。15 个 `tests/test_*.py` 全部退出 0；`test_context_budget` 5/5，`test_zh_mirror` 21/21，`test_shipped_wording` 59/59，`test_runner_contract` 27/27。
 - Windows 原生 Node 两份 `.cjs`：**passed**（2026-12-06，Node v24.19.0）。在 U3 合入、U4 英文定稿之后的主工作区副本上跑，副本放在 Windows 临时目录，跑完已删除。`test_runner_lifecycle_windows.cjs` 3 个 PASS，退出码 0；`test_batch_lifecycle_windows.cjs` 1 个 PASS，退出码 0。
   - 复跑（`FABLE_BATCH_PID` 修正之后，同样的副本方式）：**passed**。runner 3 个 PASS、batch 1 个 PASS，两者退出码 0，Node v24.19.0。
 - 插件内部第 3 层复核：代码两轮结束，第二轮 ACCEPT。散文两轮结束，第二轮仍有 2 条 `blocking`，按 `SKILL.md`「Two review rounds」停下交椰椰决定；椰椰选择修正后继续，不做第三轮，修正由跨厂商终验核对。详见 Comments。
-- 说明书检查：pending。
+- 说明书检查：**passed**（2026-12-06，主代理复跑）。`html.parser` 没有错配与未闭合；29 个内部链接（23 个不同目标）都有对应 `id`，没有重复 `id`；没有外部 URL；第一部分与页首没有「姿态」「架构师」。截图由 worker 拍摄并逐张看过，主代理复看了第 12、13、22 节。
 
 ## Comments
 
@@ -111,4 +111,25 @@ Status: ready-for-agent
   - 第二轮建议：`batch-scheduler.md` 第 43 行改为「调度器立即删除它为这份契约持有的标记」，`marker_conflict` 时别的 runner 的标记不受影响。为守住 5,200 上限，第 3 行删去「so the main session wakes once」，唤醒一事第 43 行已写。
   - 字符数：`runners.md` 11,047，`batch-scheduler.md` 5,188；`test_context_budget` 5/5。
   - U5 第三轮（`SendMessage`，同一拨盘）同步了这两处孪生；`test_zh_mirror` 21/21，`test_shipped_wording` 59/59，抽查孪生无误。WSL 全量之后只改了这两份散文，复跑了读取它们的 `test_context_budget`、`test_zh_mirror`、`test_shipped_wording`，以及 `test_session_start`，全部通过。
+- 2026-12-06 U6 提交：`0fc2e0f`，53 个文件，按名暂存。工单 11 的三份在途文件和其他无关改动都没有进这次提交。散文复核用的工作树已删除，两份回执另存在会话草稿区。
+- 2026-12-06 U6 说明书增量同步（同模派发 `worker`，`fable-advisor:worker-h`，`opus-5-5[high]`，新会话）：第 1 层验收通过。说明书仍未暂存。
+  - 改动：
+    - 第 01、04、05、09、11、12、13、15、16 节写入 C2-1 至 C2-5、`batch-scheduler.md`、`timeout_sec` 与 `kill` 的口径、清理例外、ADR 0044 已知缺口。
+    - 第 17 节加三行对照。第 18 节加 ADR 0044 卡片。第 19 节换新数字与新上限。第 20 节改为 113 个文件（A 33、M 68、D 12）。第 21 节标出 ADR 0043 的 Bash 钩子否决已被推翻。第 22 节加三条不兼容与一行待处理规格。
+  - 数字：现场测量，与主代理在 `0fc2e0f` 的测量一致。判断卡 2,886；`SKILL.md` 25,923；`runners.md` 11,047；`batch-scheduler.md` 5,188；`lanes-claude-code.md` 3,437；`routing-profile.md` 4,992；10 个 agent 文件 15,319；随包 md 77,731；测试文件 15 个。
+  - 相对工单 11 的版本，改动约 250 行；`11-manual-rewrite.md` 与 `07-release-7-0-0.md` 和开工时的备份逐字节相同。
+  - worker 报告：390 宽度下第 04 节型号排名表和第 08 节溢出。这两节不属于工单 12，没有改。
+
+## 交跨厂商终验
+
+- 范围：`git diff 512e427..HEAD`，即基线提交 `3117fef`、实施提交 `0fc2e0f` 和本条所在的交接提交；加上工作区里未暂存的 `docs/manuals/7.0.0.html`（工单 11 改稿加本工单的增量）。
+- 插件内第 3 层的状态：
+  - 代码两轮，第二轮 ACCEPT。
+  - 散文两轮，第二轮的 2 条 `blocking` 按椰椰决定修正后没有再复核。请核对 `runners.md` 第 50 行、`batch-scheduler.md` 第 3 与第 43 行，以及 ADR 0044「已知缺口」新增的一条。
+- 说明书没有做第 3 层事实核查。
+- 已知且本工单不改的项：
+  - 代码复核的 5 条建议，见上文 U6 代码一条。
+  - 说明书第 16 节列出的两处文字与代码出入：`routing-profile.md` 的别名说法；`runners.md`「The receipt gate」末句的「回执存在」。二者早于本工单。
+  - 说明书 390 宽度下第 04、08 节溢出。
+- 不推送；版本字段未改；两侧更新没有做（工单 07）。
 
