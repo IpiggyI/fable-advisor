@@ -562,5 +562,25 @@ Status: ready-for-human
 - 修补 `B1` 至 `B4`（以及选修的 `S1` 至 `S5`），若修改了 [SKILL.md](../../plugin/skills/orchestration/SKILL.md) 则同步更新中文孪生及 `7.0.0.html` 实测字符数；完成后重跑 `test_context_budget.py`、`test_zh_mirror.py`、`test_shipped_wording.py`、`test_route_gate.py`，并在 `7.0.0.html` 复跑 `html.parser`、内部 `#id` 锚点及图连线节点校验（均无代码逻辑变更，无须重跑 Windows `.cjs`）。
 - 全部检查通过后，将 [issues/11-manual-rewrite.md](issues/11-manual-rewrite.md) 与 [issues/12-code-over-prose-round-two.md](issues/12-code-over-prose-round-two.md) 标为 `resolved` 并在本地 `main` 提交（工单 12 残余修补连同中文孪生一次提交，说明书 `7.0.0.html` 与工单 11 一次提交；继续保留无关未跟踪文件不动）；`git push` 及双侧 `claude plugin` 更新按工单 07 等待椰椰当次授权后再执行。
 
+---
 
+## 十三、工单 12 与版本说明书返工复验结案（2026-12-06，Gemini 4 Carbon High，范围 `29e90bb..1805c5c`）
+
+### 1. 复验裁决与最终体量定格
+
+- **总体裁决**：`ACCEPT`（第十二节列出的 4 项 `blocking` `B1` 至 `B4` 与 5 项 `suggestion` `S1` 至 `S5` 已由提交 `e179e6d` 与 `1805c5c` 全部闭环；零残余阻断项，零新增建议项，`7.0.0` 具备发版条件）。
+- **最终体量定格**：因 `B1` 补全路由行前缀与拨盘占位符，[SKILL.md](../../plugin/skills/orchestration/SKILL.md) 由 `25,923` 字符增至 `25,949` 字符（上限 `26,000`）；全包 21 份 `plugin/**/*.md` 最终定格为 `77,757` 字符（较 `43dd313` 基线 `113,239` 字符净减 `35,482` 字符，`-31.3%`）；常规单契约双车道主会话 5 份核心加载路径最终定格为 `48,311` 字符（较 `81,866` 字符净减 `33,555` 字符，`-41.0%`）；其余受检文件字符数不变。
+
+### 2. 逐项闭环核验
+
+- **`B1`（同模派发路由行与字符数联动）**：[SKILL.md](../../plugin/skills/orchestration/SKILL.md)（`:38`）与 [SKILL.md（中文镜像）](../../docs/zh/skills/orchestration/SKILL.md)（`:38`）均已改为完整路由行 `` `Route: role=worker tier=same-model dial=<session model>[<effort>] basis=same-model ref=<that artifact class>` ``，匹配 [route-gate.py](../../plugin/hooks/route-gate.py)（`:42-44`）的 `ROUTE_RE`；[7.0.0.html](../../docs/manuals/7.0.0.html) 第 19 节（`:1692, 1697, 1726`）的实测字符数（`25,949` 与 `77,757`）、条形图宽度百分比（`78.63%` 与 `64.80%`）及提交号（`e179e6d`）均已逐字同步。
+- **`B2`（说明书第 09 节规范型号标识）**：[7.0.0.html](../../docs/manuals/7.0.0.html)（`:975`）已改用完整锚定型号 `` `gpt-6.2-astra` 与 `gpt-6-astra` 取 `medium`，其余取 `high` ``，对齐 [runners.md](../../plugin/skills/orchestration/runners.md)（`:27`）；以 [test_shipped_wording.py](../../tests/test_shipped_wording.py) 的 `LOOSE_RES` 与 `check_dial` 扫描说明书全文，零违规命中。
+- **`B3`（说明书第 12 节路由门拒绝模板）**：[7.0.0.html](../../docs/manuals/7.0.0.html)（`:1284`）的 `legal dials` 已更新为 `crux` 档 `worker` 全部六个有序拨盘，与直接调用 [route-gate.py](../../plugin/hooks/route-gate.py) 中 `route_fix` 的实测输出逐字一致。
+- **`B4`（说明书第 21 节仓外全局入口建议）**：[7.0.0.html](../../docs/manuals/7.0.0.html)（`:1908`）已补齐 `mainstay` 档 `explorer` 豁免加载及宿主自带 `advisor` 工具做决策咨询时不加载技能两项收窄条件，与同页第 02 节（`:388`）及 [issues/08-global-entry.md](issues/08-global-entry.md)（`:13, 23`）完全一致。
+- **`S1` 至 `S5`（五项建议项）**：[7.0.0.html](../../docs/manuals/7.0.0.html) 页首摘要（`:264`）、路由门 `Bash` 轮询覆盖说明（`:317, 1520`）、`resume_session_id` 与 `max_idle_ms` 生效前提（`:1023, 1032`）、第 04 节与第 08 节窄屏 `.tw` 包裹（`:554-562, 856-869`）、第 18 节工单 `11` 与 `12` 卡片及验证记录（`:1670-1671, 1683`），连同 [README.md](../../README.md)（`:59`）的 `12 non-whitespace characters` 与 [hooks.json](../../plugin/hooks/hooks.json)（`:2`）的台账写入边界说明均已准确落地。
+
+### 3. 全量门禁与发版前状态
+
+- **测试与结构校验**：WSL 下全部 15 个 `tests/test_*.py` 退出码均为 `0`（含 [test_context_budget.py](../../tests/test_context_budget.py) `5/5`、[test_zh_mirror.py](../../tests/test_zh_mirror.py) `21/21`、[test_shipped_wording.py](../../tests/test_shipped_wording.py) `59/59`、[test_route_gate.py](../../tests/test_route_gate.py) `48/48` 及单独串行运行的 [test_runner_contract.py](../../tests/test_runner_contract.py) `27/27`）；[7.0.0.html](../../docs/manuals/7.0.0.html) 通过 `html.parser` 严格标签闭合解析，23 个唯一标识、29 处内部锚点及 13 张流程图连线端点全部有效，除 SVG 命名空间外零外部链接，第一部分零退役词，第 20 节相对于 `76e64b5` 不含 `.scratch/` 的变更文件数仍为 `113`（新增 `33`、修改 `68`、删除 `12`）。
+- **工单与版本字段状态**：[plugin.json](../../plugin/.claude-plugin/plugin.json)（`:3`）与 [marketplace.json](../../.claude-plugin/marketplace.json)（`:13`）版本字段均为 `7.0.0`；[issues/11-manual-rewrite.md](issues/11-manual-rewrite.md) 与 [issues/12-code-over-prose-round-two.md](issues/12-code-over-prose-round-two.md) 已标为 `resolved`；下一步转入 [issues/07-release-7-0-0.md](issues/07-release-7-0-0.md) 第 3 至第 5 步（经椰椰当次授权后推送 `origin`、两侧更新插件并执行实机加载行为对照）与仓外 [issues/08-global-entry.md](issues/08-global-entry.md)。
 

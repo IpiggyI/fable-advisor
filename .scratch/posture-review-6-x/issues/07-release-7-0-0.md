@@ -55,3 +55,7 @@ Status: ready-for-human
   - 说明书定稿。步骤 1 完成；步骤 2 的版本字段早已是 `7.0.0`。步骤 3–5（推送、两侧更新、加载行为对照）等椰椰授权。
 - 2026-12-06 发布前范围扩大（椰椰确认 [review.md](../review.md) 第九节）：7.0.0 另依赖 [工单 10](10-posture-retirement-and-text-diet.md) 与 [ADR 0043](../../../docs/adr/0043-posture-retirement-and-code-over-prose.md)（姿态退役、残留清理、文字精简、回执与 runner 的机械检查）。步骤 1 重新打开：说明书在工单 10 完成并经跨厂商终验之后，由另起的小工单重写；重写之前不推送。
 - 2026-12-06 步骤 1 由[工单 11](11-manual-rewrite.md) 重写取代：说明书改为图示为主，进度与检查记在工单 11。
+- 2026-12-07 椰椰授权发布 7.0.0（步骤 3、4）：
+  - 说明书用已验收的 `1805c5c` 版。工作区里 2026-12-06 23:48 的一份未经审查的改写，按椰椰的选择不发布，已移到 `outputs/7.0.0-uncommitted-rewrite-2026-12-06-2348.html`（不入库）。
+  - 发布前全量测试：WSL 下 15 个 `tests/test_*.py` 全部通过。
+  - Codex 的 fast：两侧 `~/.codex/config.toml` 已是 `service_tier = "fast"`，`[features] fast_mode = true`；椰椰确认现状满足，不改插件，两侧更新后复查。
