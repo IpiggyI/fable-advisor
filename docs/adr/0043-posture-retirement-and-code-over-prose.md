@@ -1,6 +1,6 @@
 # 0043 — 「姿态」与「架构师」退役；意图能写成代码的不写散文；回执加 `reason` 与 `next_action`；runner 检查续用窗口
 
-- **Status**: accepted（2026-12-06 椰椰确认 `.scratch/posture-review-6-x/review.md` 第九节；未发布，并入 7.0.0）
+- **Status**: accepted（2026-12-06 椰椰确认 `.scratch/posture-review-6-x/review.md` 第九节；未发布，并入 7.0.0；决策 10 的上限定法与数值、「未采纳」第 2 条已被 [ADR 0044](./0044-code-over-prose-round-two.md) 修订）
 - **Date**: 2026-12-06
 - **影响范围**:
   - 运行时 md：`plugin/skills/orchestration/` 下 `SKILL.md`、`delegation-card.md`、`runners.md`、`lanes-claude-code.md`、`lanes-other-hosts.md`、`handoff-lane.md`、`lane-preamble.md`、`lane-preamble-report.md`；`plugin/agents/*.md`；以上的 `docs/zh/` 孪生。

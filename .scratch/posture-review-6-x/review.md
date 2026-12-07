@@ -471,5 +471,56 @@ Status: ready-for-human
 - 修补 `B1`、`B2`（以及选修的 `S1`–`S5`）并完成对应中文镜像同步后，在 WSL 重跑全量 `tests/test_*.py`；若涉及 `run-codex.mjs` 或 `tests/test_runner_lifecycle_windows.cjs` 改动，须在 Windows 原生 Node 下重跑两份 `.cjs` 生命周期测试。
 - 上述复验全部通过且阻断项闭环后，工单 10 即可标为 `resolved`，随后按第九节第 4 小节第 6 步另起小工单重写 `docs/manuals/7.0.0.html` 并执行发版与推送。
 
+---
+
+## 十一、二次代码替代文本与面向代理精简补充方案（2026-12-06 椰椰确认，供主会话实施）
+
+### 1. 工单 10 体量复盘与三条纠偏准则
+
+- **实测账本**：工单 10 结项提交 `512e427` 后，`plugin/**/*.md` 共 20 份、`103,587` 字符，较 `43dd313` 基线（`113,239` 字符）仅净减 `9,652` 字符（`-8.5%`）；双车道主会话最高加载路径（判断卡 + [SKILL.md](../../plugin/skills/orchestration/SKILL.md) + [routing-profile.md](../../plugin/skills/orchestration/routing-profile.md) + [lanes-claude-code.md](../../plugin/skills/orchestration/lanes-claude-code.md) + [runners.md](../../plugin/skills/orchestration/runners.md)）共 `73,886` 字符，较基线 `81,866` 字符仅净减 `7,980` 字符（`-9.7%`），其中 `SKILL.md` 仅减 `851` 字符（`-2.8%`）。
+- **三条纠偏准则（写入修订后的 [ADR 0043](../../docs/adr/0043-posture-retirement-and-code-over-prose.md) 或新建 `ADR 0044`）**：
+  1. **确定性意图与低频异常指引一律沉入代码**：凡参数边界、运行标记移交时序、工具误用及低频故障处置能由运行器或钩子直接校验、闭环处理，或在事件发生时动态写入拒绝消息与回执 `reason` / `next_action` 的，一律由代码表达，静态文档不再预载。
+  2. **按代理读者裁剪文本并按需拆分低频模块**：运行时文档面向模型执行者而非人类读者；全面删除面向人类的认识论铺垫、无操作后果的原理解释（冗余 `because` 从句）、同文前后复述、已被代码报错覆盖的静态示例及字面自明的 JSON 字段解说；将仅在多契约并发批次才用到的批次调度器独立为按需读取文件。
+  3. **散文验收豁免条款（阻断审查反向增肥）**：工单 10 的 `D2` 提交后，插件内部两轮散文复核因要求静态文档穷举代码分支，迫使主代理补回约 `1,380` 字符并按回涨后字数加 `3%` 设定预算锁。本轮明确规定：凡已由钩子或运行器确定性执行，且在拒绝原因、回执 `reason` / `next_action` 或自动注入上下文中给出可执行指引的分支（含路由门细则、参数校验、进程终止平台差异与未退出告警、运行标记交接、报告模式内部错误优先级），静态散文故意省略；内部与跨厂商 `Tier 3` 散文验收只核查「未入代码的判断规则是否准确、已写出的引用是否与代码一致」，不得以「静态散文未穷举代码分支」判为 `blocking`。
+
+### 2. 第二批代码替代文本改造清单（C2-1 至 C2-5）
+
+1. **`C2-1` — 运行器机械校验 `title` 格式边界（落地 [ADR 0034](../../docs/adr/0034-lane-session-title-marker.md) 决策 3、4）**：
+   - **代码位置与改动**：在 [run-codex.mjs](../../plugin/scripts/run-codex.mjs)（`:214-218`）的 `normalizeSpec` 中，对传入的非空字符串 `title` 增加确定性校验：禁止换行符、阿拉伯数字与标点符号；含中日韩表意文字时非空白字符数不超过 `12`，纯西文时按空白切分词数不超过 `6`；不合规时判 `spec_invalid`，在 `reason` 中直接给出合法写法与示例（如 `"Token renewal API"`）或提示省略该键使用 `slug`。
+   - **测试与决策记录同步**：[test_runner_contract.py](../../tests/test_runner_contract.py)（`:1585-1594`）中沿自 `ADR 0018`、早于 `ADR 0034` 禁标点规则的用例 `title="# not a heading"` 移入 `invalid_titles`，并新增含数字、含标点、超长中英文标题的拒绝断言；为 `ADR 0034` 补反向指针。
+   - **可删散文**：[runners.md](../../plugin/skills/orchestration/runners.md) 第 37 行（`645` 字符）缩为单行简述（净减约 `560` 字符）。
+2. **`C2-2` — 运行器在回执中动态输出未观察到退出的子进程告警与空闲余量诊断**：
+   - **代码位置与改动**：[run-codex.mjs](../../plugin/scripts/run-codex.mjs)（`:541-636`、`:778-835`、`:1156-1165`）将 `executeCodex` 已采集的 `processStopped`（`:632`）与子进程 `pid` 写入 `state`；仅当 `state.processStopped === false` 时，由 `receiptGuidance` 在对应 `next_action` 首句动态拼入 `"Exit of Codex CLI process (pid <pid>) was not observed; confirm and stop any surviving process before resuming or dispatching another writer. "`；当 `errorClass === "idle_timeout"` 且 `maxIdleMs !== null` 时，在 `reason` 中附带实测 `max_idle_ms` 数值供判断阈值松紧。在 [test_runner_contract.py](../../tests/test_runner_contract.py) 新增对应断言。
+   - **可删散文**：整段删除 `runners.md:64`（POSIX 与 Windows 终止信号宽限及存活进程人工排查，`511` 字符），删除 `runners.md:98` 中 `end_to_close_ms`、`max_idle_ms`、`fallback_reason` 的静态原理解说，仅保留回执模型与力度属于已提交值而非实测值的引用声明（合计净减约 `1,150` 字符）。
+3. **`C2-3` — 消除批次调度器非隔离契约的运行标记移交空档**：
+   - **代码位置与改动**：[run-batch.mjs](../../plugin/scripts/run-batch.mjs)（`:311-320`）启动子运行器前不再调 `releaseMarker` 预删标记，改为保持标记并向子进程环境变量注入 `FABLE_BATCH_PID=String(process.pid)`；[run-codex.mjs](../../plugin/scripts/run-codex.mjs)（`:999-1010`）的 `claimMarker` 检测到新鲜标记时读取其 JSON，若 `runner === "batch"` 且 `String(pid) === process.env.FABLE_BATCH_PID` 则原地覆写接管（若子运行器因 `spec_invalid` 提前退出，仍由调度器 `finishContract` 第 347 行统一释放标记）。同步更新 [test_batch_scheduler.py](../../tests/test_batch_scheduler.py)（`:34-39`）桩脚本的接管逻辑并验证运行期回执门全程放行。
+   - **可删散文**：彻底消除批次运行期回执门误拦空档，删除原 `runners.md:185`（`1,046` 字符）关于删标记、接管标记与误拦后再结束回合的时序说明，缩为 1 句（净减约 `850` 字符）。
+4. **`C2-4` — `PreToolUse` 钩子零额外延迟拦截包裹运行器的轮询等待循环**：
+   - **代码位置与改动**：将 [hooks.json](../../plugin/hooks/hooks.json)（`:30-35`）中 `PreToolUse` 的 `matcher` 扩为 `"Agent|SendMessage|Bash"`；在壳层入口对 `Bash` 事件做纯壳层内建匹配快速放行（负载不含 `run-codex.mjs` 与 `run-batch.mjs` 时直接输出 `{}` 退出，零 Python 启动开销）；命中时交由 [route-gate.py](../../plugin/hooks/route-gate.py) 校验：仅当命令实际以 `node` 调用 `run-codex.mjs` 或 `run-batch.mjs`（放行 `grep` 等检索管道）且同一命令含 `sleep`、`while`、`until` 或 `pgrep` 轮询结构时拒绝，拒绝原因直接给出前台直跑或 `run_in_background: true` 标准写法（根治 [rule-frequency.md](rule-frequency.md) 第 26 行统计的 11 个会话 20 次违规）。在 [test_route_gate.py](../../tests/test_route_gate.py) 新增拦截轮询包装与放行 `grep ... run-codex.mjs | while read` 的断言。
+   - **可删散文**：压缩 `runners.md:81`（`448` 字符）的轮询反模式说教为单句禁令（净减约 `360` 字符）。
+5. **`C2-5` — 探针先行：`SubagentStart` 钩子自动为角色池子代理注入执行侧前言**：
+   - **探针判定**：先在 Claude Code 实测 `SubagentStart` 钩子返回 `hookSpecificOutput`（`hookEventName: "SubagentStart"`，携带 `additionalContext`）时，`fable-advisor:(explorer|worker|advisor)-*` 子代理请求体是否收到对应前言（`worker-*` 注入 [lane-preamble.md](../../plugin/skills/orchestration/lane-preamble.md)，`explorer-*` 与 `advisor-*` 注入 [lane-preamble-report.md](../../plugin/skills/orchestration/lane-preamble-report.md)，其他子代理输出 `{}`）。
+   - **主路径（探针通过）**：新增 `plugin/hooks/subagent-start.py` 并注册至 `hooks.json`；既省去每个角色池子代理启动后额外消耗一轮 `Read` 工具调用读前言，又可同步删除 [delegation-card.md](../../plugin/skills/orchestration/delegation-card.md) 第 29 行第 2 句、[lanes-claude-code.md](../../plugin/skills/orchestration/lanes-claude-code.md) 第 21 行第 2 句以及 6 份 `plugin/agents/{explorer,worker}-*.md` 第 9 或第 10 行的前言寻路说明；同步更新 [test_session_start.py](../../tests/test_session_start.py)（`:189-195` `case_report_preamble_path`）并新增 `tests/test_subagent_start.py`。
+   - **兜底路径（若探针不支持注入）**：在 `route-gate.py` 的 `check_agent` 中机械校验派发提示词包含对应前言文件名，漏写时在拒绝原因中直接输出展开插件根目录后的完整绝对路径指令。
+
+### 3. 按需拆分与去人类化文本裁剪清单（逐文件预设硬上限）
+
+| 文件 | 当前字符 | 预设硬上限 | 裁剪与拆分内容（不删任何独立判断规则） |
+|---|---:|---:|---|
+| `SKILL.md` | 29,686 | **26,000** | 删 `:8` 重复开篇摘要；删 `:36` 前两句解释「车道为何只能猜」的认识论铺垫；删 `:48, 50` 与后文及路由档案重复的形状和档位说明；删 `:58-60` 车道表内与专文重复的展开；删 `:99` 路由行示例；删 `:101, 103, 105, 111` 四处重复指向 `lanes-other-hosts.md` 的尾句（归口至 `:68`）；删 `:111` 重复拨盘记法；合并 `:105, 135, 173` 三处重复的 `blocking`/`suggestion` 分流句；删 `:163` 宿主工具对比的 `because` 从句；删 `:169` 与 `:147` 重复的未跟踪文件说明及 `:177` 双跑成本推导 |
+| `runners.md` | 29,086 | **15,000** | 将 `:138-190`（`8,179` 字符）移入独立按需文件 `batch-scheduler.md` 并留 1 行触发指针；配合 `C2-1`、`C2-2`、`C2-4` 删对应段落；删 `:24-31` 路由键校验复述、`:35` 旧型号内部折算说明、`:62` 标记内部 7 字段与心跳日志示例（仅留 `pid` 与 `session_id`）、`:85-89` 三钟长篇复述（缩为前台 60 分钟上限无回执、长任务走后台一句）、`:95-105` 枚举重抄与双跑原因解释、`:119` 重抄返工票与升级梯、`:125-136` 报告模式内部脏基线与无 Git 判定树复述 |
+| `batch-scheduler.md`（新拆按需文件） | （原占 8,179） | **5,200** | 仅在单批次编排 2 份及以上运行器契约时读取；删除已被 `run-batch.mjs` 报错接管的 `:169` `Validation` 细则、已被 `C2-3` 消除的 `:185` 标记空档说明，以及 `:171, 175` 与 `SKILL.md` 重复的共用工作目录与宽检查归因段落；同步创建中文镜像 `docs/zh/skills/orchestration/batch-scheduler.md` |
+| `lanes-claude-code.md` | 7,141 | **4,000** | 首节删「为何拆 10 份文件、环境变量回退推导、内置 `Explore` 计费解释、模型解析四层顺序重述」；`The route gate` 节删 `:27-39` 的 8 条代码翻译细则与无 Python 说明，仅保留选型前必知项（同家族别名解析为当前会话模型，非锚点会话会被拒；首轮回复前无记录不可同模派发）及按拒绝模板修正一句；配合 `C2-5` 删第 2 行前言指令 |
+| `plugin/agents/*.md`（10 份合计） | 19,936 | **16,200** | 4 份 `advisor-*.md` 删 `:28` 中间与报告前言逐字重复的 `331` 字符裁决映射句及 `:32` 禁写句（保留 `file:line`、不代写修法、禁止橡皮图章、禁止扩范围）；3 份 `worker-*.md` 删 `:13-15` 重抄的 `WORKER REPORT` 格式（保留 `CHANGES` 每文件一行）；3 份 `explorer-*.md` 删 `:12` 重复只读句；6 份 `explorer-*`/`worker-*` 配合 `C2-5` 删前言寻路段落 |
+| 其余文件（`routing-profile.md`、`delegation-card.md`、`lanes-other-hosts.md`、`handoff-lane.md`、`lane-preamble*.md`、`race.md`） | 17,738 | — | `routing-profile.md` 保持 `5,200` 上限；`delegation-card.md` 保持 `3,000` 上限（若 `C2-5` 主路径通过可降至约 `2,885` 字符并重记 [spec.md](spec.md) 第 89 行）；[lane-preamble.md](../../plugin/skills/orchestration/lane-preamble.md) 第 5 行删重复宽检查括号举例；[handoff-lane.md](../../plugin/skills/orchestration/handoff-lane.md) 与 [lanes-other-hosts.md](../../plugin/skills/orchestration/lanes-other-hosts.md) 删首尾重复强调句 |
+
+- **硬预算锁与整体减幅**：在 [test_context_budget.py](../../tests/test_context_budget.py)（`:14-19`）预设上表硬上限（`SKILL.md: 26000`、`runners.md: 15000`、`batch-scheduler.md: 5200`、`lanes-claude-code.md: 4000`、`routing-profile.md: 5200`），禁止完工后按实测值反推放宽。落地后全包运行时 `.md` 预计降至约 `79,500–83,000` 字符（较 `43dd313` 累计净减 `27%–30%`）；常规单契约双车道主会话最高加载量从 `73,886` 字符降至约 `50,000–52,500` 字符（较 `43dd313` 的 `81,866` 字符累计净减 **`36%–39%`**）。
+
+### 4. 实施顺序与验收门禁（供主会话按工单 12 执行）
+
+1. **保护工作区在途工单 11 稿件并建立工单 12 基线**：工单 10 已于 `512e427` 提交；当前主工作区存在未提交的 [issues/11-manual-rewrite.md](issues/11-manual-rewrite.md)、[07-release-7-0-0.md](issues/07-release-7-0-0.md) 与已重写的图示版 [7.0.0.html](../../docs/manuals/7.0.0.html)，实施工单 12 期间保留该批未提交文件不动（不覆盖、不混交）；主代理修订 `ADR 0043`（或新建 `ADR 0044`）写入散文验收豁免条款、`C2-1` 至 `C2-5` 决策与硬预算表，补 `ADR 0034` 反向指针，新建 `.scratch/posture-review-6-x/issues/12-*.md` 并仅暂存工单 12 立源协调件提交基线。
+2. **探针与代码单元（`codex` 车道独立工作树）**：主代理先完成 `C2-5` 的 `SubagentStart` 注入探针并把结果写入工单 12；随后从工单 12 基线提交建独立工作树，派 `codex` 车道 `worker` 完成 `C2-1` 至 `C2-5` 及对应测试（含预设 `test_context_budget.py` 新上限），合回主工作区。
+3. **英文散文裁剪与中文镜像同步（`D3`）**：主代理（`who=self`）按硬上限完成英文运行时 `.md` 裁剪并拆出 `batch-scheduler.md`；随后由同模 `worker` 一比一同步全部 `docs/zh/**` 中文镜像（含新增 `docs/zh/skills/orchestration/batch-scheduler.md`）与 `README.md`。
+4. **全量门禁与增量同步版本说明书**：跑通 WSL 下全部 `tests/test_*.py`（确认 `test_context_budget.py` 5/5、`test_zh_mirror.py` 21/21、`test_shipped_wording.py` 全部通过）及 Windows 原生 Node 下两份 `.cjs` 生命周期测试；按散文验收豁免条款完成插件内部复核后提交工单 12；随后将工单 12 的新增机制、拆分文件、最新实测字符数与测试文件数增量更新至主工作区的图示版 `docs/manuals/7.0.0.html`，交本跨厂商会话一并完成工单 12 终验与工单 11 说明书 `Tier 3` 事实核验，通过后再执行发版推送。
 
 

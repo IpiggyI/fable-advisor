@@ -1,6 +1,6 @@
 # 0034 — 车道会话名前加 `[车道]` 标识
 
-- **Status**: accepted（2026-10-18 椰椰的要求；未发布，待下一版本）
+- **Status**: accepted（2026-10-18 椰椰的要求；未发布，待下一版本；决策 3、4 的标题边界由 runner 检查，见 [ADR 0044](./0044-code-over-prose-round-two.md) 决策 2）
 - **Date**: 2026-10-18
 - **影响范围**:
   - `plugin/scripts/run-grok.mjs`、`plugin/scripts/run-codex.mjs`：prompt 第一行。
