@@ -35,7 +35,7 @@ description: 角色（`explorer` / `worker` / `advisor`）、档位与车道，�
 
 **磁盘上没有参照源的文字。** 真值在磁盘上没有独立参照源（代码与测试断言、固定接口、已落盘的正典原文）的工作，例如新规则、提示词、代理定义、未定的契约与接口、决策记录、领域词表、没有来源的行为说明，在没有声明「全程编排」时仍是主代理自己的单元（判断卡委派默认第 3 条）；关键行为规则的自写改动走第 3 层验收，由跨厂商的插件 `advisor` 来做。声明「全程编排」时，这类文字中属于交付物的，走同模派发，或交给不低于 `crux` 档的 `worker`，不落入 `mainstay`（首轮用 `crux` 时依据为 `key-difficulty`）；协调件仍由主代理写。
 
-**同模派发** 是 `claude lane` 上钉为会话模型的一个拨盘：某个 `worker-*` agent，每次派发的 `model` 设为会话模型，服务仓库的 AGENTS.md 写明的那一类产物。只有 `worker` 用它；它的路由行是 `role=worker tier=same-model basis=same-model`，`ref` 写那一类产物。
+**同模派发** 是 `claude lane` 上钉为会话模型的一个拨盘：某个 `worker-*` agent，每次派发的 `model` 设为会话模型，服务仓库的 AGENTS.md 写明的那一类产物。只有 `worker` 用它；它的路由行是 `Route: role=worker tier=same-model dial=<session model>[<effort>] basis=same-model ref=<that artifact class>`。
 
 ## 角色与档位
 

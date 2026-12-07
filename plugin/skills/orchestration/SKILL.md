@@ -35,7 +35,7 @@ The repo's path mapping lives in its AGENTS.md or equivalent. An unclear class i
 
 **Prose with no on-disk reference.** Work whose truth has no independent on-disk reference (code and test assertions, a fixed interface, a saved canonical text), such as new rules, prompts, agent definitions, unsettled contracts and interfaces, decision records, glossaries and unsourced behaviour descriptions, stays the main agent's own unit unless "orchestrate throughout" is declared (the delegation card's default 3); a self-written change to a key behavioural rule gets Tier 3 acceptance by a cross-vendor plugin `advisor`. Under "orchestrate throughout", such prose that is a deliverable goes through same-model dispatch or a worker at `crux` or above, never `mainstay` (a first `crux` round takes basis `key-difficulty`); coordination artifacts stay with the main agent.
 
-**Same-model dispatch** is a claude-lane dial pinned to the session model: a `worker-*` agent with per-dispatch `model` set to the session model, for the artifact class the repo's AGENTS.md names. Only a worker takes it; its route line is `role=worker tier=same-model basis=same-model` with `ref` naming that artifact class.
+**Same-model dispatch** is a claude-lane dial pinned to the session model: a `worker-*` agent with per-dispatch `model` set to the session model, for the artifact class the repo's AGENTS.md names. Only a worker takes it; its route line is `Route: role=worker tier=same-model dial=<session model>[<effort>] basis=same-model ref=<that artifact class>`.
 
 ## Roles and tiers
 

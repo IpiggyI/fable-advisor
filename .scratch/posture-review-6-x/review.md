@@ -523,4 +523,44 @@ Status: ready-for-human
 3. **英文散文裁剪与中文镜像同步（`D3`）**：主代理（`who=self`）按硬上限完成英文运行时 `.md` 裁剪并拆出 `batch-scheduler.md`；随后由同模 `worker` 一比一同步全部 `docs/zh/**` 中文镜像（含新增 `docs/zh/skills/orchestration/batch-scheduler.md`）与 `README.md`。
 4. **全量门禁与增量同步版本说明书**：跑通 WSL 下全部 `tests/test_*.py`（确认 `test_context_budget.py` 5/5、`test_zh_mirror.py` 21/21、`test_shipped_wording.py` 全部通过）及 Windows 原生 Node 下两份 `.cjs` 生命周期测试；按散文验收豁免条款完成插件内部复核后提交工单 12；随后将工单 12 的新增机制、拆分文件、最新实测字符数与测试文件数增量更新至主工作区的图示版 `docs/manuals/7.0.0.html`，交本跨厂商会话一并完成工单 12 终验与工单 11 说明书 `Tier 3` 事实核验，通过后再执行发版推送。
 
+---
+
+## 十二、工单 12 与版本说明书跨厂商联合终验结论（2026-12-06，Gemini 4 Carbon High，范围 `512e427..29e90bb` 及工作区 `7.0.0.html`）
+
+### 1. 总体裁决、体量实绩与交接项裁定
+
+- **总体裁决**：`ACCEPT-WITH-REWORK`（4 项单句级 `blocking`，其中工单 12 占 1 项、工单 11 版本说明书占 3 项；另有 5 项 `suggestion`）。
+- **体量实绩**：五项代码替代文本改造（`C2-1` 至 `C2-5`）与预设硬上限全部兑现且无一放宽。[test_context_budget.py](../../tests/test_context_budget.py)（5/5）与 [test_session_start.py](../../tests/test_session_start.py)（11/11）全部通过；全包 21 份 `plugin/**/*.md` 降至 `77,731` 字符（较 `43dd313` 基线 `113,239` 字符净减 `35,508` 字符，`-31.4%`）；常规单契约双车道主会话最高加载路径（判断卡 + `SKILL.md` + `routing-profile.md` + `lanes-claude-code.md` + `runners.md`）降至 `48,285` 字符（较 `81,866` 字符净减 `33,581` 字符，`-41.0%`）；10 份代理定义合计 `15,319` 字符（低于 `16,200` 目标）。
+- **测试、镜像与结构核验**：本地 WSL 下全部 15 个 `tests/test_*.py` 退出码均为 `0`（其中 `test_runner_contract.py` 初次随大循环并发运行曾出现一次既有时钟边界 `route validation` 波动，单独重跑及正常串行通过 `27/27`；含 `test_route_gate.py` `48/48`、`test_subagent_start.py` `4/4`、`test_zh_mirror.py` `21/21`、`test_shipped_wording.py` `59/59`）；21 对中英文镜像行数、标题数与语义逐句对齐；全仓 325 处相对路径链接零断链；图示版 [7.0.0.html](../../docs/manuals/7.0.0.html)（2,123 行）通过标签闭合校验，29 处内部锚点与 13 张流程图全部节点连线零缺失，零外部资源引用，第一部分零退役词与零版本过程注记。两份 `.cjs` 原生 Windows 测试以工单 12 第 48 至 49 行通过记录为准。
+- **交接复核项裁定**：对照源码逐句核实工单 12 第二轮内部复核后修订的四处（[runners.md](../../plugin/skills/orchestration/runners.md) 第 50 行按命令行子进程是否仍在运行区分中断结果、[batch-scheduler.md](../../plugin/skills/orchestration/batch-scheduler.md) 第 3 行与第 43 行限定调度器仅立即删除自身持有的标记、以及 [ADR 0044](../../docs/adr/0044-code-over-prose-round-two.md) 第 89 行补记前言文件读取失败降级缺口），全部准确成立，无需重开插件内部复核。
+
+### 2. 阻断项（`blocking`，须修补后结项）
+
+- **B1（工单 12 — 中英文 `SKILL.md` 第 38 行同模派发字面路由行缺前缀与 `dial` 字段；违反 `ADR 0044` 决策 1 第 3 条「已写出的引用与代码一致」）**：
+  - **触发路径**：主代理执行同模派发时，按 [SKILL.md](../../plugin/skills/orchestration/SKILL.md) 第 86 行指引跳转阅读第 38 行（``its route line is `role=worker tier=same-model basis=same-model` with `ref` naming that artifact class``），照字面代码片段写出首行，漏掉 `Route: ` 前缀与必填的 `dial=<model>[<effort>]`；在启用 Python 的宿主里首次派发必被 [route-gate.py](../../plugin/hooks/route-gate.py) 第 43 行正则拒绝而浪费一轮往返，在无 Python 放行或其他宿主里则发出残缺路由行。
+  - **验收要求**：将中英文 [SKILL.md](../../plugin/skills/orchestration/SKILL.md)（`:38`）与 [SKILL.md（中文镜像）](../../docs/zh/skills/orchestration/SKILL.md)（`:38`）改为完整路由行格式（如 `` `Route: role=worker tier=same-model dial=<dial> basis=same-model ref=<artifact class>` ``）或改回路由键值表述（如 ``its route takes `tier=same-model` and `basis=same-model`, with `ref` naming that artifact class``），保持 `SKILL.md` 不超过 `26,000` 字符上限；修改后若 `SKILL.md` 字符数变化，须同步校准 [7.0.0.html](../../docs/manuals/7.0.0.html)（`:1686, 1691, 1720`）的实测字符数与总字符数。
+- **B2（工单 11 说明书 — 第 09 节出现裸简称 `astra` 与 `sol`；违反 `AGENTS.md` 规范记法约束与工单 11 标准 1）**：
+  - **触发路径**：读者或规范审查读取 [7.0.0.html](../../docs/manuals/7.0.0.html) 第 971 行（`省略时 astra 系取 medium，sol 与 terra 取 high`），裸简称 `astra` 与 `sol` 直接命中 [test_shipped_wording.py](../../tests/test_shipped_wording.py) 第 75 行禁止的松散型号正则表达式。
+  - **验收要求**：对照 [runners.md](../../plugin/skills/orchestration/runners.md) 第 27 行，将第 971 行改写为完整型号标识（`` `gpt-6.2-astra` 与 `gpt-6-astra` 取 `medium`，其余取 `high` ``）。
+- **B3（工单 11 说明书 — 第 12 节路由门拒绝模板示例删漏 GPT 拨盘且字典序颠倒；违反工单 11 标准 1）**：
+  - **触发路径**：核对 [7.0.0.html](../../docs/manuals/7.0.0.html) 第 1280 行的 `worker` 在 `crux` 档拒绝模板示例（`legal dials: opus-5-5[medium], opus-5-5[high]`）；[route-gate.py](../../plugin/hooks/route-gate.py) 的 `expand_cell`（`:90`）与 `route_fix`（`:436, 448`）实际按字典序输出该格全部六个拨盘（`legal dials: gpt-6.2-astra[low], gpt-6.2-astra[medium], gpt-6.2-sol[max], gpt-6.2-sol[xhigh], opus-5-5[high], opus-5-5[medium]`）。
+  - **验收要求**：将第 1280 行示例中的 `legal dials` 更新为 `route-gate.py` 实测输出的完整有序列表，或改用单家族格示例使其与脚本输出逐字一致。
+- **B4（工单 11 说明书 — 第 21 节全局入口改写建议漏掉两项收窄条件；违反工单 11 标准 3）**：
+  - **触发路径**：用户发版后按第 22 节第 7 步（[7.0.0.html](../../docs/manuals/7.0.0.html) 第 1969 行）照第 21 节第 1902 行（`建议压成一行：判断卡由插件在开场注入，即将派发、验收或咨询 advisor 时加载技能`）改写仓外全局入口，该表述漏掉了同页第 388 行与 [issues/08-global-entry.md](issues/08-global-entry.md) 第 13、23 行的「`mainstay` 档 `explorer` 除外」及「决策类型咨询优先使用宿主自带 `advisor` 工具而仅派插件 `advisor` 时加载技能」，照改会造成技能空载回潮。
+  - **验收要求**：将第 1902 行的全局入口建议改写口径与第 388 行及工单 08 第 13 行完全对齐。
+
+### 3. 建议项（`suggestion`，可顺手微调）
+
+- **S1**：[7.0.0.html](../../docs/manuals/7.0.0.html) 第 264 行摘要可由「五个运行时文件设字符上限」改为「六个核心运行时文件设字符上限」（与第 1690 至 1702 行及第 19 节条形图包含判断卡一致）。
+- **S2**：[7.0.0.html](../../docs/manuals/7.0.0.html) 第 317 行总览节点与第 1516 行可改为「路由校验只覆盖角色池 `Agent` 与 `SendMessage`（路由门另有 `Bash` 轮询检查）」，消除与第 12 节的字面落差。
+- **S3**：[7.0.0.html](../../docs/manuals/7.0.0.html) 第 1019 行与第 1028 行可分别补充「存在会话 id 时」与「观测到事件使 `max_idle_ms` 非空时」两个前提条件，对齐 [run-codex.mjs](../../plugin/scripts/run-codex.mjs)（`:797, 822`）。
+- **S4**：[7.0.0.html](../../docs/manuals/7.0.0.html) 第 18 节「工单」网格（`:1658-1670`）可补入工单 `11` 卡片并更新工单 `12` 状态签，与页脚 `:1990`（`工单 01–12`）对齐；另按 [issues/12-code-over-prose-round-two.md](issues/12-code-over-prose-round-two.md) 第 121 行记录，390 像素窄屏下第 04 节型号排名表与第 08 节的横向溢出可在本次一并检查（按需包入 `.tw`）。
+- **S5**：[README.md](../../README.md) 第 59 行可补上 `non-whitespace`（`12 non-whitespace characters`），[hooks.json](../../plugin/hooks/hooks.json) 第 2 行可注明写入台账的为除 `SubagentStart` 外的其余三个钩子。
+
+### 4. 收尾门禁约定
+
+- 修补 `B1` 至 `B4`（以及选修的 `S1` 至 `S5`），若修改了 [SKILL.md](../../plugin/skills/orchestration/SKILL.md) 则同步更新中文孪生及 `7.0.0.html` 实测字符数；完成后重跑 `test_context_budget.py`、`test_zh_mirror.py`、`test_shipped_wording.py`、`test_route_gate.py`，并在 `7.0.0.html` 复跑 `html.parser`、内部 `#id` 锚点及图连线节点校验（均无代码逻辑变更，无须重跑 Windows `.cjs`）。
+- 全部检查通过后，将 [issues/11-manual-rewrite.md](issues/11-manual-rewrite.md) 与 [issues/12-code-over-prose-round-two.md](issues/12-code-over-prose-round-two.md) 标为 `resolved` 并在本地 `main` 提交（工单 12 残余修补连同中文孪生一次提交，说明书 `7.0.0.html` 与工单 11 一次提交；继续保留无关未跟踪文件不动）；`git push` 及双侧 `claude plugin` 更新按工单 07 等待椰椰当次授权后再执行。
+
+
 

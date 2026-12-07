@@ -1,6 +1,6 @@
 # 12 — 第二批代码替代文本与面向代理的精简（并入 7.0.0）
 
-Status: ready-for-human
+Status: resolved
 
 上游：[review.md](../review.md) 第十一节（2026-12-06 椰椰确认，唯一对账基准）；[ADR 0044](../../../docs/adr/0044-code-over-prose-round-two.md)。椰椰 2026-12-06 的指令：按第十一节第 4 小节第 1 至 4 步推进；工作区里工单 11 未提交的说明书改稿保留不动；全部测试和说明书增量同步完成后停下，不推送，交跨厂商会话终验。
 
@@ -132,4 +132,10 @@ Status: ready-for-human
   - 说明书第 16 节列出的两处文字与代码出入：`routing-profile.md` 的别名说法；`runners.md`「The receipt gate」末句的「回执存在」。二者早于本工单。
   - 说明书 390 宽度下第 04、08 节溢出。
 - 不推送；版本字段未改；两侧更新没有做（工单 07）。
+- 2026-12-06 跨厂商联合终验（[review.md](../review.md) 第十二节，范围 `512e427..29e90bb` 与工作区说明书）：ACCEPT-WITH-REWORK。交接时列出的第二轮修正与 ADR 0044 新增缺口，终验逐句核对后认定成立，不重开插件内复核。主代理修正（`who=self`，都是单句级、以代码为参照的改动）：
+  - B1：`SKILL.md` 第 38 行的同模派发路由行原来缺 `Route: ` 前缀与 `dial`，照抄会被路由门拒绝。改为完整路由行 `Route: role=worker tier=same-model dial=<session model>[<effort>] basis=same-model ref=<that artifact class>`，中文孪生同步。`SKILL.md` 25,923 → 25,949 字符（上限 26,000），随包 md 合计 77,757。
+  - S5：`README.md` 第 59 行写明「12 non-whitespace characters」；`hooks.json` 的描述写明哪些钩子写台账：开场钩子、路由门和回执门写，路由门对 `Bash` 调用只在拒绝时写，`SubagentStart` 钩子不写。
+  - B2 至 B4、S1 至 S4 属于说明书，记在[工单 11](11-manual-rewrite.md)。
+  - 检查（主代理，修正之后）：`test_context_budget` 5/5，`test_zh_mirror` 21/21，`test_shipped_wording` 59/59，`test_route_gate` 48/48，`test_session_start` 11/11，`test_subagent_start` 4/4，`test_telemetry` OK。没有改代码，按第十二节第 4 小节不重跑 Windows `.cjs`。
+  - 椰椰指示结项：本工单 resolved。推送与两侧更新仍归[工单 07](07-release-7-0-0.md)，等椰椰授权。
 
