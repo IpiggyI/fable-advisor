@@ -44,9 +44,10 @@ Status: ready-for-agent
 
 ## Batch checks
 
-- WSL 全量测试：pending。
-- Windows 原生 Node 两份 `.cjs`：pending。
-- 插件内部第 3 层复核：pending。
+- WSL 全量测试：**passed**（2026-12-06，U5 第二次同步与两轮复核修正落盘之后）。15 个 `tests/test_*.py` 全部退出 0；`test_context_budget` 5/5，`test_zh_mirror` 21/21，`test_shipped_wording` 59/59，`test_runner_contract` 27/27。
+- Windows 原生 Node 两份 `.cjs`：**passed**（2026-12-06，Node v24.19.0）。在 U3 合入、U4 英文定稿之后的主工作区副本上跑，副本放在 Windows 临时目录，跑完已删除。`test_runner_lifecycle_windows.cjs` 3 个 PASS，退出码 0；`test_batch_lifecycle_windows.cjs` 1 个 PASS，退出码 0。
+  - 复跑（`FABLE_BATCH_PID` 修正之后，同样的副本方式）：**passed**。runner 3 个 PASS、batch 1 个 PASS，两者退出码 0，Node v24.19.0。
+- 插件内部第 3 层复核：代码两轮结束，第二轮 ACCEPT。散文两轮结束，第二轮仍有 2 条 `blocking`，按 `SKILL.md`「Two review rounds」停下交椰椰决定；椰椰选择修正后继续，不做第三轮，修正由跨厂商终验核对。详见 Comments。
 - 说明书检查：pending。
 
 ## Comments
@@ -58,3 +59,56 @@ Status: ready-for-agent
   - 后台派发两次，显式 `run_in_background: false` 的前台派发一次。三次里子代理都逐字复述了两个口令，且没有调用工具。
   - 子代理记录里有 `hook_additional_context` 附件，请求体里有一条 `SubagentStart hook additional context: …` 系统消息。父会话记录里没有这两种记录，口令只出现在子代理的回报和任务通知里。
   - 注意：不写 `run_in_background` 的派发在这个版本里按后台运行，所以前台路径另外用显式的 `false` 验证。
+- 2026-12-06 U1：基线提交 `3117fef`。只暂存了本工单的立源协调件，工单 11 的文件没有进这次提交。
+- 2026-12-06 U3（`codex` 车道，`gpt-6.2-sol[medium]`，会话 `01a24e9e-269e-71c1-982d-928505acd8b2`，用会话所在插件 6.7.0 的 runner 运行，工作树 `.fable-advisor/worktrees/t12-code` 从 `3117fef` 检出）：回执 `complete`，12 条验证都退出 0。各测试结果：
+  - `test_runner_contract` 26/26，`test_route_gate` 48/48，`test_subagent_start` 4/4。
+  - `test_receipt_gate` 12/12，`test_session_start` 12/12，`test_shipped_wording` 57/57。
+  - `test_telemetry` 与 `test_audit_telemetry` 均为 OK。
+  - 上限测试按预期报 FAIL：`batch-scheduler.md` 输出 `file is missing`，没有抛异常。
+  - 车道报告称：在临时副本里逐项回退实现，七项定向检查都按预期失败。
+
+  第 1 层验收通过。逐条对照了契约和 `run-codex.mjs`、`run-batch.mjs`、`route-gate.py`、`hooks.json`、`subagent-start.py` 的差异，并读了 `test_route_gate.py` 的 Bash 用例。车道在契约之外还做了两件事：
+  - 跳过 here-document 正文。
+  - runner 异常退出后，由调度器删除它留下的标记。
+
+  改动已合入主工作区，工作树已删除。回执与验证日志保存在会话草稿区。
+- 2026-12-06 U4（主代理，`who=self`）：英文裁剪完成，并拆出 `batch-scheduler.md`。字符数（裁剪前到裁剪后）：
+  - `SKILL.md`：29,686 → 25,902（上限 26,000）。
+  - `runners.md`：29,086 → 10,819（上限 15,000）。
+  - `batch-scheduler.md`：新建，5,152（上限 5,200）。
+  - `lanes-claude-code.md`：7,141 → 3,250（上限 4,000）。
+  - 判断卡：2,981 → 2,886（上限 3,000）。
+  - 10 个 agent 文件合计：19,936 → 15,319（目标 16,200）。
+  - `lane-preamble.md`：2,042 → 1,977；`handoff-lane.md`：2,050 → 1,738；`lanes-other-hosts.md`：3,536 → 3,087。
+
+  判断规则核对：裁剪前给 `plugin/skills`、`plugin/agents` 存了快照，逐句列出裁剪后不再出现的句子，共 357 行。每句归为三类之一，没有发现丢掉的独立判断规则：
+  - 改写后仍在，或在另一个文件里。
+  - 由代码执行，且拒绝信息、回执或注入上下文给出指引（散文验收豁免）。
+  - 解释、示例或复述。
+
+  另外三处说明：
+  - `lane-preamble.md` 的宽检查举例没有整段删除，缩成「such as the full suite or a full build」。理由是执行方读不到 `SKILL.md`，需要一个锚点。
+  - `runners.md` 的 `title` 一项仍写出 ADR 0034 的边界，让主代理写对标题，省去一次被拒的往返。
+  - `tests/test_session_start.py` 删掉 `case_report_preamble_path`，因为判断卡不再写前言路径。`session-start.py` 的 `{plugin_root}` 替换保留：判断卡里已没有这个占位符，替换不起作用，也无害。
+- 2026-12-06 U5（同模派发 `worker`，`fable-advisor:worker-h`，`opus-5-5[high]`）：第 1 层验收通过。
+  - 首轮：同步 U4 改过的 18 份孪生（含新增 `batch-scheduler.md`）和 `README.md`。`test_zh_mirror` 21/21，`test_shipped_wording` 59/59。逐文件行数、标题数、空行数与英文一致。抽查了 `lanes-claude-code.md`、`runners.md`、`batch-scheduler.md` 的孪生。
+  - 第二轮（`SendMessage`，同一拨盘）：同步复核后的 8 处英文修正，并改正 `README.md` 第 141 行「pending 规格的文件全部保留」的不准确说法（实际只保留回执与核验日志）。
+  - 术语：孪生里 receipt gate 保留英文，与 `CONTEXT.md` 词头一致。
+- 2026-12-06 U6 第 3 层复核，代码（`fable-advisor:advisor-md`，`opus-5-5[medium]`，两轮）：
+  - 第一轮 ACCEPT-WITH-REWORK。`blocking`：runner 把 `FABLE_BATCH_PID` 传给 Codex CLI 与核验命令，车道下的进程再起 runner 时可接管同批兄弟契约的标记。主代理修正（`who=self`）：模块加载时读入常量并从 `process.env` 删除；新增 `case_batch_pid_not_inherited`，去掉删除行时该用例失败（读到 `424242`）。
+  - 第二轮 ACCEPT，确认没有别的路径让 runner 之下的进程看到该变量，Windows `fork` 路径照常接管。
+  - 记为已知缺口、本工单不改的建议项：`check_bash` 异常走通用拒绝；`nohup`、`timeout`、`env` 前缀漏检；写到一半的标记读成 `SyntaxError`，要等 180 秒变陈旧；U+0085 不算换行；`run-codex.mjs` 第 1215–1216 行的 C2-2 接线没有端到端测试（`buildReceipt` 单测覆盖 C2-2 本身）。
+- 2026-12-06 U6 第 3 层复核，散文（`codex` 车道报告模式，`gpt-6.2-sol[medium]`，会话 `01a24ea9-e398-7cc0-af8a-2a7e73d744d9`，第二轮续用该会话；在 `.fable-advisor/worktrees/t12-prose` 的副本上只读复核）：
+  - 第一轮 ACCEPT-WITH-REWORK。`blocking` B1：`lanes-claude-code.md` 与 `SKILL.md` 把前言注入写成保证。`blocking` B2：`timeout_sec` 写成整次运行的上限，`kill` 写成七秒内必出 `interrupted` 回执，而核验阶段二者都不成立。另有 4 条建议：handoff 声明的作用域、批次失败契约立即失去标记、7 天清理的例外只保护回执与核验日志、标题规则写得比代码宽。主代理全部按代码核实后修正（`who=self`）。
+  - 第二轮 ACCEPT-WITH-REWORK，4 条建议已解决，仍有 2 条 `blocking`，主代理已按代码核实：
+    - B1 部分解决：回退条件按「上下文里没有判断卡」判断，但两个钩子各自执行。判断卡已注入、而 `subagent-start.py` 读前言失败（`OSError`）时，主代理仍会省略前言路径。
+    - B2 部分解决：`runners.md` 第 50 行按标记的 `phase` 区分中断结果，但 `phase` 只随 60 秒心跳写入标记，进入核验后最长 60 秒仍显示 `cli`；此时 `kill` 得到的是 `complete` 或 `verification_failed`，不是 `interrupted`。
+    - 新建议：`batch-scheduler.md` 第 43 行「立即失去标记」应限于本批持有的标记；`marker_conflict` 时原 runner 的标记仍在。
+  - 按 `SKILL.md`「Two review rounds」，第二轮仍有 `blocking` 时主代理停下，把剩余 `blocking` 与选项交椰椰。
+- 2026-12-06 椰椰对散文第二轮剩余 `blocking` 的决定：修正后继续，不做第三轮插件内复核；前言文件读取失败记为已知缺口。主代理执行（`who=self`）：
+  - B2：`runners.md` 第 50 行不再按 `phase` 区分。CLI 运行中 `kill`，七秒内得到 `interrupted` 回执；CLI 已退出时，runner 先跑完核验，按核验结果写回执；旧 pending spec 仅在还在时删除，`resume_session_id` 取那份回执的会话 id。第 48 行标记字段恢复为 `pid` 与 `session_id`。
+  - B1：散文不改；ADR 0044「已知缺口」补一条：钩子读不到前言文件时子代理拿不到前言，主代理也看不出来。
+  - 第二轮建议：`batch-scheduler.md` 第 43 行改为「调度器立即删除它为这份契约持有的标记」，`marker_conflict` 时别的 runner 的标记不受影响。为守住 5,200 上限，第 3 行删去「so the main session wakes once」，唤醒一事第 43 行已写。
+  - 字符数：`runners.md` 11,047，`batch-scheduler.md` 5,188；`test_context_budget` 5/5。
+  - U5 第三轮（`SendMessage`，同一拨盘）同步了这两处孪生；`test_zh_mirror` 21/21，`test_shipped_wording` 59/59，抽查孪生无误。WSL 全量之后只改了这两份散文，复跑了读取它们的 `test_context_budget`、`test_zh_mirror`、`test_shipped_wording`，以及 `test_session_start`，全部通过。
+

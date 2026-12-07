@@ -186,14 +186,6 @@ def case_card_length():
     assert length <= 3000, "delegation card has %d characters (limit: 3000)" % length
 
 
-def case_report_preamble_path():
-    context = assert_injected(run_hook())
-    match = re.search(r"`Read ([^`]+/lane-preamble-report\.md) first\b", context)
-    assert match, "missing lane-preamble-report.md instruction in hook output"
-    path = Path(match.group(1))
-    assert path.is_absolute() and path.is_file(), path
-
-
 def case_card_route_matches_profile():
     profile = (PLUGIN_ROOT / "skills/orchestration/routing-profile.md").read_text(encoding="utf-8")
     _, heading, section = profile.partition("\n## Claude Code candidates\n")
@@ -226,7 +218,6 @@ CASES = [
     ("SDK entrypoints prune using the process cwd when cwd is absent", case_prunes_sdk_with_process_cwd),
     ("a prune failure emits one ASCII diagnostic and keeps the card", case_prune_failure_keeps_card),
     ("card stays within 3000 characters", case_card_length),
-    ("report preamble path is absolute and exists", case_report_preamble_path),
     ("card route matches the default dial in the profile", case_card_route_matches_profile),
 ]
 # Creating symlinks can require privileges on Windows.

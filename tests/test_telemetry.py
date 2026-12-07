@@ -10,7 +10,7 @@ import sys
 import tempfile
 import unittest
 
-from test_route_gate import MODEL_ENV, agent_call, send_call
+from test_route_gate import MODEL_ENV, agent_call, bash_call, send_call
 from test_runner_contract import base_spec
 
 
@@ -181,6 +181,19 @@ class Telemetry(unittest.TestCase):
                            subagent_type=None, role=None, tier=None, dial=None, basis=None,
                            decision="deny", reason=f"target record agent-{target}.meta.json is missing; "
                            "use an active agent id in to or dispatch a fresh agent")
+
+    def test_bash_polling_deny(self):
+        denied = bash_call(f"node /p/run-codex.mjs --spec {PRIVATE} & sleep 30")
+        denied["session_id"] = "bash-session"
+        result = self.hook("route-gate", denied)
+        decision = json.loads(result.stdout)["hookSpecificOutput"]
+        self.assertEqual(decision["permissionDecision"], "deny")
+        self.assertEqual(self.hook("route-gate", bash_call("node /p/run-codex.mjs")).stdout, b"")
+        row, = self.records()
+        self.assert_record(row, "route_gate", session_id="bash-session", tool_name="Bash",
+                           subagent_type=None, role=None, tier=None, dial=None, basis=None,
+                           decision="deny", reason=decision["permissionDecisionReason"].removeprefix(
+                               "fable-advisor route gate: "))
 
     def test_receipt_gate(self):
         payload = {"session_id": "hook-session", "cwd": str(self.cwd)}

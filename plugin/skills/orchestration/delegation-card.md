@@ -26,6 +26,6 @@ A value change altering no interface, structure, data shape or dependency (max o
 
 **Self-written changes.** A correctness-critical one gets Tier 3 acceptance by a context-clean plugin `advisor`, cross-vendor preferred. After a failed acceptance, a local repair whose context is in the main thread may be your own unit; defects needing lane context or wider scope go back as rework; finishing a runner contract yourself follows `SKILL.md`.
 
-**Mainstay explorer.** Skill not needed: `fable-advisor:explorer-md` with `model: haiku`. Prompt line 1: `Route: role=explorer tier=mainstay dial=haiku-5-5[medium]`. Line 2: `Read {plugin_root}/skills/orchestration/lane-preamble-report.md first and follow it.` At `crux` or `rescue`, load the skill.
+**Mainstay explorer.** Skill not needed: `fable-advisor:explorer-md` with `model: haiku`. Prompt line 1: `Route: role=explorer tier=mainstay dial=haiku-5-5[medium]`. At `crux` or `rescue`, load the skill.
 
 Load `fable-advisor:orchestration` only for other or follow-up dispatches, acceptance, and the plugin `advisor`.

@@ -3,6 +3,8 @@
 import importlib.util
 import json
 import os
+from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -103,6 +105,7 @@ def assert_deny(result, *fragments):
     assert result.returncode == 0, "exit %s stderr=%r stdout=%r" % (
         result.returncode, result.stderr, result.stdout)
     assert result.stderr == "", result.stderr
+    assert result.stdout, "expected a deny decision, got empty stdout"
     data = json.loads(result.stdout)
     output = data["hookSpecificOutput"]
     assert output["hookEventName"] == "PreToolUse", output
@@ -751,16 +754,90 @@ def case_utf8_stdin_under_gbk_locale():
 
 
 def case_hooks_json():
-    with open(HOOKS_JSON, encoding="utf-8") as handle:
-        data = json.load(handle)
-    entry = data["hooks"]["PreToolUse"][0]
-    assert entry["matcher"] == "Agent|SendMessage", entry
-    command = entry["hooks"][0]["command"]
-    assert "route-gate.py" in command, command
-    assert "Stop" in data["hooks"]
-    stop = data["hooks"]["Stop"][0]["hooks"][0]["command"]
+    agent, bash = hook_entries("PreToolUse")
+    assert agent["matcher"] == "Agent|SendMessage", agent
+    assert bash["matcher"] == "Bash", bash
+    assert all("route-gate.py" in entry["hooks"][0]["command"] for entry in (agent, bash))
+    stop = hook_entries("Stop")[0]["hooks"][0]["command"]
     assert "receipt-gate.py" in stop, stop
     assert "route-gate.py" not in stop
+
+
+def hook_entries(event):
+    with open(HOOKS_JSON, encoding="utf-8") as handle:
+        return json.load(handle)["hooks"][event]
+
+
+def run_shell_hook(entry, payload, *, expect_no_python=False):
+    env = {key: value for key, value in os.environ.items() if key not in MODEL_ENV}
+    env["CLAUDE_PLUGIN_ROOT"] = os.path.join(REPO_ROOT, "plugin")
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        env.update(HOME=tmp, USERPROFILE=tmp)
+        if expect_no_python:
+            called = root / "called"
+            env.update(PATH=tmp + os.pathsep + env["PATH"], PYTHON_CALLED=str(called))
+            for name in ("py", "python3", "python"):
+                shim = root / name
+                shim.write_text('#!/bin/sh\nprintf "called\\n" >> "$PYTHON_CALLED"\nexit 1\n')
+                shim.chmod(0o700)
+        result = subprocess.run(
+            [shutil.which("sh"), "-c", entry["hooks"][0]["command"]],
+            input=json.dumps(payload, ensure_ascii=False), capture_output=True,
+            encoding="utf-8", env=env, timeout=10,
+        )
+        if expect_no_python:
+            assert not called.exists(), result
+        return result
+
+
+FOREGROUND = 'node "/p/scripts/run-codex.mjs" --spec .fable-advisor/pending/a.json --cwd "$(pwd)"'
+WHILE_POLLING = FOREGROUND + " & while kill -0 $! 2>/dev/null; do sleep 30; done"
+
+
+def bash_call(command, background=False):
+    return {"tool_name": "Bash", "tool_input": {"command": command, "run_in_background": background}}
+
+
+def case_bash_polling():
+    root = os.path.join(REPO_ROOT, "plugin")
+    for command, background, script in (
+        (WHILE_POLLING, False, "run-codex.mjs"),
+        ("node /p/scripts/run-batch.mjs --batch b.json --cwd . ; until [ -f r.json ]; do sleep 10; done",
+         False, "run-batch.mjs"),
+        ("node /p/scripts/run-codex.mjs --spec s.json --cwd . & sleep 600; pgrep -f run-codex.mjs",
+         False, "run-codex.mjs"),
+        (WHILE_POLLING, True, "run-codex.mjs"),
+        (r'"C:\Program Files\node.exe" "C:\p\run-batch.mjs" & pgrep -f run-batch.mjs',
+         False, "run-batch.mjs"),
+        ("/usr/bin/node /p/run-codex.mjs & sleep 5", False, "run-codex.mjs"),
+        ("node --require ./setup.cjs /p/run-codex.mjs & sleep 5", False, "run-codex.mjs"),
+        ("node.exe run-codex.mjs; until false; do :; done", False, "run-codex.mjs"),
+    ):
+        assert_deny(run_hook(bash_call(command, background), root),
+                    "foreground", "run_in_background: true", f"{Path(root).as_posix()}/scripts/{script}")
+
+    for command in (
+        FOREGROUND,
+        'grep -n foo plugin/scripts/run-codex.mjs | while read line; do echo "$line"; done',
+        'git commit -m "node run-codex.mjs then while sleep loop"',
+        'echo "node run-codex.mjs; sleep 5"',
+        'node run-codex.mjs --spec "sleep" --cwd . # ; sleep 5',
+        "node unrelated.js run-codex.mjs; sleep 5",
+        "node --require /p/run-codex.mjs unrelated.js; sleep 5",
+        "node --check /p/run-codex.mjs; sleep 5",
+        "node run-codex.mjs <<'END'\nsleep 5\nEND\n",
+    ):
+        assert_allow(run_hook(bash_call(command), root))
+
+
+def case_bash_hook_wiring():
+    agent, bash = hook_entries("PreToolUse")
+    fast = run_shell_hook(bash, bash_call("printf '%s' hi"), expect_no_python=True)
+    assert fast.returncode == 0 and fast.stderr == "" and json.loads(fast.stdout) == {}, fast
+    assert_deny(run_shell_hook(bash, bash_call(WHILE_POLLING)), "foreground", "run_in_background: true")
+    assert_deny(run_shell_hook(agent, agent_call("invalid", "fable-advisor:worker-h", model="sonnet")),
+                "Route")
 
 
 CASES = [
@@ -810,6 +887,8 @@ CASES = [
     ("34: unparseable stdin denies", case_bad_stdin),
     ("34b: UTF-8 stdin parses under a GBK locale", case_utf8_stdin_under_gbk_locale),
     ("35: hooks.json PreToolUse matcher", case_hooks_json),
+    ("Bash runner polling and literal arguments", case_bash_polling),
+    ("Bash and Agent hook commands under sh", case_bash_hook_wiring),
 ]
 
 

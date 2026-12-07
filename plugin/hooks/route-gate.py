@@ -1,4 +1,4 @@
-"""PreToolUse hook: deny a role-pool dispatch whose route line is wrong.
+"""PreToolUse hook: check role-pool routes and Bash runner invocations.
 
 An Agent whose subagent_type starts with fable-advisor:, and a SendMessage to
 such an agent, must open with a route line. The role matches the agent file.
@@ -12,6 +12,7 @@ from contextlib import suppress
 import json
 import os
 import re
+import shlex
 import sys
 
 
@@ -745,6 +746,103 @@ def check_send(data, env, target):
         dial, same_model_dial)
 
 
+SHELL_TOKEN = re.compile(
+    r"""[ \t]+|#[^\n]*|(?:[0-9]+)?(?:<<<|<<-?|>>|<>|<&|>&|>\||[<>])|"""
+    r"""\n|[;&|()]+|(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^ \t\n;&|()<>'"\\])+""",
+    re.DOTALL,
+)
+RUNNER_SCRIPTS = {"run-codex.mjs", "run-batch.mjs"}
+NODE_OPTIONS_WITH_VALUE = {
+    "-r", "--require", "--import", "--loader", "--experimental-loader",
+    "-C", "--conditions", "--env-file", "--env-file-if-exists",
+}
+
+
+def shell_commands(command):
+    """Yield command words with their quoting preserved for keyword checks."""
+    words = []
+    redirect = None
+    heredocs = []
+    offset = 0
+    while offset < len(command):
+        match = SHELL_TOKEN.match(command, offset)
+        if not match:
+            return
+        offset = match.end()
+        token = match[0]
+        if token.startswith((" ", "\t", "#")):
+            continue
+        if token[0] in ";&|()\n":
+            if words:
+                yield words
+            words = []
+            if "\n" in token and heredocs:
+                for delimiter, strip_tabs in heredocs:
+                    while offset < len(command):
+                        end = command.find("\n", offset)
+                        if end == -1:
+                            end = len(command)
+                        line = command[offset:end]
+                        offset = end + 1
+                        if (line.lstrip("\t") if strip_tabs else line) == delimiter:
+                            break
+                heredocs.clear()
+            continue
+        if re.match(r"[0-9]*[<>]", token):
+            redirect = token.lstrip("0123456789")
+            continue
+        value, = shlex.split(token)
+        if redirect is not None:
+            if redirect in ("<<", "<<-"):
+                heredocs.append((value, redirect == "<<-"))
+            redirect = None
+        elif words or not (
+            re.match(r"[A-Za-z_][A-Za-z_0-9]*=", token)
+            or token in ("if", "then", "elif", "else", "do", "!", "{")
+        ):
+            words.append((token, value))
+    if words:
+        yield words
+
+
+def node_script(arguments):
+    for _, value in arguments:
+        option = value.split("=", 1)[0]
+        if option in ("-e", "--eval", "-p", "--print", "-c", "--check",
+                      "-v", "--version", "-h", "--help", "--run") or value == "-":
+            return None
+        if value == "--":
+            return next((word for _, word in arguments), None)
+        if value in NODE_OPTIONS_WITH_VALUE:
+            next(arguments, None)
+        if not value.startswith("-"):
+            return value
+    return None
+
+
+def check_bash(data, env, target):
+    tool_input = data.get("tool_input")
+    command = tool_input.get("command") if isinstance(tool_input, dict) else None
+    if not isinstance(command, str):
+        return None
+    runner = None
+    polling = False
+    for (raw, word), *arguments in shell_commands(command):
+        if raw in ("while", "until") or word in ("sleep", "pgrep"):
+            polling = True
+        if word in ("node", "node.exe") or word.endswith(("/node", "\\node.exe", "/node.exe")):
+            script = re.split(r"[/\\]", node_script(iter(arguments)) or "")[-1]
+            if script in RUNNER_SCRIPTS:
+                runner = script
+    if runner and polling:
+        target["subagent_type"] = None
+        root = plugin_root(env).replace("\\", "/")
+        return (
+            'Run node "%s/scripts/%s" with its arguments in the foreground, '
+            "or use the runner command alone in a Bash call with run_in_background: true."
+        ) % (root, runner)
+
+
 def evaluate(raw, target):
     try:
         data = json.loads(raw)
@@ -757,6 +855,8 @@ def evaluate(raw, target):
         check = check_agent
     elif tool == "SendMessage":
         check = check_send
+    elif tool == "Bash":
+        check = check_bash
     else:
         return None
     try:
@@ -797,8 +897,10 @@ def main():
             payload = target["payload"]
             tool = payload["tool_name"]
             session_id = payload.get("session_id")
-            route_key = "prompt" if tool == "Agent" else "message"
-            parsed, _ = classify_route(payload["tool_input"].get(route_key))
+            parsed = None
+            if tool != "Bash":
+                route_key = "prompt" if tool == "Agent" else "message"
+                parsed, _ = classify_route(payload["tool_input"].get(route_key))
             role, tier, dial, kind, _ = parsed or (None,) * 5
             append_event("route_gate", {
                 "session_id": session_id if isinstance(session_id, str) else None,

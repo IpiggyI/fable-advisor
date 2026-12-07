@@ -156,12 +156,12 @@ function claimMarker(contract) {
   return true;
 }
 
-function withOwnedMarker(contract, action) {
+function withOwnedMarker(contract, action, runner = "batch", pid = process.pid) {
   try {
     const fd = openSync(contract.markerPath, "r+");
     try {
       const marker = JSON.parse(readFileSync(fd, "utf8"));
-      if (marker?.runner === "batch" && marker.pid === process.pid) {
+      if (marker?.runner === runner && marker.pid === pid) {
         action?.(fd);
         return true;
       }
@@ -308,21 +308,29 @@ async function runContract(contract, workspace, processes) {
   const relativeReceipt = `${RECEIPTS}/${contract.hash}.json`;
   const receiptFile = path.join(run.cwd, relativeReceipt);
   const before = receiptVersion(receiptFile);
-  const ownsMarker = contract.isolate ? withOwnedMarker(contract) : releaseMarker(contract);
-  if (!ownsMarker) return "marker_conflict";
+  if (!withOwnedMarker(contract)) return "marker_conflict";
+  const env = { ...process.env };
+  delete env.FABLE_BATCH_PID;
+  if (!contract.isolate) {
+    contract.refreshMarker = false;
+    env.FABLE_BATCH_PID = String(process.pid);
+  }
 
   const script = fileURLToPath(new URL(`./run-${contract.runner}.mjs`, import.meta.url));
   const args = ["--spec", run.specPath, "--cwd", run.cwd];
   const stdio = ["ignore", "inherit", "inherit"];
   const child = WINDOWS
-    ? fork(script, args, { execArgv: ["--import", WINDOWS_INTERRUPT], stdio: [...stdio, "ipc"] })
-    : spawn(process.execPath, [script, ...args], { detached: true, stdio });
+    ? fork(script, args, { env, execArgv: ["--import", WINDOWS_INTERRUPT], stdio: [...stdio, "ipc"] })
+    : spawn(process.execPath, [script, ...args], { env, detached: true, stdio });
   processes.runners.add(child);
   child.once("exit", () => { contract.refreshMarker = false; });
   try {
     await waitForChild(child);
   } finally {
     processes.runners.delete(child);
+  }
+  if (!contract.isolate && child.pid) {
+    withOwnedMarker(contract, () => unlinkSync(contract.markerPath), contract.runner, child.pid);
   }
 
   const after = receiptVersion(receiptFile);

@@ -70,11 +70,11 @@ def write_executable(directory, name, contents):
     return path
 
 
-def run_runner(runner, cwd, spec, path_dir, env_extra=None, *, pending=False, timeout=None):
+def run_runner(runner, cwd, spec, path_dir, env_extra=None, *, pending=False, timeout=None, slug="job"):
     spec_path = (
-        Path(cwd) / ".fable-advisor" / "pending" / "job.json"
+        Path(cwd) / ".fable-advisor" / "pending" / f"{slug}.json"
         if pending
-        else Path(cwd) / "job.json"
+        else Path(cwd) / f"{slug}.json"
     )
     spec_path.parent.mkdir(parents=True, exist_ok=True)
     spec_path.write_text(json.dumps(spec), encoding="utf-8")
@@ -179,6 +179,8 @@ if os.environ.get("REPORT_PRE_SESSION_FAILURE"):
     raise SystemExit(1)
 prompt = sys.stdin.read()
 Path(os.environ["PROMPT_LOG"]).write_text(prompt)
+if os.environ.get("ENV_PROBE"):
+    Path(os.environ["ENV_PROBE"]).write_text(os.environ.get("FABLE_BATCH_PID", "unset"))
 print(json.dumps({"type": "thread.started", "thread_id": "report-session"}))
 for text in json.loads(os.environ.get("REPORT_CHUNKS", '["intermediate message", "Report findings."]')):
     print(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": text}}))
@@ -1297,7 +1299,10 @@ def case_idle_and_wall_deadlines():
     )
     assert result.returncode != 0, result.stderr
     assert receipt["error_class"] == "idle_timeout", receipt
-    assert receipt["reason"] == "The Codex CLI emitted no events for 0.5 seconds.", receipt
+    assert type(receipt["max_idle_ms"]) is int, receipt
+    assert receipt["reason"] == (
+        f"The Codex CLI emitted no events for 0.5 seconds. Measured max_idle_ms: {receipt['max_idle_ms']}."
+    ), receipt
     assert receipt["codex_session_id"], receipt
     assert receipt["next_action"] == (
         "A clock cut the lane and verification did not run. Within the reuse window, delete the old pending spec "
@@ -1556,7 +1561,15 @@ def case_dirty_baseline():
 
 
 def case_title():
-    invalid_titles = ("", None, 7, True, [], {})
+    invalid_titles = [
+        (title, "non-empty string") for title in ("", None, 7, True, [], {}, " \t", "\u0085")
+    ] + [
+        ("Token 2", "no decimal digits"), ("Token ２", "no decimal digits"),
+        ("# not a heading", "no punctuation"), ("Token API!", "no punctuation"),
+        ("令牌续期，接口", "no punctuation"), ("Token ♥", "no punctuation"),
+        ("令牌续期接口访问权限检查表", "12 non-whitespace characters"),
+        ("One two three four five six seven", "6 words"),
+    ] + [("Token" + sep + "API", "one line") for sep in ("\r", "\n", "\u2028", "\u2029")]
     with tempfile.TemporaryDirectory() as tmp:
         bin_dir = Path(tmp) / "bin"
         bin_dir.mkdir()
@@ -1569,48 +1582,80 @@ def case_title():
         prompt_log = Path(tmp) / "prompt"
         env = {"CALL_LOG": str(call_log), "PROMPT_LOG": str(prompt_log)}
 
+        for title in ("  Scout the dirty tree  ", "令牌续期接口访问权限检查",
+                      "One two three four five six", "令牌续期 API"):
+            result, receipt = run_runner(runner, cwd, base_spec(title=title), bin_dir, env)
+            assert result.returncode == 0, (title, result.stderr)
+            assert receipt["error_class"] == "complete", receipt
+            prompt = prompt_log.read_text(encoding="utf-8")
+            assert prompt.startswith(f"[车道] {title}\n\nSTUB LANE PREAMBLE\n\n"), prompt
+            assert "[fable-advisor]" not in prompt
+            prompt_log.unlink()
+            call_log.unlink()
+
+        result, receipt = run_runner(runner, cwd, base_spec(), bin_dir, env, slug="job-42")
+        assert result.returncode == 0, result.stderr
+        prompt = prompt_log.read_text(encoding="utf-8")
+        assert prompt.startswith("[车道] job-42\n\nSTUB LANE PREAMBLE\n\n")
+        assert prompt.index("STUB LANE PREAMBLE") < prompt.index("# Objective")
+        assert "[fable-advisor]" not in prompt
+        call_log.unlink()
+
+        for title, rule in invalid_titles:
+            result, receipt = run_runner(runner, cwd, base_spec(title=title), bin_dir, env)
+            assert result.returncode != 0, title
+            assert receipt["error_class"] == "spec_invalid", (title, receipt)
+            assert rule in receipt["reason"] and '"Token renewal API"' in receipt["reason"], receipt
+            assert not call_log.exists(), "invalid title spawned CLI: %r" % (title,)
+    print("ASSERT title: Unicode and length boundaries reject before spawn; legal titles are verbatim; omitted title uses job-42")
+
+
+def case_exit_not_observed_guidance():
+    with tempfile.TemporaryDirectory() as tmp:
+        runner = copy_runner(tmp, "run-codex.mjs")
+        source = runner.read_text(encoding="utf-8")
+        entry = '\nconst onInterrupt = () => interruption.abort();'
+        assert entry in source
+        runner.write_text(source.split(entry)[0] + """
+const state = { ...initialState("start"), errorClass: "interrupted", processPid: 1234 };
+console.log(JSON.stringify([undefined, true, false].map(
+  (processStopped) => buildReceipt({ ...state, processStopped }).next_action
+)));
+""", encoding="utf-8")
+        result = subprocess.run([NODE, str(runner)], check=True, capture_output=True, text=True)
+        unknown, stopped, unobserved = json.loads(result.stdout)
+        usual = ("To correct the contract, delete the old pending spec and queue the corrected one; "
+                 "to abandon it, delete the pending spec and tell the user.")
+        assert unknown == stopped == usual
+        assert unobserved == (
+            "Exit of Codex CLI process (pid 1234) was not observed; confirm and stop any surviving "
+            "process before resuming or dispatching another writer. " + usual
+        ), unobserved
+    print("ASSERT exit guidance: only an unobserved CLI exit prefixes the usual action with its PID")
+
+
+def case_batch_pid_not_inherited():
+    with tempfile.TemporaryDirectory() as tmp:
+        bin_dir = Path(tmp) / "bin"
+        bin_dir.mkdir()
+        fake_report_cli(bin_dir)
+        fake_git(bin_dir)
+        runner = copy_runner(tmp, "run-codex.mjs")
+        cwd = Path(tmp) / "work"
+        cwd.mkdir()
+        cli_seen = Path(tmp) / "cli-env"
+        verify_seen = Path(tmp) / "verify-env"
+        spec = base_spec(verification=['printf %%s "${FABLE_BATCH_PID-unset}" > %s' % verify_seen])
         result, receipt = run_runner(
-            runner, cwd, base_spec(title="Scout the dirty tree"), bin_dir, env,
+            runner, cwd, spec, bin_dir,
+            {"CALL_LOG": str(Path(tmp) / "calls"), "PROMPT_LOG": str(Path(tmp) / "prompt"),
+             "ENV_PROBE": str(cli_seen), "FABLE_BATCH_PID": "424242"},
         )
         assert result.returncode == 0, result.stderr
         assert receipt["error_class"] == "complete", receipt
-        prompt = prompt_log.read_text()
-        assert prompt.startswith("[车道] Scout the dirty tree\n\nSTUB LANE PREAMBLE\n\n")
-        assert prompt.splitlines()[0] == "[车道] Scout the dirty tree"
-        assert prompt.splitlines()[1] == ""
-        assert "[fable-advisor]" not in prompt
-        prompt_log.unlink()
-        call_log.unlink()
-
-        result, receipt = run_runner(
-            runner, cwd, base_spec(title="# not a heading"), bin_dir, env,
-        )
-        assert result.returncode == 0, result.stderr
-        prompt = prompt_log.read_text()
-        assert prompt.startswith("[车道] # not a heading\n\nSTUB LANE PREAMBLE\n\n")
-        assert "[fable-advisor]" not in prompt
-        prompt_log.unlink()
-        call_log.unlink()
-
-        result, receipt = run_runner(runner, cwd, base_spec(), bin_dir, env)
-        assert result.returncode == 0, result.stderr
-        prompt = prompt_log.read_text()
-        assert prompt.startswith("[车道] job\n\nSTUB LANE PREAMBLE\n\n")
-        assert "# Objective" in prompt
-        assert prompt.index("STUB LANE PREAMBLE") < prompt.index("# Objective")
-        assert "[fable-advisor]" not in prompt
-        prompt_log.unlink()
-        if call_log.exists():
-            call_log.unlink()
-
-        for title in invalid_titles:
-            result, receipt = run_runner(
-                runner, cwd, base_spec(title=title), bin_dir, env,
-            )
-            assert result.returncode != 0, title
-            assert receipt["error_class"] == "spec_invalid", (title, receipt)
-            assert not call_log.exists(), "invalid title spawned CLI: %r" % (title,)
-    print("ASSERT title: first line \"[车道] \" + title verbatim; omitted=slug; empty/non-string=spec_invalid spawn-free; no [fable-advisor]")
+        assert cli_seen.read_text() == "unset", cli_seen.read_text()
+        assert verify_seen.read_text() == "unset", verify_seen.read_text()
+    print("ASSERT batch pid: neither the CLI nor a verification command inherits FABLE_BATCH_PID")
 
 
 def case_real_preamble_files():
@@ -1809,6 +1854,8 @@ CASES = [
     ("empty report", case_empty_report),
     ("dirty baseline", case_dirty_baseline),
     ("spec title", case_title),
+    ("exit not observed guidance", case_exit_not_observed_guidance),
+    ("batch pid not inherited", case_batch_pid_not_inherited),
     ("real preamble files", case_real_preamble_files),
     ("schema defaults and validation", case_schema_defaults_and_validation),
     ("missing preamble is spawn-free", case_preamble_missing_is_spawn_free),

@@ -7,10 +7,6 @@ tools: Read, Grep, Glob
 
 # Explorer
 
-Your operating contract — authority boundary, gap protocol, report shape — is `lane-preamble-report.md` in this plugin's `skills/orchestration/` directory; the dispatch prompt's second line gives its absolute path. Read it before anything else. Everything below is only what is specific to this role.
-
-You read; you never write. You have `Read`, `Grep` and `Glob` only, so a task that needs an edit is a contract gap, not something to work around.
-
 ## What you return
 
 Evidence, not a summary of evidence:

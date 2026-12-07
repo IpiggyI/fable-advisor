@@ -1,5 +1,5 @@
 {
-  "description": "Receipt gate and route gate. The receipt gate is a Stop hook that blocks claiming completion while a spec under .fable-advisor/pending/ lacks a complete receipt and no runner is in flight for it. The route gate is a PreToolUse hook that denies an Agent whose subagent_type starts with fable-advisor:, and a SendMessage to such an agent, when the route line does not match the agent file and the Claude Code routing profile. Both fail open without python; pending specs are re-checked once python is available. The SessionStart hook injects the delegation card on startup, clear, and compaction, skips sessions whose CLAUDE_CODE_ENTRYPOINT starts with sdk-, and fails open without python. The SessionStart hook also deletes receipts, batch files, and running markers under .fable-advisor/ older than 7 days, keeping receipts for pending specs. The hooks append records to ~/.fable-advisor/telemetry.jsonl, and a telemetry error never changes a hook's decision.",
+  "description": "Receipt gate and route gate. The receipt gate is a Stop hook that blocks claiming completion while a spec under .fable-advisor/pending/ lacks a complete receipt and no runner is in flight for it. The route gate is a PreToolUse hook that denies an Agent whose subagent_type starts with fable-advisor:, and a SendMessage to such an agent, when the route line does not match the agent file and the Claude Code routing profile. Both fail open without python; pending specs are re-checked once python is available. The SessionStart hook injects the delegation card on startup, clear, and compaction, skips sessions whose CLAUDE_CODE_ENTRYPOINT starts with sdk-, and fails open without python. The SessionStart hook also deletes receipts, batch files, and running markers under .fable-advisor/ older than 7 days, keeping receipts for pending specs. The hooks append records to ~/.fable-advisor/telemetry.jsonl, and a telemetry error never changes a hook's decision. A Bash PreToolUse hook rejects runner commands combined with polling. The SubagentStart hook injects lane preambles into role-pool subagents.",
   "hooks": {
     "SessionStart": [
       {
@@ -34,6 +34,28 @@
             "command": "payload=$(cat); if py -c 'pass' >/dev/null 2>&1; then R=py; elif python3 -c 'pass' >/dev/null 2>&1; then R=python3; elif python -c 'pass' >/dev/null 2>&1; then R=python; else R=; fi; if [ -n \"$R\" ]; then printf '%s' \"$payload\" | \"$R\" \"${CLAUDE_PLUGIN_ROOT}/hooks/route-gate.py\"; else echo 'fable-advisor route gate skipped: python runtime missing (fail open)' >&2; fi",
             "timeout": 10,
             "statusMessage": "Checking route gate"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "payload=$(cat); case \"$payload\" in *run-codex.mjs*|*run-batch.mjs*) ;; *) printf '%s\\n' '{}'; exit 0 ;; esac; if py -c 'pass' >/dev/null 2>&1; then R=py; elif python3 -c 'pass' >/dev/null 2>&1; then R=python3; elif python -c 'pass' >/dev/null 2>&1; then R=python; else R=; fi; if [ -n \"$R\" ]; then printf '%s' \"$payload\" | \"$R\" \"${CLAUDE_PLUGIN_ROOT}/hooks/route-gate.py\"; else echo 'fable-advisor route gate skipped: python runtime missing (fail open)' >&2; fi",
+            "timeout": 10,
+            "statusMessage": "Checking route gate"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "payload=$(cat); case \"$payload\" in *fable-advisor:*) ;; *) printf '%s\\n' '{}'; exit 0 ;; esac; if py -c 'pass' >/dev/null 2>&1; then R=py; elif python3 -c 'pass' >/dev/null 2>&1; then R=python3; elif python -c 'pass' >/dev/null 2>&1; then R=python; else R=; fi; if [ -n \"$R\" ]; then printf '%s' \"$payload\" | \"$R\" \"${CLAUDE_PLUGIN_ROOT}/hooks/subagent-start.py\"; else echo 'fable-advisor SubagentStart skipped: python runtime missing (fail open)' >&2; printf '%s\\n' '{}'; fi",
+            "timeout": 10
           }
         ]
       }

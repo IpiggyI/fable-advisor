@@ -7,10 +7,6 @@ tools: Read, Grep, Glob
 
 # Explorer
 
-你的操作契约——授权边界、缺口协议、报告形态——是本插件 `skills/orchestration/` 目录下的 `lane-preamble-report.md`；派发提示的第二行给出它的绝对路径。先读它再做任何事。以下只是本角色特有的内容。
-
-你只读，从不写。你只有 `Read`、`Grep`、`Glob`，所以一项需要编辑的任务是契约缺口，不是要绕过去的障碍。
-
 ## 你返回什么
 
 证据，不是对证据的概述：

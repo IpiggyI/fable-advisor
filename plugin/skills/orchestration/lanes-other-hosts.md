@@ -1,8 +1,6 @@
 # The lanes in other hosts
 
-Read this before the first dispatch in another host: one that loads this skill and is not Claude Code, including one that imports Claude Code settings or plugins but runs differently. Roles, tiers, the ladder, the delivery contract and verification in [SKILL.md](SKILL.md) apply as usual. The rules below replace only the parts of SKILL.md that depend on the routing profile.
-
-When the host does not run the plugin's `SessionStart` hook, read [delegation-card.md](delegation-card.md) first after loading this skill: it holds the per-unit judgment, the delegation defaults, the `explorer` criteria and the decision-type gate list.
+Read this before the first dispatch in another host ([SKILL.md](SKILL.md) "Harness mechanics"). The rules below replace only the parts of SKILL.md that depend on the routing profile; the rest of SKILL.md applies as usual.
 
 ## Entrances
 
@@ -22,4 +20,4 @@ Do not read the routing profile. Stage 1 of SKILL.md "Routing" applies as usual:
 
 ## Session reuse
 
-The routing profile has no reuse window for other hosts. A rework ticket, a corrected contract and a follow-up message therefore open a fresh session by default, carrying the defect, the original contract and the prior report. The past-window exception in SKILL.md "Session reuse" still applies, and the other rules there are unchanged.
+The routing profile has no reuse window for other hosts. A rework ticket, a corrected contract and a follow-up message therefore open a fresh session by default, carrying the defect, the original contract and the prior report. The past-window exception in SKILL.md "Session reuse" still applies.

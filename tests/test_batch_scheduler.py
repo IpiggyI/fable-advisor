@@ -11,6 +11,8 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+from test_runner_contract import base_spec, copy_runner, fake_git, fake_report_cli
+
 ROOT = Path(__file__).resolve().parents[1]
 SCHEDULER = ROOT / "plugin/scripts/run-batch.mjs"
 GATE = ROOT / "plugin/hooks/receipt-gate.py"
@@ -30,16 +32,28 @@ assert.equal(process.argv[4], "--cwd");
 assert.equal(id, spec.objective);
 const hash = createHash("sha256").update(raw).digest("hex");
 const marker = path.join(cwd, ".fable-advisor", "running", hash + ".json");
-fs.mkdirSync(path.dirname(marker), { recursive: true });
-try {
-  fs.writeFileSync(marker, "{}", { flag: "wx" });
-} catch (error) {
-  if (error.code === "EEXIST") process.exit(1);
-  throw error;
-}
 const record = (event) => fs.appendFileSync(process.env.EVENTS,
   JSON.stringify({ event, id, runner, cwd }) + "\n");
+fs.mkdirSync(path.dirname(marker), { recursive: true });
+if (spec.handoff) {
+  record("before-takeover");
+  while (!fs.existsSync(path.join(process.env.CONTROLS, id + "-takeover"))) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+const owner = JSON.stringify({ runner: "codex", pid: process.pid });
+try {
+  fs.writeFileSync(marker, owner, { flag: "wx" });
+} catch (error) {
+  if (error.code !== "EEXIST") throw error;
+  const batch = JSON.parse(fs.readFileSync(marker));
+  assert.equal(batch.runner, "batch");
+  assert.equal(String(batch.pid), process.env.FABLE_BATCH_PID);
+  fs.writeFileSync(marker, owner, { flag: "r+" });
+  fs.truncateSync(marker, owner.length);
+}
 function finish(status) {
+  if (status === "ungraceful_exit") process.exit(1);
   if (status === "no_receipt") {
     fs.unlinkSync(marker);
     record("finish");
@@ -103,15 +117,15 @@ class Batch:
         self.process = None
 
     def contract(self, id_, *, runner="codex", needs=(), isolate=False, files=None,
-                 result="complete", hold=False, mode="implement"):
+                 result="complete", hold=False, mode="implement", handoff=False):
         spec_path = self.pending / f"{id_}.json"
-        spec_path.write_text(json.dumps(dict(objective=id_, result=result, hold=hold, mode=mode,
+        spec_path.write_text(json.dumps(dict(objective=id_, result=result, hold=hold, mode=mode, handoff=handoff,
                                             files=[f"{id_}.txt"] if files is None else files)))
         self.contracts.append(dict(spec=spec_path.relative_to(self.cwd).as_posix(),
                                    runner=runner, needs=list(needs), isolate=isolate))
         return spec_path
 
-    def start(self, max_parallel=None):
+    def start(self, max_parallel=None, extra_env=None):
         manifest = dict(contracts=self.contracts, wide_checks=self.wide_checks)
         if max_parallel is not None:
             manifest["max_parallel"] = max_parallel
@@ -120,7 +134,7 @@ class Batch:
             ["node", str(self.scheduler), "--batch", self.manifest.name, "--cwd", str(self.cwd)],
             cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             env={**os.environ, "HOME": str(self.root), "USERPROFILE": str(self.root),
-                 "EVENTS": str(self.events_path), "CONTROLS": str(self.controls)},
+                 "EVENTS": str(self.events_path), "CONTROLS": str(self.controls), **(extra_env or {})},
         )
 
     def finish(self, status):
@@ -204,6 +218,7 @@ def case_schedule():
                 finished.add(id_)
         assert peak == 2 and len(finished) == 4 and not running, fixture.events()
         assert all((fixture.cwd / row["receipt_path"]).exists() for row in receipt["contracts"])
+        assert not list((fixture.cwd / ".fable-advisor/running").iterdir())
 
 
 def case_invalid(kind):
@@ -340,6 +355,99 @@ def case_marker_after_exit():
         assert failed.exists() and not marker.exists(), receipt
 
 
+def case_marker_handoff():
+    with batch(fast_heartbeat=True) as fixture:
+        fixture.contract("prerequisite", hold=True)
+        spec = fixture.contract("handoff", needs=["prerequisite"], handoff=True, hold=True)
+        marker = fixture.marker(spec)
+        fixture.start(max_parallel=1)
+        wait_for(marker.exists, "scheduler claimed the queued marker")
+
+        def sample():
+            try:
+                snapshot = marker.stat()
+            except FileNotFoundError as error:
+                raise AssertionError("running marker disappeared during handoff") from error
+            assert time.time() - snapshot.st_mtime < 180, snapshot
+            return snapshot
+
+        def sampled_event(id_, event):
+            sample()
+            return any(row["id"] == id_ and row["event"] == event for row in fixture.events())
+
+        queued = sample()
+        wait_for(lambda: sampled_event("prerequisite", "start"), "prerequisite started")
+        fixture.allow_finish("prerequisite")
+        wait_for(lambda: sampled_event("handoff", "before-takeover"), "runner paused before takeover")
+        paused = sample()
+        owner = json.loads(marker.read_bytes())
+        assert owner["runner"] == "batch" and owner["pid"] == fixture.process.pid, owner
+        for _ in range(15):
+            assert sample().st_mtime_ns == paused.st_mtime_ns
+            time.sleep(0.02)
+        fixture.allow_finish("handoff-takeover")
+        wait_for(lambda: sampled_event("handoff", "start"), "runner took over")
+        assert sample().st_ino == queued.st_ino
+        assert json.loads(marker.read_bytes())["runner"] == "codex"
+        fixture.allow_finish("handoff")
+        fixture.finish("complete")
+        assert not list(marker.parent.iterdir())
+    print("ASSERT shared marker stays fresh through handoff, stops scheduler heartbeats and is removed")
+
+
+def case_real_marker_handoff():
+    with batch() as fixture:
+        runner = copy_runner(fixture.root, "run-codex.mjs")
+        shutil.copy2(SCHEDULER.with_name("telemetry.mjs"), runner.parent)
+        fixture.scheduler = Path(shutil.copy2(fixture.scheduler, runner.parent))
+        bin_dir = fixture.root / "bin"
+        bin_dir.mkdir()
+        fake_report_cli(bin_dir)
+        fake_git(bin_dir)
+        calls = fixture.root / "calls"
+        env = {"PATH": str(bin_dir) + os.pathsep + os.environ["PATH"], "CALL_LOG": str(calls),
+               "PROMPT_LOG": str(fixture.root / "prompt")}
+        good = fixture.contract("valid")
+        bad = fixture.contract("invalid")
+        good.write_text(json.dumps(base_spec()))
+        bad.write_text(json.dumps(base_spec(title="Title 1")))
+        marker = fixture.marker(good)
+
+        marker.parent.mkdir()
+        marker.write_text(json.dumps({"runner": "batch", "pid": os.getpid()}))
+        for pid in (None, str(os.getpid() + 1)):
+            standalone_env = {**os.environ, **env, "HOME": str(fixture.root),
+                              "USERPROFILE": str(fixture.root)}
+            standalone_env.pop("FABLE_BATCH_PID", None)
+            if pid is not None:
+                standalone_env["FABLE_BATCH_PID"] = pid
+            result = subprocess.run(["node", str(runner), "--spec", str(good), "--cwd", str(fixture.cwd)],
+                                    env=standalone_env, capture_output=True, timeout=10)
+            assert result.returncode == 1 and not result.stdout, result
+            assert b"another runner is running this spec" in result.stderr, result
+            assert not calls.exists()
+            assert not (fixture.cwd / ".fable-advisor/receipts").exists()
+        marker.unlink()
+
+        fixture.start(max_parallel=1, extra_env=env)
+        receipt = fixture.finish("partial")
+        assert [row["error_class"] for row in receipt["contracts"]] == ["complete", "spec_invalid"], receipt
+        assert calls.exists()
+        assert not list(marker.parent.iterdir())
+    print("ASSERT real runner takes over only for its scheduler, and invalid specs leave no marker")
+
+
+def case_ungraceful_marker_cleanup():
+    with batch() as fixture:
+        spec = fixture.contract("ungraceful", result="ungraceful_exit")
+        marker = fixture.marker(spec)
+        fixture.start()
+        receipt = fixture.finish("partial")
+        assert receipt["contracts"][0]["error_class"] == "no_receipt", receipt
+        assert not marker.exists(), marker
+    print("ASSERT scheduler removes a shared runner's marker after ungraceful exit")
+
+
 def case_isolated_marker_and_files():
     with batch() as fixture:
         git_repo(fixture.cwd)
@@ -442,6 +550,9 @@ if __name__ == "__main__":
     case_marker(isolate=False)
     case_marker(isolate=True)
     case_marker_after_exit()
+    case_marker_handoff()
+    case_real_marker_handoff()
+    case_ungraceful_marker_cleanup()
     case_isolated_marker_and_files()
     case_foreign_marker()
     case_stale_receipt()

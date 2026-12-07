@@ -3,7 +3,7 @@
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { mkdir, readFile, readdir, stat, unlink, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, readdir, stat, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { performance } from "node:perf_hooks";
 import path from "node:path";
@@ -37,6 +37,10 @@ const INTERRUPT_GRACE_MS = 5_000;
 // The receipt gate treats a running marker older than MARKER_STALE_MS as dead; keep both values in step with hooks/receipt-gate.py.
 const HEARTBEAT_MS = 60_000;
 const MARKER_STALE_MS = 180_000;
+// The batch scheduler names itself in FABLE_BATCH_PID so this runner can take over its marker;
+// the CLI and the verification commands inherit the environment, so the variable is removed before either starts.
+const BATCH_PID = process.env.FABLE_BATCH_PID;
+delete process.env.FABLE_BATCH_PID;
 const progress = { phase: "preparing", events: 0, lastEventAt: null, sessionId: null };
 let releaseRunningMarker = async () => {};
 let forcedCleanup = false;
@@ -212,9 +216,7 @@ function normalizeSpec(value) {
     requireString(value.allow_stale_reuse_reason, "allow_stale_reuse_reason", { nonEmpty: true });
   }
   if (value.title !== undefined) {
-    if (typeof value.title !== "string" || value.title === "") {
-      throw new Error("Set title to a non-empty string or omit it");
-    }
+    validateTitle(value.title);
   }
 
   const model = value.model ?? DEFAULT_MODEL;
@@ -239,6 +241,21 @@ function normalizeSpec(value) {
     allow_stale_reuse_reason: value.allow_stale_reuse_reason ?? null,
     title: value.title ?? null,
   };
+}
+
+function validateTitle(title) {
+  const words = typeof title === "string" ? title.match(/[^\s\p{White_Space}]+/gu) : null;
+  let rule;
+  if (!words) rule = "must be a non-empty string";
+  else if (/[\r\n\u2028\u2029]/u.test(title)) rule = "must fit on one line";
+  else if (/\p{Nd}/u.test(title)) rule = "must contain no decimal digits";
+  else if (/[\p{P}\p{S}]/u.test(title)) rule = "must contain no punctuation or symbols";
+  else if (/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]/u.test(title)) {
+    if ([...words.join("")].length > 12) rule = "must contain at most 12 non-whitespace characters";
+  } else if (words.length > 6) {
+    rule = "must contain at most 6 words";
+  }
+  if (rule) throw new Error(`title ${rule}. Use a title like "Token renewal API", or omit title to use the spec slug.`);
 }
 
 function renderPrompt(spec) {
@@ -630,6 +647,7 @@ async function executeCodex(spec, cwd, promptContents) {
           ? `The Codex CLI exited with code ${result.code}.`
           : null,
     processStopped: result.stopped,
+    processPid: child.pid,
     errorClass: failure,
     endToCloseMs,
   };
@@ -800,8 +818,10 @@ function receiptGuidance(state) {
           ? `Read the CLI failure in the runner's stderr; for an environment cause, fix it, delete the old pending spec and resume${resume} within the reuse window; otherwise count it as a failed attempt (SKILL.md "Escalation").`
           : reroute,
       ];
-    case "idle_timeout":
-      return [`The Codex CLI emitted no events for ${state.idleTimeoutSec} seconds.`, clock];
+    case "idle_timeout": {
+      const measured = state.maxIdleMs === null ? "" : ` Measured max_idle_ms: ${state.maxIdleMs}.`;
+      return [`The Codex CLI emitted no events for ${state.idleTimeoutSec} seconds.${measured}`, clock];
+    }
     case "timeout":
       return [`The Codex CLI reached the ${state.timeoutSec}-second time cap.`, clock];
     case "interrupted":
@@ -867,7 +887,9 @@ function buildReceipt(state) {
     exit_status: exitStatus,
     error_class: state.errorClass,
     reason,
-    next_action: nextAction,
+    next_action: state.processStopped === false
+      ? `Exit of Codex CLI process (pid ${state.processPid}) was not observed; confirm and stop any surviving process before resuming or dispatching another writer. ${nextAction ?? ""}`
+      : nextAction,
     dirty_baseline: state.dirtyBaseline,
     changed_files: state.changedFiles,
     verification: state.verification,
@@ -1003,10 +1025,38 @@ async function claimMarker(markerPath, contents) {
   } catch (error) {
     if (error?.code !== "EEXIST") throw error;
   }
-  const { mtimeMs } = await stat(markerPath);
-  if (Date.now() - mtimeMs < MARKER_STALE_MS) return false;
-  await writeFile(markerPath, contents, "utf8");
-  return true;
+  let file;
+  try {
+    file = await open(markerPath, "r+");
+  } catch (error) {
+    if (error.code === "EACCES" || error.code === "EPERM") {
+      const { mtimeMs } = await stat(markerPath);
+      if (Date.now() - mtimeMs < MARKER_STALE_MS) return false;
+    }
+    throw error;
+  }
+  try {
+    const { mtimeMs } = await file.stat();
+    if (Date.now() - mtimeMs < MARKER_STALE_MS) {
+      if (!BATCH_PID) return false;
+      const raw = await file.readFile("utf8");
+      let marker;
+      try {
+        marker = JSON.parse(raw);
+      } catch (error) {
+        if (error instanceof SyntaxError) return false;
+        throw error;
+      }
+      if (marker?.runner !== "batch" || String(marker.pid) !== BATCH_PID) return false;
+    }
+    const bytes = Buffer.from(contents, "utf8");
+    const { bytesWritten } = await file.write(bytes, 0, bytes.length, 0);
+    if (bytesWritten !== bytes.length) throw new Error("incomplete running marker write");
+    await file.truncate(bytes.length);
+    return true;
+  } finally {
+    await file.close();
+  }
 }
 
 // The running marker tells the receipt gate and a second runner that this spec is in flight.
@@ -1035,14 +1085,17 @@ async function acquireRunningMarker(state, specPath) {
     return async () => {};
   }
 
-  let pendingWrite = Promise.resolve();
+  let pendingWrite;
   const heartbeat = setInterval(() => {
     const lastEvent = progress.lastEventAt === null
       ? "none yet"
       : `${formatDuration(Date.now() - progress.lastEventAt)} ago`;
     diagnostic(`running ${formatDuration(Date.now() - startedMs)}; phase ${progress.phase}; ${progress.events} events; last event ${lastEvent}`);
+    if (pendingWrite) return;
     pendingWrite = writeFile(markerPath, render(), "utf8").catch((error) => {
       diagnostic(`could not refresh running marker ${markerPath}: ${errorMessage(error)}`);
+    }).finally(() => {
+      pendingWrite = undefined;
     });
   }, HEARTBEAT_MS);
   heartbeat.unref();
@@ -1162,6 +1215,8 @@ async function main() {
     state.reason = codexResult.failureReason ?? null;
     state.endToCloseMs = codexResult.endToCloseMs;
     state.maxIdleMs = codexResult.maxIdleMs;
+    state.processStopped = codexResult.processStopped;
+    state.processPid = codexResult.processPid;
   } catch (error) {
     diagnostic(`codex execution failed: ${errorMessage(error)}`);
     state.errorClass = "codex_failed";

@@ -35,6 +35,7 @@ fs.writeFileSync(path.join(tmp, 'run-codex.mjs'), `
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import assert from 'node:assert/strict';
 const [, , , spec, , cwd] = process.argv;
 const events = process.env.BATCH_EVENTS;
 const id = path.basename(spec, '.json');
@@ -42,13 +43,21 @@ if (id !== 'active') {
   fs.appendFileSync(events, 'unexpected start\\n');
   process.exit(1);
 }
+const hash = createHash('sha256').update(fs.readFileSync(spec)).digest('hex');
+const marker = path.join(cwd, '.fable-advisor', 'running', hash + '.json');
+const batchOwner = JSON.parse(fs.readFileSync(marker, 'utf8'));
+assert.equal(batchOwner.runner, 'batch');
+assert.equal(process.env.FABLE_BATCH_PID, String(batchOwner.pid));
+const owner = JSON.stringify({runner: 'codex', pid: process.pid});
+fs.writeFileSync(marker, owner, {flag: 'r+'});
+fs.truncateSync(marker, owner.length);
 process.on('SIGINT', () => {
   fs.appendFileSync(events, 'received SIGINT\\n');
   setTimeout(() => {
-    const hash = createHash('sha256').update(fs.readFileSync(spec)).digest('hex');
     const receipts = path.join(cwd, '.fable-advisor', 'receipts');
     fs.mkdirSync(receipts, {recursive: true});
     fs.writeFileSync(path.join(receipts, hash + '.json'), JSON.stringify({error_class: 'interrupted'}));
+    fs.unlinkSync(marker);
     fs.appendFileSync(events, 'finished cleanup\\n');
     process.exit(1);
   }, 200);
@@ -88,6 +97,7 @@ async function run() {
     assert.deepEqual(receipt.contracts.map((contract) => contract.error_class), ['interrupted', 'interrupted']);
     assert(fs.existsSync(path.join(cwd, receipt.contracts[0].receipt_path)));
     assert(fs.existsSync(path.join(pending, 'queued.json')));
+    assert.deepEqual(fs.readdirSync(path.join(cwd, '.fable-advisor', 'running')), []);
     console.log('PASS native Windows batch SIGINT forwarding and graceful runner exit');
   } finally {
     clearTimeout(timer);
