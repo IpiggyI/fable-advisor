@@ -205,6 +205,50 @@ def case_12_utf8_stdin_under_gbk_locale_blocks():
         assert "orphan.json" in r.stderr, r.stderr
 
 
+def case_agy_pending_command():
+    for spec in ('{"lane":"agy"}', '{"model":"gemini-4-neon"}'):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_pending_spec(tmp, "agy.json", spec)
+            r = run_hook(tmp, {"cwd": tmp})
+            assert r.returncode == 2, r
+            assert "run-agy.mjs" in r.stderr, r.stderr
+            assert "run-codex.mjs" not in r.stderr, r.stderr
+
+
+def assert_agy_failure(error_class, *expected, runner=False):
+    with tempfile.TemporaryDirectory() as tmp:
+        pending, spec_bytes = write_pending_spec(tmp, "agy.json", '{"lane":"agy"}')
+        write_receipt(tmp, spec_bytes, {"error_class": error_class})
+        r = run_hook(tmp, {"cwd": tmp})
+        assert r.returncode == 2, r
+        assert os.path.isfile(pending), r
+        assert ("run-agy.mjs" in r.stderr) == runner, r.stderr
+        assert "run-codex.mjs" not in r.stderr, r.stderr
+        for text in expected:
+            assert text in r.stderr, r.stderr
+
+
+def case_agy_account_blocked():
+    assert_agy_failure("account_blocked", "Do not retry or switch candidates", "Tell the user immediately", "delete the pending spec")
+
+
+def case_agy_not_logged_in():
+    assert_agy_failure("not_logged_in", "The user must sign in", "Do not retry", "delete the pending spec")
+
+
+def case_agy_cooldown():
+    assert_agy_failure("cooldown", "Wait for cooldown to end", "--force", runner=True)
+
+
+def case_deeply_nested_spec_falls_back_to_codex():
+    with tempfile.TemporaryDirectory() as tmp:
+        write_pending_spec(tmp, "nested.json", '{"model":' + "[" * 10000 + "0" + "]" * 10000 + "}")
+        r = run_hook(tmp, {"cwd": tmp})
+        assert r.returncode == 2, r.stderr
+        assert "run-codex.mjs" in r.stderr and "nested.json" in r.stderr, r.stderr
+        assert "Traceback" not in r.stderr, r.stderr
+
+
 CASES = [
     ("1: no pending dir → exit 0", case_1_no_pending_dir),
     ("2: complete receipt → exit 0", case_2_complete_receipt),
@@ -218,6 +262,11 @@ CASES = [
     ("10: stale running marker → exit 2", case_10_stale_marker_blocks),
     ("11: marker covers only its own spec → exit 2 naming the orphan", case_11_marker_covers_only_its_spec),
     ("12: UTF-8 stdin under a GBK locale → exit 2", case_12_utf8_stdin_under_gbk_locale_blocks),
+    ("agy spec selects the agy runner", case_agy_pending_command),
+    ("account blocked requires user notification", case_agy_account_blocked),
+    ("not logged in requires user sign-in", case_agy_not_logged_in),
+    ("cooldown requires waiting or explicit force", case_agy_cooldown),
+    ("deeply nested pending spec falls back to Codex", case_deeply_nested_spec_falls_back_to_codex),
 ]
 
 

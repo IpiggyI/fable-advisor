@@ -1,18 +1,24 @@
 #!/usr/bin/env node
 
 import { spawn } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
-import { createWriteStream } from "node:fs";
-import { mkdir, open, readFile, readdir, stat, unlink, writeFile } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { readFile, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { performance } from "node:perf_hooks";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { parseCodexReuseWindow, parseRoutingProfile, validateRoute } from "./routing-profile.mjs";
+import {
+  acquireRunningMarker, captureProcess, collectChangedFiles, createDeadlineTimer, emitReceipt,
+  errorMessage, hashSpec, INTERRUPT_GRACE_MS, killProcessTree, latestLaneActivity, monitorProcess,
+  PROCESS_GRACE_MS, requirePositiveNumber, requireString, requireStringArray, runVerification,
+  takeBatchPid, validateTitle,
+} from "./runner-common.mjs";
 
-const DEFAULT_MODEL = "gpt-6.2-astra";
+const DEFAULT_MODEL = "gpt-6.3-astra";
 const DEFAULT_EFFORTS = new Map([
+  [DEFAULT_MODEL, "medium"],
   ["gpt-6.2-astra", "medium"],
   ["gpt-6.2-sol", "high"],
   ["gpt-6-astra", "medium"],
@@ -21,29 +27,21 @@ const DEFAULT_EFFORTS = new Map([
 ]);
 // An older model runs as requested; the route check reads it as the profile model it stands in for.
 const ROUTE_MODELS = new Map([
-  ["gpt-6-astra", "gpt-6.2-astra"],
-  ["gpt-6.1-sol", "gpt-6.2-sol"],
-  ["gpt-6.1-terra", "gpt-6.2-sol"],
+  ["gpt-6.2-astra", DEFAULT_MODEL],
+  ["gpt-6.2-sol", DEFAULT_MODEL],
+  ["gpt-6-astra", DEFAULT_MODEL],
+  ["gpt-6.1-sol", DEFAULT_MODEL],
+  ["gpt-6.1-terra", DEFAULT_MODEL],
 ]);
 const DEFAULT_IDLE_TIMEOUT_SEC = 600;
 const interruption = new AbortController();
 const SESSION_TIMEOUT_MS = 30_000;
-const OUTPUT_TAIL_LENGTH = 2_000;
-const LOG_QUEUE_LIMIT = 16 * 1024 * 1024;
-const MAX_TIMER_DELAY_MS = 2_147_483_647;
-const PROCESS_GRACE_MS = 2_000;
-// A stopped CLI gets this long after SIGINT to close its session before SIGKILL.
-const INTERRUPT_GRACE_MS = 5_000;
-// The receipt gate treats a running marker older than MARKER_STALE_MS as dead; keep both values in step with hooks/receipt-gate.py.
 const HEARTBEAT_MS = 60_000;
-const MARKER_STALE_MS = 180_000;
-// The batch scheduler names itself in FABLE_BATCH_PID so this runner can take over its marker;
-// the CLI and the verification commands inherit the environment, so the variable is removed before either starts.
-const BATCH_PID = process.env.FABLE_BATCH_PID;
-delete process.env.FABLE_BATCH_PID;
+const runtime = {
+  runner: "codex", diagnostic, batchPid: takeBatchPid(), heartbeatMs: HEARTBEAT_MS, forcedCleanup: false,
+};
 const progress = { phase: "preparing", events: 0, lastEventAt: null, sessionId: null };
 let releaseRunningMarker = async () => {};
-let forcedCleanup = false;
 const IS_WINDOWS = process.platform === "win32";
 const VALID_MODELS = new Set(DEFAULT_EFFORTS.keys());
 const VALID_EFFORTS = new Set(["low", "medium", "high", "xhigh", "max"]);
@@ -80,10 +78,6 @@ const SPEC_KEYS = new Set([
 
 function diagnostic(message) {
   process.stderr.write(`[run-codex] ${message}\n`);
-}
-
-function errorMessage(error) {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function parseArguments(argv) {
@@ -127,27 +121,6 @@ function claudeLaneError(message) {
   const error = new Error(message);
   error.nextAction = CLAUDE_LANE_NEXT_ACTION;
   return error;
-}
-
-function requireString(value, name, { nonEmpty = false } = {}) {
-  if (typeof value !== "string" || (nonEmpty && value.trim() === "")) {
-    throw new Error(`Set ${name} to ${nonEmpty ? "a non-empty string" : "a string"}`);
-  }
-}
-
-function requireStringArray(value, name, { nonEmptyItems = false, minLength = 0 } = {}) {
-  if (!Array.isArray(value) || value.length < minLength) {
-    throw new Error(`Set ${name} to an array of strings with at least ${minLength} item(s)`);
-  }
-  for (const item of value) {
-    requireString(item, `${name} item`, { nonEmpty: nonEmptyItems });
-  }
-}
-
-function requirePositiveNumber(value, name) {
-  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-    throw new Error(`Set ${name} to a finite number greater than zero`);
-  }
 }
 
 function normalizeSpec(value) {
@@ -243,21 +216,6 @@ function normalizeSpec(value) {
   };
 }
 
-function validateTitle(title) {
-  const words = typeof title === "string" ? title.match(/[^\s\p{White_Space}]+/gu) : null;
-  let rule;
-  if (!words) rule = "must be a non-empty string";
-  else if (/[\r\n\u2028\u2029]/u.test(title)) rule = "must fit on one line";
-  else if (/\p{Nd}/u.test(title)) rule = "must contain no decimal digits";
-  else if (/[\p{P}\p{S}]/u.test(title)) rule = "must contain no punctuation or symbols";
-  else if (/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]/u.test(title)) {
-    if ([...words.join("")].length > 12) rule = "must contain at most 12 non-whitespace characters";
-  } else if (words.length > 6) {
-    rule = "must contain at most 6 words";
-  }
-  if (rule) throw new Error(`title ${rule}. Use a title like "Token renewal API", or omit title to use the spec slug.`);
-}
-
 function renderPrompt(spec) {
   const files = spec.files.map((file) => `- ${file}`).join("\n");
   const verification = spec.verification.join("\n");
@@ -313,159 +271,14 @@ function extractSessionId(event) {
   return null;
 }
 
-function createDeadlineTimer(delayMs, callback) {
-  const deadline = Date.now() + delayMs;
-  let handle;
-
-  const schedule = () => {
-    const remaining = deadline - Date.now();
-    if (remaining <= 0) {
-      callback();
-      return;
-    }
-    handle = setTimeout(schedule, Math.min(remaining, MAX_TIMER_DELAY_MS));
-  };
-
-  schedule();
-  return () => clearTimeout(handle);
-}
-
-function monitorProcess(child, onExit = () => {}) {
-  const result = { code: null, signal: null, spawnError: null, stopped: false, closedAt: null };
-  let drainTimer;
-  let drainDeadline = Infinity;
-  let settled = false;
-  let resolveDone;
-  const done = new Promise((resolve) => { resolveDone = resolve; });
-  const finish = (closedAt = null) => {
-    if (settled) return;
-    settled = true;
-    clearTimeout(drainTimer);
-    result.closedAt = closedAt;
-    if (closedAt === null) {
-      forcedCleanup = true;
-      diagnostic(`process ${child.pid ?? "unstarted"} cleanup deadline reached; exit observed: ${result.stopped}; closing pipes, later output will be discarded`);
-      for (const stream of child.stdio) stream?.destroy();
-      child.unref();
-    }
-    resolveDone(result);
-  };
-  const stop = (delayMs = PROCESS_GRACE_MS) => {
-    // A descendant can retain pipes after exit, or survive a tree-kill attempt.
-    // A later call only brings the deadline forward.
-    const deadline = Date.now() + delayMs;
-    if (settled || deadline >= drainDeadline) return;
-    clearTimeout(drainTimer);
-    drainDeadline = deadline;
-    drainTimer = setTimeout(() => finish(), delayMs);
-  };
-  child.once("exit", (code, signal) => {
-    result.code = code;
-    result.signal = signal;
-    result.stopped = true;
-    onExit(new Date().toISOString());
-    stop();
-  });
-  child.once("error", (error) => {
-    result.spawnError = error;
-    if (!child.pid) {
-      result.stopped = true;
-      onExit();
-      stop();
-    }
-  });
-  child.once("close", (code, signal) => {
-    result.code = code;
-    result.signal = signal;
-    finish(Date.now());
-  });
-  return { done, stop };
-}
-
-async function captureProcess(command, args, options = {}, timeoutMs = null) {
-  let child;
-  try {
-    child = spawn(command, args, { ...options, stdio: ["ignore", "pipe", "pipe"] });
-  } catch (error) {
-    return { code: null, stdout: "", stderr: "", error };
-  }
-
-  let stdout = "";
-  let stderr = "";
-  let timeoutError = null;
-  const lifecycle = monitorProcess(child);
-  const timer = timeoutMs === null ? null : setTimeout(() => {
-    timeoutError = new Error(`${command} termination deadline reached`);
-    lifecycle.stop();
-    child.kill("SIGKILL");
-  }, timeoutMs);
-  child.stdout.setEncoding("utf8");
-  child.stderr.setEncoding("utf8");
-  child.stdout.on("data", (chunk) => { stdout += chunk; });
-  child.stderr.on("data", (chunk) => { stderr += chunk; });
-  const result = await lifecycle.done;
-  clearTimeout(timer);
-  return { code: result.code, stdout, stderr, error: timeoutError ?? result.spawnError };
-}
-
 // shell:true on Windows concatenates args without escaping, so quoting is manual.
 function quoteForShell(argument) {
   return /[\s"^&|<>()%!]/u.test(argument) ? `"${argument.replace(/"/gu, '""')}"` : argument;
 }
 
 async function codexIsAvailable() {
-  const result = await captureProcess("codex", ["--version"], { shell: IS_WINDOWS });
+  const result = await captureProcess(runtime, "codex", ["--version"], { shell: IS_WINDOWS });
   return result.error === null;
-}
-
-async function killProcessTree(child) {
-  if (!child.pid) {
-    return;
-  }
-
-  if (process.platform === "win32") {
-    const result = await captureProcess(
-      "taskkill", ["/pid", String(child.pid), "/T", "/F"], {}, PROCESS_GRACE_MS,
-    );
-    if (result.error || result.code !== 0) {
-      diagnostic(`taskkill failed: ${errorMessage(result.error ?? result.stderr.trim())}`);
-    }
-    return;
-  }
-
-  if (!signalProcessGroup(child, "SIGINT")) return;
-  if (await processGroupExits(child.pid, INTERRUPT_GRACE_MS)) return;
-  signalProcessGroup(child, "SIGKILL");
-}
-
-// Returns false when the process group is already gone.
-function signalProcessGroup(child, signal) {
-  try {
-    process.kill(-child.pid, signal);
-    return true;
-  } catch (error) {
-    if (error?.code === "ESRCH") return false;
-    diagnostic(`process-group ${signal} failed: ${errorMessage(error)}`);
-    try {
-      child.kill(signal);
-    } catch (fallbackError) {
-      diagnostic(`child ${signal} failed: ${errorMessage(fallbackError)}`);
-    }
-    return true;
-  }
-}
-
-async function processGroupExits(pid, waitMs) {
-  const deadline = Date.now() + waitMs;
-  for (;;) {
-    try {
-      process.kill(-pid, 0);
-    } catch (error) {
-      if (error?.code === "ESRCH") return true;
-    }
-    if (Date.now() >= deadline) return false;
-    await new Promise((resolve) => { setTimeout(resolve, 100); });
-  }
 }
 
 function observeCodexEvents(child, state, onEvent) {
@@ -567,7 +380,7 @@ async function executeCodex(spec, cwd, promptContents) {
   let termination = Promise.resolve();
   let clearIdleTimer = () => {};
   let clearSessionTimer = () => {};
-  const lifecycle = monitorProcess(child, (exitedAt = null) => {
+  const lifecycle = monitorProcess(runtime, child, (exitedAt = null) => {
     state.laneFinishedAt = exitedAt;
     exited = true;
     clearWallTimer();
@@ -580,7 +393,7 @@ async function executeCodex(spec, cwd, promptContents) {
     lifecycle.stop(process.platform === "win32"
       ? PROCESS_GRACE_MS
       : INTERRUPT_GRACE_MS + PROCESS_GRACE_MS);
-    termination = killProcessTree(child);
+    termination = killProcessTree(runtime, child);
   };
   const armIdleTimer = () => {
     if (failure !== null || exited) return;
@@ -651,111 +464,6 @@ async function executeCodex(spec, cwd, promptContents) {
     errorClass: failure,
     endToCloseMs,
   };
-}
-
-function parseChangedFiles(output) {
-  return output.split(/\r?\n/u).flatMap((line) => {
-    if (line.length < 4) return [];
-    const status = line.slice(0, 2);
-    let file = line.slice(3);
-    if (status.includes("R") || status.includes("C")) {
-      const renameSeparator = file.lastIndexOf(" -> ");
-      if (renameSeparator !== -1) {
-        file = file.slice(renameSeparator + 4);
-      }
-    }
-    return file === "" ? [] : [file];
-  });
-}
-
-async function collectChangedFiles(cwd) {
-  const result = await captureProcess("git", ["-C", cwd, "status", "--porcelain"]);
-  if (result.error || result.code !== 0) {
-    diagnostic(`git status unavailable: ${errorMessage(result.error ?? result.stderr.trim())}`);
-    return { files: [], failed: true };
-  }
-  return { files: parseChangedFiles(result.stdout), failed: false };
-}
-
-function appendTail(current, chunk) {
-  const combined = current + chunk;
-  return combined.length <= OUTPUT_TAIL_LENGTH
-    ? combined
-    : combined.slice(-OUTPUT_TAIL_LENGTH);
-}
-
-function openVerificationLog(cwd, logPath) {
-  const stream = createWriteStream(path.join(cwd, logPath));
-  const closed = new Promise((resolve) => { stream.once("close", resolve); });
-  let failure = null;
-  let fellBehind = false;
-  stream.on("error", (error) => { failure ??= error; });
-  return {
-    write(chunk) {
-      if (failure !== null) return;
-      stream.write(chunk);
-      // shortcut: a log that falls behind the command's output is dropped rather than slowing the command it records; ceiling: when disk writes lag the output by more than LOG_QUEUE_LIMIT bytes, output_log is null; replace when: a receipt shows output_log null with a "fell more than" diagnostic.
-      if (stream.writableLength > LOG_QUEUE_LIMIT) {
-        fellBehind = true;
-        failure = new Error(`writing fell more than ${LOG_QUEUE_LIMIT} bytes behind the output`);
-        stream.destroy();
-      }
-    },
-    async close() {
-      stream.end();
-      await closed;
-      if (failure === null) return logPath;
-      diagnostic(`could not write verification log ${logPath}: ${errorMessage(failure)}`);
-      if (fellBehind) {
-        try {
-          await unlink(path.join(cwd, logPath));
-        } catch (error) {
-          diagnostic(`could not remove partial verification log ${logPath}: ${errorMessage(error)}`);
-        }
-      }
-      return null;
-    },
-  };
-}
-
-async function runVerificationCommand(command, cwd, logPath) {
-  const log = openVerificationLog(cwd, logPath);
-  let outputTail = "";
-  const record = (chunk) => {
-    outputTail = appendTail(outputTail, chunk);
-    log.write(chunk);
-  };
-  let child;
-  try {
-    child = spawn(command, { cwd, shell: true, stdio: ["ignore", "pipe", "pipe"] });
-  } catch (error) {
-    record(errorMessage(error));
-    return { command, exit_code: 1, output_tail: outputTail, output_log: await log.close() };
-  }
-
-  const lifecycle = monitorProcess(child);
-  child.stdout.setEncoding("utf8");
-  child.stderr.setEncoding("utf8");
-  child.stdout.on("data", record);
-  child.stderr.on("data", record);
-  const result = await lifecycle.done;
-  if (result.spawnError) record(errorMessage(result.spawnError));
-  return { command, exit_code: result.code ?? 1, output_tail: outputTail, output_log: await log.close() };
-}
-
-async function runVerification(commands, cwd, specHash) {
-  const receiptDirectory = path.join(cwd, ".fable-advisor", "receipts");
-  try {
-    await mkdir(receiptDirectory, { recursive: true });
-  } catch (error) {
-    diagnostic(`could not create receipt directory ${receiptDirectory}: ${errorMessage(error)}`);
-  }
-  const results = [];
-  for (const [index, command] of commands.entries()) {
-    const logPath = `.fable-advisor/receipts/${specHash}.verification-${index + 1}.log`;
-    results.push(await runVerificationCommand(command, cwd, logPath));
-  }
-  return results;
 }
 
 function initialState(startedAt) {
@@ -897,50 +605,8 @@ function buildReceipt(state) {
   };
 }
 
-async function emitReceipt(state) {
-  const receipt = buildReceipt(state);
-  const json = `${JSON.stringify(receipt, null, 2)}\n`;
-
-  if (state.specHash !== null) {
-    const receiptDirectory = path.join(state.cwd, ".fable-advisor", "receipts");
-    const receiptPath = path.join(receiptDirectory, `${state.specHash}.json`);
-    try {
-      await mkdir(receiptDirectory, { recursive: true });
-      await writeFile(receiptPath, json, "utf8");
-    } catch (error) {
-      diagnostic(`could not write receipt ${receiptPath}: ${errorMessage(error)}`);
-    }
-  }
-
-  process.stdout.write(json);
-  await recordReceipt(receipt);
-  return receipt.error_class === "complete" ? 0 : 1;
-}
-
-async function recordReceipt(receipt) {
-  try {
-    const { appendEvent } = await import("./telemetry.mjs");
-    const {
-      spec_hash, cwd, codex_session_id, resumed_from, role, tier, basis, model_used,
-      effort, mode, error_class, started_at, finished_at, changed_files, verification, report,
-    } = receipt;
-    const fields = {
-      spec_hash, cwd, lane: "codex", lane_session_id: codex_session_id, resumed_from,
-      role, tier, basis: typeof basis?.kind === "string" ? basis.kind : null,
-      model_used, effort, mode, error_class, started_at, finished_at, changed_files,
-      verification_passed: verification.length ? verification.every(({ exit_code }) => exit_code === 0) : null,
-    };
-    if (mode === "report" && role === "advisor") {
-      fields.verdict = report.match(/\b(?:ACCEPT-WITH-REWORK|REJECT|ACCEPT)\b/)?.[0] ?? null;
-      const markers = report.matchAll(/^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\*\*|`|\[)?(blocking|suggestion)(?:\*\*|`|\]|[ \t]*:|[ \t]*$)/gim);
-      fields.blocking_count = 0;
-      fields.suggestion_count = 0;
-      for (const [, marker] of markers) fields[`${marker.toLowerCase()}_count`] += 1;
-    }
-    await appendEvent("runner_receipt", fields);
-  } catch {
-    diagnostic("telemetry append failed");
-  }
+function emitCodexReceipt(state) {
+  return emitReceipt(runtime, buildReceipt(state), state.codexSessionId);
 }
 
 async function loadSpec(specPath, state) {
@@ -950,7 +616,7 @@ async function loadSpec(specPath, state) {
   } catch (error) {
     throw new Error(`Make the spec readable at ${specPath} or pass --spec with a readable file path (${errorMessage(error)})`);
   }
-  state.specHash = createHash("sha256").update(raw).digest("hex");
+  state.specHash = hashSpec(raw);
   let value;
   try {
     value = JSON.parse(raw.toString("utf8"));
@@ -965,37 +631,12 @@ async function loadSpec(specPath, state) {
   return normalizeSpec(value);
 }
 
-async function latestLaneActivity(cwd, sessionId) {
-  const directory = path.join(cwd, ".fable-advisor", "receipts");
-  let entries;
-  try {
-    entries = await readdir(directory, { withFileTypes: true });
-  } catch (error) {
-    if (error.code === "ENOENT") return null;
-    throw new Error(`Make the receipt directory ${directory} readable (${errorMessage(error)})`);
-  }
-  let latest = null;
-  for (const entry of entries) {
-    if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
-    try {
-      const receipt = JSON.parse(await readFile(path.join(directory, entry.name), "utf8"));
-      if (receipt?.codex_session_id !== sessionId || typeof receipt.lane_finished_at !== "string") continue;
-      const finishedAt = Date.parse(receipt.lane_finished_at);
-      if (Number.isFinite(finishedAt) && (latest === null || finishedAt > latest)) latest = finishedAt;
-    } catch {
-      // Unreadable or malformed receipts cannot establish session activity.
-      continue;
-    }
-  }
-  return latest;
-}
-
 async function rejectSpec(state, reason, nextAction = null) {
   state.errorClass = "spec_invalid";
   state.reason = reason;
   state.nextAction = nextAction;
   diagnostic(`invalid spec: ${reason}`);
-  return emitReceipt(state);
+  return emitCodexReceipt(state);
 }
 
 async function writePromptFile(contents) {
@@ -1011,103 +652,6 @@ async function removePromptFile(promptPath) {
   } catch (error) {
     diagnostic(`could not remove prompt file ${promptPath}: ${errorMessage(error)}`);
   }
-}
-
-function formatDuration(ms) {
-  const seconds = Math.floor(ms / 1_000);
-  return `${Math.floor(seconds / 60)}m${String(seconds % 60).padStart(2, "0")}s`;
-}
-
-async function claimMarker(markerPath, contents) {
-  try {
-    await writeFile(markerPath, contents, { encoding: "utf8", flag: "wx" });
-    return true;
-  } catch (error) {
-    if (error?.code !== "EEXIST") throw error;
-  }
-  let file;
-  try {
-    file = await open(markerPath, "r+");
-  } catch (error) {
-    if (error.code === "EACCES" || error.code === "EPERM") {
-      const { mtimeMs } = await stat(markerPath);
-      if (Date.now() - mtimeMs < MARKER_STALE_MS) return false;
-    }
-    throw error;
-  }
-  try {
-    const { mtimeMs } = await file.stat();
-    if (Date.now() - mtimeMs < MARKER_STALE_MS) {
-      if (!BATCH_PID) return false;
-      const raw = await file.readFile("utf8");
-      let marker;
-      try {
-        marker = JSON.parse(raw);
-      } catch (error) {
-        if (error instanceof SyntaxError) return false;
-        throw error;
-      }
-      if (marker?.runner !== "batch" || String(marker.pid) !== BATCH_PID) return false;
-    }
-    const bytes = Buffer.from(contents, "utf8");
-    const { bytesWritten } = await file.write(bytes, 0, bytes.length, 0);
-    if (bytesWritten !== bytes.length) throw new Error("incomplete running marker write");
-    await file.truncate(bytes.length);
-    return true;
-  } finally {
-    await file.close();
-  }
-}
-
-// The running marker tells the receipt gate and a second runner that this spec is in flight.
-async function acquireRunningMarker(state, specPath) {
-  const markerDirectory = path.join(state.cwd, ".fable-advisor", "running");
-  const markerPath = path.join(markerDirectory, `${state.specHash}.json`);
-  const startedMs = Date.now();
-  const render = () => `${JSON.stringify({
-    runner: "codex",
-    pid: process.pid,
-    spec: path.resolve(specPath),
-    started_at: state.startedAt,
-    heartbeat_at: new Date().toISOString(),
-    phase: progress.phase,
-    events: progress.events,
-    session_id: progress.sessionId,
-  }, null, 2)}\n`;
-  try {
-    await mkdir(markerDirectory, { recursive: true });
-    if (!(await claimMarker(markerPath, render()))) {
-      diagnostic(`another runner is running this spec (marker ${markerPath}); wait for that runner to exit instead of starting a second one`);
-      return null;
-    }
-  } catch (error) {
-    diagnostic(`could not write running marker ${markerPath}: ${errorMessage(error)}; the receipt gate will not see this run`);
-    return async () => {};
-  }
-
-  let pendingWrite;
-  const heartbeat = setInterval(() => {
-    const lastEvent = progress.lastEventAt === null
-      ? "none yet"
-      : `${formatDuration(Date.now() - progress.lastEventAt)} ago`;
-    diagnostic(`running ${formatDuration(Date.now() - startedMs)}; phase ${progress.phase}; ${progress.events} events; last event ${lastEvent}`);
-    if (pendingWrite) return;
-    pendingWrite = writeFile(markerPath, render(), "utf8").catch((error) => {
-      diagnostic(`could not refresh running marker ${markerPath}: ${errorMessage(error)}`);
-    }).finally(() => {
-      pendingWrite = undefined;
-    });
-  }, HEARTBEAT_MS);
-  heartbeat.unref();
-  return async () => {
-    clearInterval(heartbeat);
-    await pendingWrite;
-    try {
-      await unlink(markerPath);
-    } catch (error) {
-      diagnostic(`could not remove running marker ${markerPath}: ${errorMessage(error)}`);
-    }
-  };
 }
 
 async function main() {
@@ -1160,7 +704,7 @@ async function main() {
     let latest;
     try {
       windowMs = parseCodexReuseWindow(profile);
-      latest = await latestLaneActivity(state.cwd, spec.resume_session_id);
+      latest = await latestLaneActivity(state.cwd, spec.resume_session_id, "codex_session_id");
     } catch (error) {
       return rejectSpec(state, errorMessage(error));
     }
@@ -1177,7 +721,7 @@ async function main() {
   }
 
   progress.sessionId = spec.resume_session_id;
-  const release = await acquireRunningMarker(state, parsedArguments.specPath);
+  const release = await acquireRunningMarker(runtime, state, parsedArguments.specPath, progress);
   if (release === null) return 1;
   releaseRunningMarker = release;
 
@@ -1193,10 +737,10 @@ async function main() {
   if (!(await codexIsAvailable())) {
     diagnostic("codex is not available on PATH");
     state.errorClass = "codex_unavailable";
-    return emitReceipt(state);
+    return emitCodexReceipt(state);
   }
 
-  const baseline = await collectChangedFiles(state.cwd);
+  const baseline = await collectChangedFiles(runtime, state.cwd);
   state.dirtyBaseline = baseline.failed ? null : baseline.files.length > 0;
 
   let promptPath;
@@ -1227,7 +771,7 @@ async function main() {
     }
   }
 
-  let changedFilesResult = await collectChangedFiles(state.cwd);
+  let changedFilesResult = await collectChangedFiles(runtime, state.cwd);
   state.changedFiles = changedFilesResult.files;
   if (interruption.signal.aborted) state.errorClass = "interrupted";
   if (state.errorClass !== "preparation_stalled"
@@ -1235,9 +779,9 @@ async function main() {
     && state.errorClass !== "idle_timeout"
     && state.errorClass !== "interrupted") {
     progress.phase = "verifying";
-    state.verification = await runVerification(spec.verification, state.cwd, state.specHash);
+    state.verification = await runVerification(runtime, spec.verification, state.cwd, state.specHash);
     if (spec.mode === "report" && spec.verification.length > 0) {
-      changedFilesResult = await collectChangedFiles(state.cwd);
+      changedFilesResult = await collectChangedFiles(runtime, state.cwd);
       state.changedFiles = changedFilesResult.files;
     }
     // shortcut: report mode skips unexpected_diff when the tree was dirty at start, and never raises git_status_failed; ceiling: a lane write on an already-dirty or non-git tree goes undetected (the read-only sandbox is the only guard); replace when: a report-mode lane writes under dirty_baseline true or when git is unavailable, or implement mode misreports because of pre-existing dirt twice.
@@ -1260,7 +804,7 @@ async function main() {
     }
   }
 
-  const exitCode = await emitReceipt(state);
+  const exitCode = await emitCodexReceipt(state);
   if (state.errorClass === "complete") {
     const resolvedSpecPath = path.resolve(parsedArguments.specPath);
     const pendingDirectory = path.resolve(state.cwd, ".fable-advisor", "pending");
@@ -1292,7 +836,7 @@ try {
   process.removeListener("SIGINT", onInterrupt);
 }
 
-if (process.platform === "win32" && forcedCleanup) {
+if (process.platform === "win32" && runtime.forcedCleanup) {
   // Windows can retain a pending stdin shutdown after its pipe is destroyed.
   // Flush the receipt and diagnostics after main finishes all file cleanup.
   await Promise.all([process.stdout, process.stderr].map((stream) => new Promise(

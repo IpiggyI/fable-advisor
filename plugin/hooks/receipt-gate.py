@@ -19,7 +19,7 @@ import shlex
 import sys
 import time
 
-# Keep in step with MARKER_STALE_MS in scripts/run-codex.mjs.
+# Keep in step with MARKER_STALE_MS in scripts/runner-common.mjs.
 MARKER_STALE_SEC = 180
 
 
@@ -33,11 +33,32 @@ def runner_in_flight(cwd, digest):
 
 def runner_command(cwd, name):
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    runner = os.path.join(root, "scripts", "run-codex.mjs")
+    spec = os.path.join(cwd, ".fable-advisor", "pending", name)
+    script = "run-codex.mjs"
+    try:
+        with open(spec, encoding="utf-8") as f:
+            value = json.load(f)
+        if isinstance(value, dict):
+            if value.get("lane") == "agy" or str(value.get("model", "")).startswith("gemini-"):
+                script = "run-agy.mjs"
+    except Exception:
+        script = "run-codex.mjs"
+    runner = os.path.join(root, "scripts", script)
     spec = shlex.quote(".fable-advisor/pending/" + name)
     quoted = ['"' + path.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("`", "\\`") + '"'
               for path in (runner, cwd)]
     return "node %s --spec %s --cwd %s" % (quoted[0], spec, quoted[1])
+
+
+def pending_guidance(cwd, name, error_class):
+    if error_class in ("account_blocked", "not_logged_in"):
+        problem = ("The agy account is blocked. Do not retry or switch candidates."
+                   if error_class == "account_blocked" else "The user must sign in to agy. Do not retry.")
+        return "%s %s Tell the user immediately and delete the pending spec." % (name, problem)
+    command = runner_command(cwd, name)
+    if error_class == "cooldown":
+        return "%s is cooling down. Wait for cooldown to end or explicitly pass `%s --force`." % (name, command)
+    return "Run the runner `%s` as a background Bash call, then end the turn; the harness wakes the session when it exits." % command
 
 
 def main():
@@ -66,7 +87,7 @@ def main():
             with open(spec_path, "rb") as f:
                 digest = hashlib.sha256(f.read()).hexdigest()
         except OSError:
-            unmatched.append((name, name))
+            unmatched.append((name, name, None))
             continue
         if runner_in_flight(cwd, digest):
             continue
@@ -74,19 +95,21 @@ def main():
         try:
             with open(receipt_path, encoding="utf-8") as f:
                 receipt = json.load(f)
+            if not isinstance(receipt, dict):
+                raise ValueError("receipt must be an object")
         except (OSError, ValueError):
-            unmatched.append((name, name + " (no receipt)"))
+            unmatched.append((name, name + " (no receipt)", None))
             blocked_specs.append(digest)
             continue
-        if receipt.get("error_class") != "complete":
-            unmatched.append((name, "%s (receipt: %s)" % (name, receipt.get("error_class"))))
+        error_class = receipt.get("error_class")
+        if error_class != "complete":
+            unmatched.append((name, "%s (receipt: %s)" % (name, error_class), error_class))
             blocked_specs.append(digest)
     if unmatched:
         sys.stderr.write(
             "RECEIPT GATE: pending spec(s) without a complete receipt and with no runner in flight: "
-            + ", ".join(label for _, label in unmatched)
-            + ". Run the runner " + ", ".join("`%s`" % runner_command(cwd, name) for name, _ in unmatched) + " "
-            "as a background Bash call, then end the turn; the harness wakes the session when it exits. "
+            + ", ".join(label for _, label, _ in unmatched)
+            + ". " + " ".join(pending_guidance(cwd, name, error_class) for name, _, error_class in unmatched) + " "
             "If the task was re-routed or abandoned, delete the pending spec file "
             "and disclose that to the user before finishing. "
             "If you finish the contract yourself, delete the pending spec file, tell the user, "

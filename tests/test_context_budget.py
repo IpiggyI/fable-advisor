@@ -16,6 +16,8 @@ CAPS = {
     "batch-scheduler.md": 5200,
     "lanes-claude-code.md": 4000,
     "routing-profile.md": 5200,
+    "plan-gate.md": 5000,
+    "agy-lane.md": 6000,
 }
 
 

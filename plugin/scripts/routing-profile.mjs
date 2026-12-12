@@ -61,24 +61,35 @@ export function parseRoutingProfile(markdown) {
 }
 
 export function parseCodexReuseWindow(markdown) {
+  return parseReuseWindow(markdown, "codex");
+}
+
+export function parseAgyReuseWindow(markdown) {
+  return parseReuseWindow(markdown, "agy");
+}
+
+function parseReuseWindow(markdown, lane) {
   const lines = markdown.split(/\r?\n/).map((line) => line.trim());
   const heading = "## Session reuse windows";
+  const entry = new RegExp(`^- ${lane} lane: ([1-9]\\d*) (hours?|minutes?)$`);
   const start = lines.indexOf(heading);
   if (start !== -1) {
     for (let index = start + 1; index < lines.length && !lines[index].startsWith("## "); index += 1) {
-      const match = /^- codex lane: ([1-9]\d*) (hours?|minutes?)$/.exec(lines[index]);
+      const match = entry.exec(lines[index]);
       if (!match) continue;
       const milliseconds = Number(match[1]) * (match[2].startsWith("hour") ? 3_600_000 : 60_000);
       if (Number.isSafeInteger(milliseconds)) return milliseconds;
     }
   }
-  throw new Error(`Under "${heading}", add a codex lane entry with a positive integer in hours or minutes, for example "- codex lane: 1 hour"`);
+  throw new Error(`Under "${heading}", add a ${lane} lane entry with a positive integer in hours or minutes, for example "- ${lane} lane: 1 hour"`);
 }
 
-export function validateRoute(role, tier, dial, basis, tables) {
+export function validateRoute(role, tier, dial, basis, tables, lane = "codex") {
   const invalid = (message, claudeLane = false) => ({ valid: false, message, claudeLane });
   if (!ROLES.includes(role)) return invalid(`Set role to one of: ${ROLES.join(", ")}`);
   if (!TIERS.includes(tier)) return invalid(`Set tier to one of: ${TIERS.join(", ")}`);
+  if (lane !== "codex" && lane !== "agy") return invalid("Set lane to codex or agy");
+  if (lane === "agy" && role !== "advisor") return invalid("Set role to advisor for the agy lane");
   const allowed = tier === "mainstay"
     ? ["key-difficulty", "failure", "user-declaration", "low-confidence"]
     : role === "advisor"
@@ -97,8 +108,16 @@ export function validateRoute(role, tier, dial, basis, tables) {
     return invalid(`Set basis.kind to one of: ${allowed.join(", ")}`);
   }
   const legal = tables.claude_code[role][tier];
-  if (!legal.includes(dial)) {
-    const gpt = legal.filter((candidate) => candidate.startsWith("gpt-"));
+  const family = lane === "agy" ? "gemini-" : "gpt-";
+  const candidates = legal.filter((candidate) => candidate.startsWith(family));
+  if (!candidates.includes(dial)) {
+    if (lane === "agy") {
+      const fix = candidates.length
+        ? `set model and effort to a Gemini dial: ${candidates.join(", ")}`
+        : "choose an advisor tier with a Gemini dial";
+      return invalid(`dial ${dial} is outside the agy candidates for ${role}/${tier}; ${fix}`);
+    }
+    const gpt = candidates;
     const fix = gpt.length > 0
       ? `set model and effort to a GPT dial: ${gpt.join(", ")}`
       : "dispatch a Claude candidate on the claude lane";

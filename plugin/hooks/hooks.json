@@ -1,5 +1,5 @@
 {
-  "description": "Receipt gate and route gate. The receipt gate is a Stop hook that blocks claiming completion while a spec under .fable-advisor/pending/ lacks a complete receipt and no runner is in flight for it. The route gate is a PreToolUse hook that denies an Agent whose subagent_type starts with fable-advisor:, and a SendMessage to such an agent, when the route line does not match the agent file and the Claude Code routing profile. Both fail open without python; pending specs are re-checked once python is available. The SessionStart hook injects the delegation card on startup, clear, and compaction, skips sessions whose CLAUDE_CODE_ENTRYPOINT starts with sdk-, and fails open without python. The SessionStart hook also deletes receipts, batch files, and running markers under .fable-advisor/ older than 7 days, keeping receipts for pending specs. The SessionStart hook, the route gate and the receipt gate append records to ~/.fable-advisor/telemetry.jsonl (the route gate records a Bash call only when it denies it), the SubagentStart hook writes none, and a telemetry error never changes a hook's decision. A Bash PreToolUse hook rejects runner commands combined with polling. The SubagentStart hook injects lane preambles into role-pool subagents.",
+  "description": "Receipt gate and route gate. The receipt gate is a Stop hook that blocks claiming completion while a spec under .fable-advisor/pending/ lacks a complete receipt and no runner is in flight for it. The route gate is a PreToolUse hook that denies an Agent whose subagent_type starts with fable-advisor:, and a SendMessage to such an agent, when the route line does not match the agent file and the Claude Code routing profile. Both fail open without python; pending specs are re-checked once python is available. The SessionStart hook injects the delegation card on startup, clear, and compaction, skips sessions whose CLAUDE_CODE_ENTRYPOINT starts with sdk-, and fails open without python. The SessionStart hook also deletes receipts, batch files, and running markers under .fable-advisor/ older than 7 days, keeping receipts for pending specs. The SessionStart hook, the route gate and the receipt gate append records to ~/.fable-advisor/telemetry.jsonl (the route gate records a Bash call only when it denies it), the SubagentStart hook writes none, and a telemetry error never changes a hook's decision. A Bash PreToolUse hook rejects runner commands combined with polling. The SubagentStart hook injects lane preambles into role-pool subagents. The edit gate is a PreToolUse hook that denies the first deliverable write per user message when the current scope has neither a programming judgment nor an approved plan. It records edit_gate deny and qualifying allow_after_deny events in ~/.fable-advisor/telemetry.jsonl. The plan gate is a PreToolUse hook that checks ExitPlanMode assignment lines and the required headings and Gemini receipt for complex plans.",
   "hooks": {
     "SessionStart": [
       {
@@ -42,9 +42,31 @@
         "hooks": [
           {
             "type": "command",
-            "command": "payload=$(cat); case \"$payload\" in *run-codex.mjs*|*run-batch.mjs*) ;; *) printf '%s\\n' '{}'; exit 0 ;; esac; if py -c 'pass' >/dev/null 2>&1; then R=py; elif python3 -c 'pass' >/dev/null 2>&1; then R=python3; elif python -c 'pass' >/dev/null 2>&1; then R=python; else R=; fi; if [ -n \"$R\" ]; then printf '%s' \"$payload\" | \"$R\" \"${CLAUDE_PLUGIN_ROOT}/hooks/route-gate.py\"; else echo 'fable-advisor route gate skipped: python runtime missing (fail open)' >&2; fi",
+            "command": "payload=$(cat); case \"$payload\" in *run-codex.mjs*|*run-agy.mjs*|*dispatch.mjs*|*run-batch.mjs*) ;; *) printf '%s\\n' '{}'; exit 0 ;; esac; if py -c 'pass' >/dev/null 2>&1; then R=py; elif python3 -c 'pass' >/dev/null 2>&1; then R=python3; elif python -c 'pass' >/dev/null 2>&1; then R=python; else R=; fi; if [ -n \"$R\" ]; then printf '%s' \"$payload\" | \"$R\" \"${CLAUDE_PLUGIN_ROOT}/hooks/route-gate.py\"; else echo 'fable-advisor route gate skipped: python runtime missing (fail open)' >&2; fi",
             "timeout": 10,
             "statusMessage": "Checking route gate"
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "payload=$(cat); if py -c 'pass' >/dev/null 2>&1; then R=py; elif python3 -c 'pass' >/dev/null 2>&1; then R=python3; elif python -c 'pass' >/dev/null 2>&1; then R=python; else R=; fi; if [ -n \"$R\" ]; then printf '%s' \"$payload\" | \"$R\" \"${CLAUDE_PLUGIN_ROOT}/hooks/edit-gate.py\"; else echo 'fable-advisor edit gate skipped: python runtime missing (fail open)' >&2; printf '%s\\n' '{}'; fi",
+            "timeout": 10,
+            "statusMessage": "Checking first write"
+          }
+        ]
+      },
+      {
+        "matcher": "ExitPlanMode",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "payload=$(cat); if py -c 'pass' >/dev/null 2>&1; then R=py; elif python3 -c 'pass' >/dev/null 2>&1; then R=python3; elif python -c 'pass' >/dev/null 2>&1; then R=python; else R=; fi; if [ -n \"$R\" ]; then printf '%s' \"$payload\" | \"$R\" \"${CLAUDE_PLUGIN_ROOT}/hooks/plan-gate.py\"; else echo 'fable-advisor plan gate skipped: python runtime missing (fail open)' >&2; printf '%s\\n' '{}'; fi",
+            "timeout": 10,
+            "statusMessage": "Checking plan format"
           }
         ]
       }

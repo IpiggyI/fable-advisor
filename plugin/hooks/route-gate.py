@@ -437,9 +437,11 @@ def route_fix(reason, table, role, tier, dial=None, same_model_dial=None, effort
         kinds = BASIS.get((role, tier), ())
     if not dials:
         return reason + "; use Route: role=<role> tier=<tier> dial=<legal dial>"
-    if dial not in dials:
-        claude_dials = [candidate for candidate in dials if not candidate.startswith("gpt-")]
-        candidates = claude_dials or dials
+    if dial not in dials or dial.startswith("gemini-"):
+        claude_dials = [candidate for candidate in dials if candidate.startswith(("haiku-", "sonnet-", "opus-", "fable-"))]
+        candidates = claude_dials or [candidate for candidate in dials if not candidate.startswith("gemini-")]
+        if not candidates:
+            return reason + "; dispatch a Gemini candidate on the agy lane"
         dial = next((candidate for candidate in candidates
                      if "[" not in candidate or candidate.endswith("[%s]" % effort)), candidates[0])
     line = "Route: role=%s tier=%s dial=%s" % (role, tier, dial)
@@ -751,7 +753,7 @@ SHELL_TOKEN = re.compile(
     r"""\n|[;&|()]+|(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^ \t\n;&|()<>'"\\])+""",
     re.DOTALL,
 )
-RUNNER_SCRIPTS = {"run-codex.mjs", "run-batch.mjs"}
+RUNNER_SCRIPTS = {"run-codex.mjs", "run-agy.mjs", "dispatch.mjs", "run-batch.mjs"}
 NODE_OPTIONS_WITH_VALUE = {
     "-r", "--require", "--import", "--loader", "--experimental-loader",
     "-C", "--conditions", "--env-file", "--env-file-if-exists",

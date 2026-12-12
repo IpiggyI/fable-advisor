@@ -1,0 +1,497 @@
+#!/usr/bin/env python3
+"""Exercise dispatch through both real runners with offline CLI fixtures."""
+from datetime import datetime, timedelta, timezone
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+
+SCRIPT = Path(__file__).resolve().parents[1] / "plugin/scripts/dispatch.mjs"
+NODE = shutil.which("node")
+GIT = shutil.which("git")
+SCENES = {
+    "plan": ("agy", "advisor", "report", "gemini-4-neon[high]"),
+    "check": ("codex", "advisor", "report", "gpt-6.3-astra[medium]"),
+    "ui-copy": ("agy", "advisor", "report", "gemini-4-neon[high]"),
+    "work": ("codex", "worker", "implement", "gpt-6.3-astra[medium]"),
+    "review": ("codex", "advisor", "report", "gpt-6.3-astra[medium]"),
+}
+
+FAKE_CLI = r'''
+import hashlib, json, os, sys, time
+from pathlib import Path
+
+args = sys.argv[1:]
+if args == ["--version"]:
+    raise SystemExit(0)
+root = Path(os.environ["DISPATCH_TEST_ROOT"])
+pending = root / "work/.fable-advisor/pending"
+slug = os.environ.get("DISPATCH_TEST_SLUG")
+file = pending / f"{slug}.json" if slug else next(pending.glob("*.json"))
+raw = file.read_bytes()
+spec = json.loads(raw)
+prompt = sys.stdin.read() if lane == "codex" else args[-1].removeprefix("-p=")
+if prompt.startswith("Read the UTF-8 task prompt at "):
+    path = prompt.removeprefix("Read the UTF-8 task prompt at ").removesuffix(" and follow its instructions.")
+    prompt = Path(path).read_text(encoding="utf-8")
+record = dict(lane=lane, slug=file.stem, args=args, spec=spec, prompt=prompt,
+              digest=hashlib.sha256(raw).hexdigest())
+for line in spec["objective"].splitlines():
+    if line.startswith("Read the review diff at "):
+        diff = Path(json.loads(line.removeprefix("Read the review diff at ").removesuffix(".")))
+        record.update(diff_file=str(diff), diff=diff.read_text(encoding="utf-8"))
+with (root / "calls.jsonl").open("a", encoding="utf-8") as log:
+    log.write(json.dumps(record) + "\n")
+
+def emit(**event):
+    print(json.dumps(event), flush=True)
+
+if lane == "agy":
+    emit(event="init", conversation_id="agy-session")
+    emit(event="result", result=dict(status="SUCCESS", response="Fixture report."))
+else:
+    emit(type="thread.started", thread_id="codex-session")
+    mode = os.environ.get("DISPATCH_TEST_MODE")
+    if mode == "fail":
+        raise SystemExit(9)
+    if mode == "wait":
+        (root / "cli-ready").touch()
+        time.sleep(20)
+    if spec["mode"] == "implement":
+        Path("tracked.txt").write_bytes(b"Implemented.\n")
+    emit(type="item.completed", item=dict(type="agent_message", text="Fixture report."))
+    emit(type="turn.completed")
+'''
+
+DISPATCH_PROBE = r'''
+const fs = require("node:fs");
+const children = require("node:child_process");
+const path = require("node:path");
+const { syncBuiltinESMExports } = require("node:module");
+
+if (path.basename(process.argv[1] ?? "") === "dispatch.mjs") {
+  const log = path.join(process.env.DISPATCH_TEST_ROOT, "dispatch-activity.jsonl");
+  const record = (event) => fs.appendFileSync(log, JSON.stringify(event) + "\n");
+  const spawn = children.spawn;
+  children.spawn = (command, args, options) => {
+    if (command === "git") record(["git", args]);
+    if (/^run-(?:agy|codex)\.mjs$/.test(path.basename(args?.[0] ?? ""))) record(["runner", args]);
+    return spawn(command, args, options);
+  };
+  for (const method of ["mkdir", "mkdtemp", "open", "writeFile", "rename", "link"]) {
+    const operation = fs.promises[method];
+    fs.promises[method] = (target, ...args) => {
+      record([method, String(target), args[1]?.flag]);
+      return operation(target, ...args);
+    };
+  }
+  syncBuiltinESMExports();
+}
+'''
+
+
+class Dispatch(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="dispatch test ")
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name).resolve()
+        self.cwd = self.root / "work"
+        self.home = self.root / "home"
+        self.bin = self.root / "bin"
+        self.scenes = self.root / "scenes"
+        self.tmp = self.root / "tmp"
+        self.script = SCRIPT
+        for directory in (self.cwd, self.home, self.bin, self.scenes, self.tmp):
+            directory.mkdir()
+        self.control = self.cwd / ".fable-advisor"
+        self.calls_path = self.root / "calls.jsonl"
+        self.activity_path = self.root / "dispatch-activity.jsonl"
+        self.cooldown = self.home / ".fable-advisor/cooldown"
+        probe = self.root / "dispatch probe.cjs"
+        probe.write_text(DISPATCH_PROBE, encoding="utf-8", newline="\n")
+        self.env = {key: value for key, value in os.environ.items()
+                    if not key.upper().startswith(("GIT_", "FABLE_", "DISPATCH_TEST_"))
+                    and key.upper() != "NODE_OPTIONS"}
+        paths = [str(self.bin), str(Path(GIT).parent), str(Path(sys.executable).parent), os.defpath]
+        if os.name == "nt":
+            paths.append(str(Path(os.environ["SystemRoot"]) / "System32"))
+        self.env.update(HOME=str(self.home), USERPROFILE=str(self.home), CODEX_HOME=str(self.home / ".codex"),
+                        TMPDIR=str(self.tmp), TMP=str(self.tmp), TEMP=str(self.tmp), PATH=os.pathsep.join(paths),
+                        PYTHONUTF8="1", GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
+                        FABLE_DISPATCH_SCENES_DIR=str(self.scenes), DISPATCH_TEST_ROOT=str(self.root),
+                        NODE_OPTIONS="--require=" + json.dumps(str(probe), ensure_ascii=False))
+        for lane in ("agy", "codex"):
+            self.install_cli(lane)
+        for name in SCENES:
+            self.write_scene(name)
+
+    def install_cli(self, lane):
+        content = f"lane = {lane!r}\n" + FAKE_CLI
+        if os.name == "nt":
+            script = self.bin / f"{lane}.py"
+            script.write_text(content, encoding="utf-8")
+            (self.bin / f"{lane}.cmd").write_text(f'@echo off\n"{sys.executable}" "{script}" %*\n', encoding="utf-8")
+        else:
+            script = self.bin / lane
+            script.write_text("#!/usr/bin/env python3\n" + content, encoding="utf-8")
+            script.chmod(0o700)
+
+    def write_scene(self, name, *, omit=None, **overrides):
+        lane, role, mode, dial = SCENES[name]
+        fields = dict(scene=name, lane=lane, role=role, mode=mode, default_tier="mainstay", default_dial=dial,
+                      max_rounds="3", auto_diff=str(name == "review").lower(), after=f"Inspect the {name} receipt.")
+        fields.update(overrides)
+        fields.pop(omit, None)
+        file = self.scenes / f"{name}.md"
+        file.write_text("---\n" + "\n".join(f"{key}: {value}" for key, value in fields.items())
+                        + f"\n---\n\nInstructions for {name}.\n", encoding="utf-8")
+        return file
+
+    def git(self, *args):
+        return subprocess.run([GIT, *args], cwd=self.cwd, env=self.env, capture_output=True, check=True, timeout=8)
+
+    def init_git(self):
+        self.git("init", "-q")
+        self.git("config", "core.autocrlf", "false")
+        (self.cwd / ".gitignore").write_bytes(b".fable-advisor/\nignored.txt\n")
+        self.tracked = self.cwd / "tracked.txt"
+        self.tracked.write_bytes(b"Baseline.\n")
+        self.git("add", ".gitignore", "tracked.txt")
+        self.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false",
+                 "commit", "-qm", "baseline")
+
+    def launch_args(self, name, args, objective, slug, env):
+        cmd = [NODE, str(self.script), "--scene", name, "--cwd", str(self.cwd), *objective, *args]
+        if slug is not None:
+            cmd.extend(("--slug", slug))
+        return cmd, {**self.env, "DISPATCH_TEST_SLUG": slug or "", **(env or {})}
+
+    def run_dispatch(self, name, *args, objective=("--objective", "User objective."), slug="job", env=None):
+        cmd, env = self.launch_args(name, args, objective, slug, env)
+        return subprocess.run(cmd, env=env, capture_output=True, encoding="utf-8", timeout=12)
+
+    def calls(self):
+        return self.read_log(self.calls_path)
+
+    def read_log(self, file):
+        if not file.exists():
+            return []
+        return [json.loads(line) for line in file.read_text(encoding="utf-8").splitlines()]
+
+    def assert_result(self, result, name, error="complete"):
+        self.assertEqual(result.returncode, int(error != "complete"), (result.stdout, result.stderr))
+        call = self.calls()[-1]
+        file = self.control / "receipts" / f"{call['digest']}.json"
+        receipt = json.loads(file.read_text(encoding="utf-8"))
+        self.assertEqual(receipt["error_class"], error)
+        self.assertEqual(receipt["producer"], call["lane"])
+        self.assertIn(f"error_class: {error}\n", result.stdout)
+        self.assertIn(f"reason: {receipt['reason'] or '(none)'}\n", result.stdout)
+        self.assertIn(f"next_action: {receipt['next_action'] or '(none)'}\n", result.stdout)
+        self.assertIn(f"session_id: {receipt.get('codex_session_id') or receipt.get('agy_conversation_id') or '(none)'}\n",
+                      result.stdout)
+        self.assertIn(f"receipt_path: {file}\n", result.stdout)
+        self.assertEqual(result.stdout.splitlines()[-1], f"[Next] Inspect the {name} receipt.")
+        return call, receipt
+
+    def assert_rejected(self, name, message, *args, allow_git=False, **kwargs):
+        directories = [self.control / name for name in ("pending", "receipts")]
+        before_entries = [sorted(directory.rglob("*")) for directory in directories]
+        before_calls = self.calls()
+        before_activity = len(self.read_log(self.activity_path))
+        result = self.run_dispatch(name, *args, **kwargs)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(message, result.stderr)
+        self.assertEqual(self.calls(), before_calls)
+        self.assertEqual([sorted(directory.rglob("*")) for directory in directories], before_entries)
+        self.assertEqual(list(self.tmp.glob("fable-dispatch-*")), [])
+        events = self.read_log(self.activity_path)[before_activity:]
+        self.assertEqual([event for event in events if not (allow_git and event[0] == "git")], [])
+        return result
+
+    def test_each_scene_dispatches_legal_spec(self):
+        self.init_git()
+        for name, (lane, role, mode, dial) in SCENES.items():
+            with self.subTest(scene=name):
+                result = self.run_dispatch(name, "--verification", "echo called", slug=None)
+                call, receipt = self.assert_result(result, name)
+                spec = call["spec"]
+                self.assertEqual(call["lane"], lane)
+                self.assertRegex(call["slug"], rf"^{name}-\d+$")
+                pending = self.control / "pending" / f"{call['slug']}.json"
+                self.assertIn(["writeFile", str(pending), "wx"], self.read_log(self.activity_path))
+                self.assertEqual(spec["objective"], f"User objective.\n\nInstructions for {name}.")
+                self.assertIn(spec["objective"], call["prompt"])
+                self.assertEqual((spec["role"], spec["mode"], spec["tier"]), (role, mode, "mainstay"))
+                self.assertEqual(f"{spec['model']}[{spec['effort']}]", dial)
+                self.assertEqual(call["args"][call["args"].index("--model") + 1], spec["model"])
+                self.assertEqual(spec["verification"], ["echo called"] if mode == "implement" else [])
+                self.assertNotIn("force", spec)
+                if lane == "agy":
+                    self.assertEqual(spec["lane"], "agy")
+                else:
+                    self.assertNotIn("lane", spec)
+                self.assertEqual([item["exit_code"] for item in receipt["verification"]], [0] if mode == "implement" else [])
+                self.assertFalse(pending.exists())
+                if mode == "implement":
+                    self.assertIn("[run-codex] cleared pending spec", result.stderr)
+                    self.git("restore", "tracked.txt")
+
+    def test_scene_validation_rejects_bad_metadata_before_writing(self):
+        cases = [
+            ({"omit": "after"}, "Add missing scene keys: after"),
+            ({"extra": "value"}, "Remove unknown scene key extra"),
+            ({"scene": "check"}, "Set scene to plan"),
+            ({"lane": "claude"}, "Set lane"),
+            ({"role": "worker"}, "Set role to advisor"),
+            ({"mode": "implement"}, "Set mode to report for agy"),
+            ({"mode": "other"}, "Set mode"),
+            ({"default_tier": "unknown"}, "Fix default_tier"),
+            ({"default_dial": "gemini-4-neon"}, "Set default_dial"),
+            ({"default_dial": "gemini-4-neon[xhigh]"}, "outside the agy candidates"),
+            ({"default_dial": "gpt-6.3-astra[medium]"}, "outside the agy candidates"),
+            ({"max_rounds": "0"}, "Set max_rounds"),
+            ({"auto_diff": "yes"}, "Set auto_diff"),
+            ({"after": "   "}, "Set after"),
+        ]
+        for changes, message in cases:
+            with self.subTest(changes=changes):
+                self.write_scene("plan", **changes)
+                self.assert_rejected("plan", message, "--effort", "high")
+
+    def test_argument_errors_leave_no_spec(self):
+        cases = [
+            ("bogus", (), {}, "Pass --scene"),
+            ("plan", ("--bad",), {}, "Remove unknown argument"),
+            ("plan", ("--files",), {}, "Pass a value after --files"),
+            ("plan", ("--scene", "check"), {}, "Keep only one --scene"),
+            ("plan", (), {"objective": ()}, "Pass exactly one"),
+            ("plan", ("--objective-file", "missing"), {}, "Pass exactly one"),
+            ("plan", (), {"objective": ("--objective-file", str(self.root / "missing"))}, "Pass a readable file"),
+            ("plan", ("--basis-kind", "user-declaration"), {}, "Pass --basis-kind and --basis-ref together"),
+            ("plan", ("--model", "gpt-6.3-astra"), {}, "outside the agy candidates"),
+            ("plan", ("--effort", "xhigh"), {}, "outside the agy candidates"),
+            ("check", ("--tier", "crux", "--effort", "xhigh"), {}, "Set basis"),
+            ("work", (), {}, "Pass at least one --verification"),
+            ("plan", (), {"slug": "../escape"}, "Use --slug"),
+        ]
+        for name, args, kwargs, message in cases:
+            with self.subTest(name=name, args=args, kwargs=kwargs):
+                self.assert_rejected(name, message, *args, **kwargs)
+
+    def test_overrides_preserve_commas_and_objective_file(self):
+        self.init_git()
+        file = self.root / "objective.txt"
+        file.write_bytes(b"Read the contract.\nSecond line.\n")
+        result = self.run_dispatch(
+            "work", "--tier", "crux", "--model", "gpt-6.3-astra", "--effort", "high",
+            "--basis-kind", "key-difficulty", "--basis-ref", "issue 02, boundary",
+            "--files", "path,with,commas", "--files", "tracked.txt",
+            "--interfaces", "interface note", "--constraints", "constraint note",
+            "--verification", "echo alpha,beta", "--verification", "echo gamma",
+            objective=("--objective-file", str(file)),
+        )
+        call, receipt = self.assert_result(result, "work")
+        self.assertEqual(call["spec"], dict(
+            objective="Read the contract.\nSecond line.\n\nInstructions for work.",
+            role="worker", mode="implement", tier="crux", model="gpt-6.3-astra", effort="high",
+            basis=dict(kind="key-difficulty", ref="issue 02, boundary"),
+            files=["path,with,commas", "tracked.txt"], interfaces="interface note", constraints="constraint note",
+            verification=["echo alpha,beta", "echo gamma"],
+        ))
+        self.assertEqual([item["output_tail"].strip() for item in receipt["verification"]], ["alpha,beta", "gamma"])
+
+    def test_review_inlines_staged_unstaged_and_untracked_diffs(self):
+        self.init_git()
+        self.tracked.write_bytes(b"Staged.\n")
+        self.git("add", "tracked.txt")
+        (self.cwd / "other.txt").write_bytes(b"New staged.\n")
+        self.git("add", "other.txt")
+        self.tracked.write_bytes(b"Unstaged.\n")
+        (self.cwd / "-new file.txt").write_bytes(b"Untracked.\n")
+        (self.cwd / "ignored.txt").write_bytes(b"Ignored.\n")
+        call, _ = self.assert_result(self.run_dispatch("review"), "review")
+        objective = call["spec"]["objective"]
+        self.assertIn("```diff\n", objective)
+        for line in ("-Baseline.", "+Unstaged.", "+New staged.", "+Untracked.", "-new file.txt"):
+            self.assertIn(line, objective)
+        self.assertNotIn("Ignored.", objective)
+        self.assertNotIn("diff_file", call)
+
+    def test_explicit_base_enables_diff_and_invalid_base_does_not_dispatch(self):
+        self.init_git()
+        self.git("tag", "baseline")
+        self.tracked.write_bytes(b"Second revision.\n")
+        self.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false",
+                 "commit", "-qam", "second")
+        self.assert_rejected("check", "Pass an existing Git revision", "--diff", "no-such-base", allow_git=True)
+        call, _ = self.assert_result(self.run_dispatch("check", "--diff", "baseline"), "check")
+        self.assertIn("-Baseline.\n+Second revision.", call["spec"]["objective"])
+
+    def test_large_utf8_diff_file_is_readable_then_removed(self):
+        self.init_git()
+        line = "雪" * (21 * 1024)
+        (self.cwd / "large.txt").write_text(line + "\n", encoding="utf-8", newline="\n")
+        call, _ = self.assert_result(self.run_dispatch("review"), "review")
+        file = Path(call["diff_file"])
+        self.assertEqual(file.suffix, ".diff")
+        self.assertTrue(file.is_relative_to(self.tmp))
+        self.assertIn("+" + line, call["diff"])
+        self.assertNotIn(line, call["spec"]["objective"])
+        self.assertFalse(file.exists())
+
+    def test_non_git_review_explains_missing_diff(self):
+        call, _ = self.assert_result(self.run_dispatch("review"), "review")
+        self.assertIn("outside a Git working tree", call["spec"]["objective"])
+        self.assertNotIn("diff_file", call)
+
+    def test_new_git_work_tree_attaches_staged_and_untracked_files(self):
+        self.git("init", "-q")
+        self.git("config", "core.autocrlf", "false")
+        (self.cwd / ".gitignore").write_bytes(b".fable-advisor/\n")
+        (self.cwd / "staged.txt").write_bytes(b"Staged before first commit.\n")
+        self.git("add", ".gitignore", "staged.txt")
+        (self.cwd / "new.txt").write_bytes(b"Untracked before first commit.\n")
+        call, _ = self.assert_result(self.run_dispatch("review"), "review")
+        self.assertIn("+Staged before first commit.", call["spec"]["objective"])
+        self.assertIn("+Untracked before first commit.", call["spec"]["objective"])
+
+    def seed_cooldown(self, lane):
+        self.cooldown.mkdir(parents=True, exist_ok=True)
+        date = datetime.now(timezone.utc).replace(microsecond=0)
+        (self.cooldown / "seed.json").write_text(json.dumps(dict(
+            lane=lane, failed_at=date.isoformat(), error_class=f"{lane}_failed",
+        )), encoding="utf-8")
+
+    def test_codex_cooldown_failure_and_force(self):
+        result = self.run_dispatch("check", env={"DISPATCH_TEST_MODE": "fail"}, slug="failed")
+        _, receipt = self.assert_result(result, "check", "codex_failed")
+        self.assertEqual(receipt["exit_status"], 9)
+        files = list(self.cooldown.glob("*.json"))
+        self.assertEqual(len(files), 1)
+        record = json.loads(files[0].read_text(encoding="utf-8"))
+        self.assertEqual((record["lane"], record["error_class"]), ("codex", "codex_failed"))
+        end = datetime.fromisoformat(record["failed_at"].replace("Z", "+00:00")) + timedelta(seconds=300)
+        blocked = self.assert_rejected("check", end.isoformat(timespec="milliseconds").replace("+00:00", "Z"))
+        self.assertIn("--force", blocked.stderr)
+        call, _ = self.assert_result(self.run_dispatch("check", "--force"), "check")
+        self.assertNotIn("force", call["spec"])
+        self.assertNotIn("lane", call["spec"])
+
+    def test_codex_idle_timeout_records_cooldown(self):
+        plugin = self.root / "plugin"
+        scripts = plugin / "scripts"
+        orchestration = plugin / "skills/orchestration"
+        scripts.mkdir(parents=True)
+        orchestration.mkdir(parents=True)
+        for name in ("dispatch.mjs", "run-codex.mjs", "runner-common.mjs", "routing-profile.mjs", "telemetry.mjs"):
+            shutil.copyfile(SCRIPT.with_name(name), scripts / name)
+        for name in ("lane-preamble-report.md", "routing-profile.md"):
+            shutil.copyfile(SCRIPT.parents[1] / "skills/orchestration" / name, orchestration / name)
+        runner = scripts / "run-codex.mjs"
+        source = runner.read_text(encoding="utf-8")
+        default = "const DEFAULT_IDLE_TIMEOUT_SEC = 600;"
+        self.assertIn(default, source)
+        runner.write_text(source.replace(default, "const DEFAULT_IDLE_TIMEOUT_SEC = 0.3;"), encoding="utf-8", newline="\n")
+        self.script = scripts / "dispatch.mjs"
+
+        result = self.run_dispatch("check", env={"DISPATCH_TEST_MODE": "wait"})
+        _, receipt = self.assert_result(result, "check", "idle_timeout")
+        self.assertEqual(receipt["idle_timeout_sec"], 0.3)
+        records = [json.loads(file.read_bytes()) for file in self.cooldown.glob("*.json")]
+        self.assertEqual([(entry["lane"], entry["error_class"]) for entry in records], [("codex", "idle_timeout")])
+        self.assert_rejected("check", "after idle_timeout", slug="retry")
+
+    def test_agy_force_is_in_spec_and_bypasses_runner_cooldown(self):
+        self.seed_cooldown("agy")
+        result = self.run_dispatch("plan", slug="blocked")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("error_class: cooldown", result.stdout)
+        self.assertEqual(self.calls(), [])
+        forced = self.run_dispatch("plan", "--force")
+        call, _ = self.assert_result(forced, "plan")
+        self.assertIs(call["spec"]["force"], True)
+        self.assertEqual(call["spec"]["lane"], "agy")
+        launches = [event[1][1:] for event in self.read_log(self.activity_path) if event[0] == "runner"]
+        self.assertEqual(launches[-1],
+                         ["--spec", str(self.control / "pending/job.json"), "--cwd", str(self.cwd), "--force"])
+
+    def test_recursive_entry_is_rejected_before_spec(self):
+        for name in ("plan", "check"):
+            with self.subTest(scene=name):
+                self.assert_rejected(name, "FABLE_LANE_ACTIVE=1", env={"FABLE_LANE_ACTIVE": "1"})
+
+    def test_resume_counts_each_receipt_once_and_stops_at_limit(self):
+        receipts = self.control / "receipts"
+        receipts.mkdir(parents=True)
+        for i, keys in enumerate((
+            dict(codex_session_id="old-session", resumed_from="old-session"),
+            dict(agy_conversation_id="old-session"),
+            dict(resumed_from="old-session"),
+            dict(codex_session_id="unrelated"),
+        )):
+            record = dict(lane_finished_at=datetime.now(timezone.utc).isoformat(), **keys)
+            (receipts / f"fixture-{i}.json").write_text(json.dumps(record), encoding="utf-8")
+        self.write_scene("check", max_rounds="4")
+        call, receipt = self.assert_result(self.run_dispatch("check", "--resume", "old-session"), "check")
+        self.assertEqual(call["spec"]["objective"], "=== Round 4 ===\nUser objective.\n\nInstructions for check.")
+        self.assertEqual(call["spec"]["resume_session_id"], "old-session")
+        self.assertIn("resume", call["args"])
+        self.assertEqual(receipt["resumed_from"], "old-session")
+        self.assert_rejected("check", "已达轮次上限，交用户裁决", "--resume", "old-session")
+
+    def test_pending_slug_collision_preserves_original(self):
+        file = self.control / "pending/job.json"
+        file.parent.mkdir(parents=True)
+        raw = b'{"existing":true}\n'
+        file.write_bytes(raw)
+        self.assert_rejected("check", "Choose a different --slug")
+        self.assertEqual(file.read_bytes(), raw)
+
+    def test_pending_collision_precedes_large_diff_collection(self):
+        self.init_git()
+        (self.cwd / "large.txt").write_bytes(b"large" * 15_000 + b"\n")
+        pending = self.control / "pending/job.json"
+        pending.parent.mkdir(parents=True)
+        pending.write_bytes(b"existing pending spec\n")
+        self.assert_rejected("review", "Choose a different --slug")
+        self.assertEqual(pending.read_bytes(), b"existing pending spec\n")
+
+    @unittest.skipIf(os.name == "nt", "POSIX signal delivery")
+    def test_forward_signals_and_remove_diff_after_interruption(self):
+        self.init_git()
+        (self.cwd / "large.txt").write_text("large" * 15_000, encoding="utf-8")
+        for stop in (signal.SIGINT, signal.SIGTERM):
+            with self.subTest(signal=stop):
+                ready = self.root / "cli-ready"
+                ready.unlink(missing_ok=True)
+                cmd, env = self.launch_args("review", (), ("--objective", "Interruptible."), stop.name,
+                                            {"DISPATCH_TEST_MODE": "wait"})
+                with subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                      encoding="utf-8") as child:
+                    try:
+                        deadline = time.monotonic() + 5
+                        while not ready.exists() and child.poll() is None and time.monotonic() < deadline:
+                            time.sleep(0.02)
+                        self.assertTrue(ready.exists())
+                        child.send_signal(stop)
+                        stdout, stderr = child.communicate(timeout=10)
+                    finally:
+                        if child.poll() is None:
+                            child.terminate()
+                            child.communicate(timeout=10)
+                    result = subprocess.CompletedProcess(cmd, child.returncode, stdout, stderr)
+                call, _ = self.assert_result(result, "review", "interrupted")
+                self.assertFalse(Path(call["diff_file"]).exists())
+        self.assertFalse(self.cooldown.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -41,7 +41,7 @@ PROFILE = "\n".join([
         cell("opus-5-5[high*, xhigh]"),
     ),
     "| worker | %s | %s | %s |" % (
-        "gpt-6.2-sol[high]",
+        "gpt-6.3-astra[medium]",
         cell("opus-5-5[medium*, high]"),
         "opus-5-5[xhigh]",
     ),
@@ -754,18 +754,30 @@ def case_utf8_stdin_under_gbk_locale():
 
 
 def case_hooks_json():
-    agent, bash = hook_entries("PreToolUse")
-    assert agent["matcher"] == "Agent|SendMessage", agent
-    assert bash["matcher"] == "Bash", bash
-    assert all("route-gate.py" in entry["hooks"][0]["command"] for entry in (agent, bash))
-    stop = hook_entries("Stop")[0]["hooks"][0]["command"]
+    hooks = load_hooks()
+    entries = {entry["matcher"]: entry for entry in hooks["PreToolUse"]}
+    for matcher, script in (
+        ("Agent|SendMessage", "route-gate.py"), ("Bash", "route-gate.py"),
+        ("Edit|Write|MultiEdit|NotebookEdit", "edit-gate.py"), ("ExitPlanMode", "plan-gate.py"),
+    ):
+        assert f"/hooks/{script}" in entries[matcher]["hooks"][0]["command"], entries[matcher]
+    assert "PostToolUse" not in hooks
+    stop = hooks["Stop"][0]["hooks"][0]["command"]
     assert "receipt-gate.py" in stop, stop
     assert "route-gate.py" not in stop
 
 
-def hook_entries(event):
+def load_hooks():
     with open(HOOKS_JSON, encoding="utf-8") as handle:
-        return json.load(handle)["hooks"][event]
+        return json.load(handle)["hooks"]
+
+
+def hook_entries(event):
+    entries = load_hooks()[event]
+    if event == "PreToolUse":
+        by_matcher = {entry["matcher"]: entry for entry in entries}
+        return [by_matcher[matcher] for matcher in ("Agent|SendMessage", "Bash")]
+    return entries
 
 
 def run_shell_hook(entry, payload, *, expect_no_python=False):
@@ -840,6 +852,38 @@ def case_bash_hook_wiring():
                 "Route")
 
 
+def case_agy_route_wiring():
+    _, bash = hook_entries("PreToolUse")
+    for script in ("run-agy.mjs", "dispatch.mjs"):
+        command = "node /p/scripts/%s --cwd . " % script
+        assert_deny(run_shell_hook(bash, bash_call(command + "& sleep 30")),
+                    "foreground", "run_in_background: true", "/scripts/" + script)
+        assert_allow(run_shell_hook(bash, bash_call(command, True)))
+
+
+def case_claude_route_fix_skips_gemini():
+    gate = load_hook()
+    table = {"claude_code": {"advisor": {"mainstay": ["gemini-4-neon[high]", "opus-5-5[medium]"]}}}
+    reason = gate.route_fix("Change route", table, "advisor", "mainstay", effort="high")
+    assert "dial=opus-5-5[medium]" in reason, reason
+    assert "dial=gemini-" not in reason, reason
+
+
+def case_claude_route_fix_replaces_in_cell_gemini():
+    gate = load_hook()
+    gemini = "gemini-4-neon[high]"
+    gpt = "gpt-6.3-astra[medium]"
+    claude = "opus-5-5[medium]"
+    table = {"claude_code": {"advisor": {"mainstay": [gemini, gpt, claude]}}}
+    reason = gate.route_fix("Remove name", table, "advisor", "mainstay", gemini, effort="high")
+    assert "dial=" + claude in reason and "dial=" + gemini not in reason, reason
+    reason = gate.route_fix("Remove name", table, "advisor", "mainstay", gpt)
+    assert "dial=" + gpt in reason, reason
+    table["claude_code"]["advisor"]["mainstay"] = [gemini]
+    reason = gate.route_fix("Remove name", table, "advisor", "mainstay", gemini)
+    assert "dial=" + gemini not in reason, reason
+
+
 CASES = [
     ("1: parse profile shape", case_parse_profile),
     ("2: Agent legal mainstay allows", case_agent_mainstay),
@@ -889,6 +933,9 @@ CASES = [
     ("35: hooks.json PreToolUse matcher", case_hooks_json),
     ("Bash runner polling and literal arguments", case_bash_polling),
     ("Bash and Agent hook commands under sh", case_bash_hook_wiring),
+    ("agy and dispatch commands reach the Bash polling gate", case_agy_route_wiring),
+    ("Claude route fix skips Gemini", case_claude_route_fix_skips_gemini),
+    ("Claude route fix replaces a legal Gemini dial and preserves GPT", case_claude_route_fix_replaces_in_cell_gemini),
 ]
 
 

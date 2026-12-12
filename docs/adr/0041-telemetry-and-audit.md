@@ -1,6 +1,6 @@
 # 0041 — 制度化追溯：家目录台账、命令行打点与入库的复盘脚本
 
-- **Status**: accepted（2026-12-06 椰椰确认；未发布，并入 7.0.0）
+- **Status**: accepted（2026-12-06 椰椰确认；未发布，并入 7.0.0；台账新增 `edit_gate` 事件与 `runner_receipt.lane` 值 `"agy"`，复盘脚本删去宿主 `advisor` 一栏，见 [ADR 0045](./0045-swimlane-workflow-agy-lane-and-edit-gate.md) 决策 6、9、13）
 - **Date**: 2026-12-06
 - **影响范围**:
   - 写台账：`plugin/hooks/session-start.py`、`route-gate.py`、`receipt-gate.py`，`plugin/scripts/run-codex.mjs`、`run-batch.mjs`，各加一个共用写入模块；`plugin/hooks/hooks.json` 的 `description`。
@@ -52,7 +52,8 @@
 | `session_start` | `session-start.py` | 每次运行 | `session_id`；`cwd`；`source`（stdin 的 `source`：`startup`、`clear`、`compact`）；`entrypoint`（环境变量 `CLAUDE_CODE_ENTRYPOINT`，没有时 `null`）；`config_dir`（`CLAUDE_CONFIG_DIR` 的目录名，未设时 `default`）；`card`（`injected`、`skipped` 或 `error`） |
 | `route_gate` | `route-gate.py` | 只在路由门实际校验的调用上：`subagent_type` 以 `fable-advisor:` 开头的 `Agent`，以及发给这类子代理的 `SendMessage` | `session_id`；`tool_name`；`subagent_type`（`SendMessage` 时为解析出的目标代理类型，解析不到记 `null`）；`role`、`tier`、`dial`（从路由行解析，解析不到记 `null`）；`basis`（只记种类，如 `key-difficulty`，不记 `ref`）；`decision`（`allow` 或 `deny`）；`reason`（拒绝原因，放行时 `null`） |
 | `receipt_gate` | `receipt-gate.py` | 只在存在待处理契约时；没有待处理契约时不记 | `session_id`；`cwd`；`decision`（`allow` 或 `block`）；`blocked_specs`（被拦下的契约哈希列表，放行时为空列表） |
-| `runner_receipt` | `run-codex.mjs` | 每次写出回执时，与回执的错误类无关 | `main_session_id`；`spec_hash`；`cwd`；`lane`（`codex`）；`lane_session_id`（回执的 `codex_session_id`）；`resumed_from`；`role`；`tier`；`basis`（只记种类）；`model_used`；`effort`；`mode`；`error_class`；`started_at`；`finished_at`；`changed_files`；`verification_passed`（回执的 `verification` 非空且每项 `exit_code` 为 0 时 `true`，有一项非 0 时 `false`，没跑验证时 `null`）。`mode` 为 `report` 且 `role` 为 `advisor` 时另记 `verdict`（报告里第一个出现的 `ACCEPT-WITH-REWORK`、`REJECT` 或 `ACCEPT`，找不到记 `null`）、`blocking_count` 与 `suggestion_count`（报告里 `blocking`、`suggestion` 作为发现标记出现的次数） |
+| `runner_receipt` | `run-codex.mjs`、`run-agy.mjs` | 每次写出回执时，与回执的错误类无关 | `main_session_id`；`spec_hash`；`cwd`；`lane`（`codex` 或 `agy`）；`lane_session_id`（回执的 `codex_session_id` 或 `agy_conversation_id`）；`resumed_from`；`role`；`tier`；`basis`（只记种类）；`model_used`；`effort`；`mode`；`error_class`；`started_at`；`finished_at`；`changed_files`；`verification_passed`（回执的 `verification` 非空且每项 `exit_code` 为 0 时 `true`，有一项非 0 时 `false`，没跑验证时 `null`）。`mode` 为 `report` 且 `role` 为 `advisor` 时另记 `verdict`（报告里第一个出现的 `ACCEPT-WITH-REWORK`、`REJECT` 或 `ACCEPT`，找不到记 `null`）、`blocking_count` 与 `suggestion_count`（发现条数：一条发现按自己的标签计一次，标签是条目开头的 `blocking`、`suggestion` 一词，或条目开头粗体、方括号标签里的这两个词，或以「阻断」「建议」开头的粗体、方括号标签；不在标签里的「阻断」「建议」不算标签；没有自己标签的列表条目按它上方的分组标题计，分组标题是标题行或整行粗体，含这两个词或以「阻断」「建议」开头，管到下一个缩进不深于它的非列表行为止；缩进比所在列表第一条更深的行属于上一条，不另计；同一条不重复计）。`lane` 为 `agy` 时另记 `producer` |
+| `edit_gate` | `edit-gate.py` | 拒绝时；同一条用户消息里被拒后的第一次后续写入，仍不满足放行条件或被拒的那条消息里已有编程阶段判断行时（每次拒绝至多一条） | `session_id`；`cwd`；`tool_name`；`decision`（`deny` 或 `allow_after_deny`）；`reason_code`（`missing_unit`、`readonly_unit`、`unrejudged_after_gate`；满足放行条件的 `allow_after_deny` 记 `null`）；`allow_after_deny` 另记 `false_positive`（被拒调用所在的那条助手消息里已有编程阶段判断行时 `true`）。不记目标路径 |
 | `batch_receipt` | `run-batch.mjs` | 每次写出批次回执时 | `main_session_id`；`batch`（批次名）；`status`；`contracts`（每项 `id` 与 `error_class`）；`wide_checks`（每项 `name` 与 `status`） |
 | `flag`（写入 `flags.jsonl`） | `flag.py` | 每次运行 | `main_session_id`；`cwd`；`note`（备注原文）；`last_spec_hash`（台账里 `main_session_id` 相同的最近一条 `runner_receipt` 的 `spec_hash`；`main_session_id` 为 `null` 或查不到时记 `null`） |
 
@@ -69,7 +70,9 @@
 - 经 Bash 改的文件不产生这些记录，按写文件工具统计会漏算。`edited_text_file` 附件只说明读过的文件在磁盘上变了，不说明谁改的，只作候选。
 - 派发：主线程 `tool_use` 的 `name` 为 `Agent` 且 `input.subagent_type` 以 `fable-advisor:` 开头；`SendMessage` 发给这类子代理（按 `input.to` 对上之前 `Agent` 结果里的 `agentId`）；或 Bash `tool_use` 的命令里含 `run-codex.mjs` 或 `run-batch.mjs`；或台账里 `main_session_id` 等于该会话的 `runner_receipt`、`batch_receipt`。
 - 插件 `advisor` 的裁决：claude 车道取 `agentType` 以 `fable-advisor:advisor-` 开头的子代理记录里最后一条 `assistant` 文本，裁决取文本里第一个出现的 `ACCEPT-WITH-REWORK`、`REJECT` 或 `ACCEPT`；codex 车道取 `runner_receipt.verdict`。
-- 宿主自带 `advisor`：`server_tool_use` 且 `name` 为 `advisor`；结果是加密的，只能统计次数与时间。
+- 宿主自带 `advisor`：`server_tool_use` 且 `name` 为 `advisor`；结果是加密的。复盘脚本不统计它，只在 0038-3 里确认它不算派发。
+- `--since` 预过滤：先从台账与打点里收集 `ts` 不早于 `since` 前一天的记录的 `session_id` 与 `main_session_id`；会话记录文件的修改时间（有 `<session_id>/subagents/` 时取其中最新文件的修改时间与它的较晚者）早于 `since` 前一天、且会话编号不在收集结果里时，不打开这个文件。不传 `--since` 时全部读取。
+- 交付物路径：0045-7 与「Bash 改码抽检」判断主线程写的是否交付物，与 `edit-gate.py` 的豁免规则一致；0038-1、0038-2 仍按各自一行的规则取路径（会话 `cwd` 之外、`.scratch/`、`.memory/`、`.fable-advisor/`、`.trellis/`、用户配置目录的 `memory`/`plans`、临时目录都不算）。
 - 钩子拒绝：`tool_result` 的 `content` 以 `PreToolUse:` 开头、记录顶层 `permissionDecision.source` 为 `hook`。回执门拦截：`stop_hook_summary.hookErrors` 里以 `[` 开头、命令含 `receipt-gate.py`、stderr 以 `RECEIPT GATE:` 开头的项。台账已有这两类事件，会话记录只用来核对。
 
 ## 复盘口径表
@@ -91,7 +94,14 @@
 | 0039-3 删减文字的规则被违反 ≥2 次、检查没拦住 | 打点 | 人工判定（列候选）：全部打点。被检查拦下的违反不算，因为条件只统计没拦住的。 |
 | 0039-4 椰椰指出同类遗漏 ≥2 | 打点；会话记录：椰椰的输入 | 人工判定（列候选）：全部打点；主线程里椰椰自己的输入（`user` 记录、`content` 为字符串、不是 `isMeta`、不是工具结果）中含「漏」「同类」「也要改」「其他入口」「另一侧」「另一端」之一的条目。 |
 
-另外输出：`route_gate` 拒绝原因的分布；`receipt_gate` 拦截次数；`runner_receipt.error_class` 的分布；打点清单，每条附同一会话里打点前后最近的判断行，`main_session_id` 为 `null` 的打点标为「未关联会话」。
+| 0045-2 被拒后同一条用户消息里仍没补判断行就再次写入 ≥3 | 台账：`edit_gate` | `decision` 为 `allow_after_deny`、`reason_code` 不为 `null`、`false_positive` 不为 `true` 的记录，每条计 1 次。 |
+| 0045-4 `agy` 触发写入检测 ≥1 | 台账：`lane` 为 `agy` 的 `runner_receipt` | `error_class` 为 `unexpected_diff` 的回执，每条计 1 次；输出 `spec_hash`。 |
+| 0045-5 `agy` 账号风控 ≥1 | 台账：`lane` 为 `agy` 的 `runner_receipt` | `error_class` 为 `account_blocked` 的回执，每条计 1 次。 |
+| 0045-7 主线程改了交付物却没有插件 `advisor` 回执、属正确性关键改动的会话 ≥3 | 会话记录：主线程写文件、派发；台账：`runner_receipt` | 人工判定（列候选）：`plugin_version` 不低于 `7.1.0` 的主会话里，主线程写过交付物路径，却没有 `role` 为 `advisor` 的 `runner_receipt`（按 `main_session_id`），也没有 `subagent_type` 以 `fable-advisor:advisor-` 开头的 `Agent` 派发的会话；输出改过的路径。 |
+| 0045-8 `edit_gate` 误拒 ≥10 | 台账：`edit_gate` | `false_positive` 为 `true` 的记录，每条计 1 次。 |
+| Bash 改码抽检 | 会话记录：主线程 `Bash` 的命令 | 人工判定（列候选）：命令里有写文件形式（`sed -i`、`perl -i`、`tee`、`>` 或 `>>` 重定向到 `/dev/null` 以外的路径、内联 Python 或 Node 脚本里的写文件调用如 `open(…, "w")`、`write_text`、`writeFile`），且解析出的目标路径是交付物路径；解析不出目标路径的也列出，标「目标未解析」。 |
+
+另外输出：`edit_gate` 的 `deny` 与 `allow_after_deny` 次数、`deny` 的 `reason_code` 分布、被拒后转化率（同一会话里该次拒绝之后、下一次拒绝之前没有带 `reason_code` 的 `allow_after_deny`、且有一条编程阶段判断行的拒绝，除以拒绝次数）；`agy` 车道的派发次数与 `error_class` 分布；`route_gate` 拒绝原因的分布；`receipt_gate` 拦截次数；`runner_receipt.error_class` 的分布；打点清单，每条附同一会话里打点前后最近的判断行，`main_session_id` 为 `null` 的打点标为「未关联会话」。
 
 ## 核心理由
 

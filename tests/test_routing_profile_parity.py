@@ -39,22 +39,17 @@ CLAUDE_CODE = {
     },
     "worker": {
         "mainstay": [
-            "gpt-6.2-sol[high]",
-            "gpt-6.2-sol[medium]",
+            "gpt-6.3-astra[medium]",
             "sonnet-5-5[high]",
             "sonnet-5-5[xhigh]",
         ],
         "crux": [
-            "gpt-6.2-astra[low]",
-            "gpt-6.2-astra[medium]",
-            "gpt-6.2-sol[max]",
-            "gpt-6.2-sol[xhigh]",
+            "gpt-6.3-astra[high]",
             "opus-5-5[high]",
             "opus-5-5[medium]",
         ],
         "rescue": [
-            "gpt-6.2-astra[high]",
-            "gpt-6.2-astra[xhigh]",
+            "gpt-6.3-astra[xhigh]",
             "opus-5-5[xhigh]",
         ],
     },
@@ -62,22 +57,20 @@ CLAUDE_CODE = {
         "mainstay": [
             "fable-5-2[low]",
             "fable-5-2[medium]",
-            "gpt-6.2-astra[low]",
-            "gpt-6.2-astra[medium]",
-            "gpt-6.2-sol[high]",
-            "gpt-6.2-sol[medium]",
+            "gemini-4-neon[high]",
+            "gpt-6.3-astra[medium]",
             "opus-5-5[high]",
             "opus-5-5[medium]",
         ],
         "crux": [
             "fable-5-2[high]",
-            "gpt-6.2-astra[high]",
-            "gpt-6.2-sol[xhigh]",
+            "gemini-4-neon[xhigh]",
+            "gpt-6.3-astra[high]",
             "opus-5-5[xhigh]",
         ],
         "rescue": [
             "fable-5-2[xhigh]",
-            "gpt-6.2-astra[xhigh]",
+            "gpt-6.3-astra[xhigh]",
         ],
     },
 }
@@ -202,6 +195,37 @@ try {
     assert json.loads(result.stdout) == [3_600_000, 7_200_000, 1_800_000, 60_000], result.stdout
 
 
+def assert_agy_routes():
+    result = subprocess.run(
+        ["node", "--input-type=module", "-e", r"""
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+const { parseAgyReuseWindow, parseRoutingProfile, validateRoute } = await import(pathToFileURL(process.argv[2]));
+const profile = readFileSync(process.argv[3], "utf8");
+const tables = parseRoutingProfile(profile);
+const gemini = "gemini-4-neon[high]";
+const gpt = "gpt-6.3-astra[medium]";
+assert.equal(parseAgyReuseWindow(profile), 3_600_000);
+assert.throws(() => parseAgyReuseWindow("## Session reuse windows\n- codex lane: 1 hour"), /agy lane/);
+assert.equal(validateRoute("advisor", "mainstay", gemini, undefined, tables, "agy").valid, true);
+assert.equal(validateRoute("advisor", "mainstay", gemini, undefined, tables).valid, false);
+assert.equal(validateRoute("advisor", "mainstay", gpt, undefined, tables, "agy").valid, false);
+assert.equal(validateRoute("advisor", "mainstay", gpt, undefined, tables).valid, true);
+assert.equal(validateRoute("advisor", "mainstay", "fable-5-2[low]", undefined, tables).valid, false);
+assert.equal(validateRoute("advisor", "mainstay", gemini, undefined, tables, "unknown").valid, false);
+tables.claude_code.worker.mainstay.push(gemini);
+assert.equal(validateRoute("worker", "mainstay", gemini, undefined, tables, "agy").valid, false);
+const crux = "gemini-4-neon[xhigh]";
+assert.equal(validateRoute("advisor", "crux", crux, undefined, tables, "agy").valid, false);
+assert.equal(validateRoute("advisor", "crux", crux, {kind: "failure", ref: "prior result"}, tables, "agy").valid, false);
+assert.equal(validateRoute("advisor", "crux", crux, {kind: "low-confidence", ref: "plan"}, tables, "agy").valid, true);
+""", "agy-route-test", JS, DEFAULT_PROFILE],
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 def main():
     path = profile_arg()
     py_table, py_error = capture(lambda: parse_python(path))
@@ -214,6 +238,7 @@ def main():
     add_cells(checks, "python claude_code", py_table, py_error, "claude_code", CLAUDE_CODE)
     add_cells(checks, "js claude_code", js_table, js_error, "claude_code", CLAUDE_CODE)
     checks.append(("%d: codex window forms and section" % (len(checks) + 1), assert_reuse_windows))
+    checks.append(("%d: agy window, lane families and advisor basis" % (len(checks) + 1), assert_agy_routes))
 
     passed = 0
     failed = 0

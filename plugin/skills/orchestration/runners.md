@@ -17,14 +17,14 @@ Write the five-part spec as JSON to `.fable-advisor/pending/<slug>.json` in the 
   "objective": "…", "files": ["…"], "interfaces": "…", "constraints": "…",
   "verification": ["…shell command…"],
   "role": "worker", "tier": "crux", "basis": {"kind": "key-difficulty", "ref": "…"},
-  "model": "gpt-6.2-astra", "effort": "medium", "service_tier": "fast", "idle_timeout_sec": 600
+  "model": "gpt-6.3-astra", "effort": "high", "service_tier": "fast", "idle_timeout_sec": 600
 }
 ```
 
 The route keys are required (`basis` is optional at `mainstay`). The runner checks them, with the effective dial, against the Claude Code table's cell for that role and tier, and rejects a failing spec as `spec_invalid` before the CLI starts; `reason` states the fix. The other keys are optional and fail-loud: an out-of-range value or an unknown key is `spec_invalid`, never silently coerced.
 
-- `model` — `gpt-6.2-astra` (default) or `gpt-6.2-sol`, or one of the older `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`.
-- `effort` — `model_reasoning_effort`. When omitted, the runner submits its own default (`medium` for `gpt-6.2-astra` and `gpt-6-astra`, `high` for the others); which dial a task gets is the fill table's call.
+- `model` — `gpt-6.3-astra` (default), or one of the older `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`; the route check reads an older model as `gpt-6.3-astra`.
+- `effort` — `model_reasoning_effort`. When omitted, the runner submits its own default (`medium` for `gpt-6.3-astra`, `gpt-6.2-astra` and `gpt-6-astra`, `high` for the others); which dial a task gets is the fill table's call.
 - `title` — optional; the session name the CLI's session list shows after the runner's `[车道] ` marker, the slug (the spec file's basename) when omitted. The user is its reader: one noun phrase in the user's language describing the session goal, such as "Token renewal API"; every other detail goes in the five parts. The runner rejects a title with digits, punctuation or symbols, or longer than 6 words (12 non-space characters when it holds CJK), with the fix in `reason`.
 - `service_tier` — omit for Codex's own default; `"fast"` is Codex's speed mode: about 1.5× faster at about 2.5× the ChatGPT credit consumption, with no loss of intelligence. It does not apply on API-key billing.
 - `profile` — set only when the user explicitly asks for a Codex profile; the runner passes `--profile <name>` on fresh and resumed runs alike.
@@ -89,6 +89,12 @@ The runner rejects a resume past the codex lane's reuse window (the routing prof
 ## Report mode
 
 `mode: "report"` dispatches the advisor role to the GPT family without expecting a diff; the runner rejects any other role. The CLI runs with a read-only tool set and the report preamble; `files` is the read scope and `verification` may be empty. The receipt adds `mode` and `report`, the lane's answer. A report-mode run is never `complete` when it dirtied a clean tree (`unexpected_diff`) or returned an empty answer (`empty_report`). The pending spec, receipt gate, waiting and `resume_session_id` work as in implement mode.
+
+The ledger entry of an advisor report records the first verdict word (`ACCEPT-WITH-REWORK`, `REJECT` or `ACCEPT`) and the numbers of `blocking` and `suggestion` findings. A finding counts by its own label (`blocking` or `suggestion`, or a bold or bracketed label starting with 阻断 or 建议) or, without one, by the group heading above it; a heading names one of the two words, or starts with 阻断 or 建议. Label each finding to keep the counts exact.
+
+## The agy runner
+
+`run-agy.mjs` runs Gemini through `agy` in read-only `advisor` report mode in the `--cwd` workspace and detects writes from its tool events. It shares spec checks, the running marker, the failure cooldown and the ledger code with this runner through `runner-common.mjs`. Read [agy-lane.md](agy-lane.md) before its first run.
 
 ## The batch scheduler
 

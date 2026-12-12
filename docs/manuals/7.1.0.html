@@ -1,0 +1,1747 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fable-advisor 7.1.0 版本说明书</title>
+<style>
+:root {
+  --bg: #f4f6f8; --paper: #ffffff; --ink: #1c2430; --ink2: #475264; --muted: #6a7584;
+  --line: #dde2e8; --line2: #c6ced8; --code: #eef1f5; --stripe: #f8f9fb;
+  --accent: #2b67d1; --accent-bg: #e7effc;
+  --claude: #a9532f; --claude-bg: #fbece4; --gpt: #11705f; --gpt-bg: #e0f2ec;
+  --ex: #2b67d1; --ex-bg: #e7effc; --wk: #2a7a4b; --wk-bg: #e3f3e9; --ad: #7046b8; --ad-bg: #efe8fa;
+  --hook: #8a6510; --hook-bg: #fbf3df; --blk: #b83226; --blk-bg: #fbe8e5; --sug: #586a80; --sug-bg: #eaeff5;
+  --ok: #2a7a4b; --ok-bg: #e3f3e9; --wire: #8d99a8;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  color-scheme: light dark;
+  scroll-behavior: smooth; scroll-padding-top: 20px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11151b; --paper: #191f27; --ink: #e3e7ed; --ink2: #b6bfcb; --muted: #8893a2;
+    --line: #2b3440; --line2: #3b4654; --code: #232b36; --stripe: #1c232c;
+    --accent: #7fa8f2; --accent-bg: #1d2a40;
+    --claude: #e59b78; --claude-bg: #37261e; --gpt: #5fcab0; --gpt-bg: #15312a;
+    --ex: #7fa8f2; --ex-bg: #1d2a40; --wk: #6cc792; --wk-bg: #17301f; --ad: #b79af0; --ad-bg: #2a2240;
+    --hook: #e2bd62; --hook-bg: #322a14; --blk: #f08a7d; --blk-bg: #3a1f1c; --sug: #9fb0c4; --sug-bg: #232b36;
+    --ok: #6cc792; --ok-bg: #17301f; --wire: #66727f;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+a { color: var(--accent); text-underline-offset: 3px; }
+code, .mono { font-family: var(--mono); font-size: .86em; }
+code { background: var(--code); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* 布局 */
+.side { position: fixed; inset: 0 auto 0 0; width: 224px; padding: 22px 14px 18px 18px; border-right: 1px solid var(--line); background: var(--paper); overflow-y: auto; scrollbar-width: thin; z-index: 5; }
+.side .brand { font-weight: 700; font-size: 16px; color: var(--ink); text-decoration: none; display: block; }
+.side .ver { display: inline-block; margin: 6px 0 14px; font: 600 12px var(--mono); color: var(--accent); background: var(--accent-bg); padding: 1px 8px; border-radius: 999px; }
+.side nav a { display: flex; gap: 8px; padding: 3px 8px; border-radius: 6px; color: var(--ink2); text-decoration: none; font-size: 13px; line-height: 1.45; }
+.side nav a span { color: var(--muted); font: 11px/1.9 var(--mono); min-width: 16px; }
+.side nav a:hover { background: var(--stripe); color: var(--ink); }
+.side nav a[aria-current] { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+.side .grp { margin: 14px 0 4px 8px; font-size: 11px; letter-spacing: .12em; color: var(--muted); }
+main { margin-left: 224px; padding: 28px 36px 80px; max-width: 1320px; }
+@media (max-width: 1000px) {
+  .side { position: static; width: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  .side nav { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  main { margin-left: 0; padding: 20px 16px 60px; }
+}
+
+/* 版头 */
+.hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: 24px; align-items: start; padding: 8px 0 8px; }
+.hero h1 { margin: 0; font-size: 30px; letter-spacing: -.5px; line-height: 1.25; }
+.hero h1 small { display: block; font-size: 17px; font-weight: 500; color: var(--ink2); letter-spacing: 0; margin-top: 6px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.tldr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tldr a { display: block; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; color: var(--ink); text-decoration: none; }
+.tldr a:hover { border-color: var(--accent); }
+.tldr b { display: block; font-size: 13.5px; }
+.tldr small { color: var(--muted); font-size: 12px; line-height: 1.45; display: block; }
+@media (max-width: 1000px) { .hero { grid-template-columns: 1fr; } }
+
+/* 分部与节 */
+.part { display: flex; align-items: baseline; gap: 12px; margin: 46px 0 6px; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
+.part b { font: 700 13px var(--mono); color: var(--paper); background: var(--ink); padding: 2px 8px; border-radius: 4px; }
+.part h2 { margin: 0; font-size: 22px; }
+.part p { margin: 0 0 0 auto; color: var(--muted); font-size: 13px; }
+.sec { margin: 38px 0 0; }
+.sec > h2 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 2px; font-size: 19px; }
+.sec > h2 .no { font: 600 12px var(--mono); color: var(--accent); border: 1px solid var(--line2); border-radius: 5px; padding: 0 6px; }
+.lede { margin: 0 0 12px; color: var(--ink2); }
+h3 { font-size: 14.5px; margin: 0 0 8px; }
+h3 .tag { font-weight: 500; }
+
+/* 通用组件 */
+.panel { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.panel + .panel, .grid + .panel, .panel + .grid, .grid + .grid { margin-top: 12px; }
+.grid { display: grid; gap: 12px; }
+.grid > .panel, .lim > .panel, .files > .panel { margin-top: 0; }
+.g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.g5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.span2 { grid-column: span 2; }
+@media (max-width: 1100px) { .g4, .g5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .g2, .g3, .g4, .g5 { grid-template-columns: 1fr; } .span2 { grid-column: auto; } }
+.cap { color: var(--muted); font-size: 12.5px; margin: 8px 0 0; }
+.small { font-size: 12.5px; color: var(--ink2); }
+ul.tight { margin: 4px 0 0; padding-left: 18px; }
+ul.tight li { margin: 2px 0; }
+ul.plain { list-style: none; margin: 0; padding: 0; }
+ul.plain li { padding: 4px 0; border-top: 1px dashed var(--line); }
+ul.plain li:first-child { border-top: 0; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 13px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; }
+
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-radius: 999px; font-size: 12px; line-height: 20px; border: 1px solid var(--line2); background: var(--paper); color: var(--ink2); white-space: nowrap; vertical-align: 1px; }
+.chip.mono { font-family: var(--mono); font-size: 11.5px; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.c-claude { color: var(--claude); background: var(--claude-bg); border-color: transparent; }
+.c-gpt { color: var(--gpt); background: var(--gpt-bg); border-color: transparent; }
+.c-ex { color: var(--ex); background: var(--ex-bg); border-color: transparent; }
+.c-wk { color: var(--wk); background: var(--wk-bg); border-color: transparent; }
+.c-ad { color: var(--ad); background: var(--ad-bg); border-color: transparent; }
+.c-hook { color: var(--hook); background: var(--hook-bg); border-color: transparent; }
+.c-blk { color: var(--blk); background: var(--blk-bg); border-color: transparent; }
+.c-sug { color: var(--sug); background: var(--sug-bg); border-color: transparent; }
+.c-ok { color: var(--ok); background: var(--ok-bg); border-color: transparent; }
+.c-acc { color: var(--accent); background: var(--accent-bg); border-color: transparent; }
+.dial { font-family: var(--mono); font-size: 11.5px; padding: 1px 6px; border-radius: 5px; white-space: nowrap; display: inline-block; line-height: 18px; }
+.dial.claude { color: var(--claude); background: var(--claude-bg); }
+.dial.gpt { color: var(--gpt); background: var(--gpt-bg); }
+.dial em { font-style: normal; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.sep { color: var(--muted); padding: 0 3px; }
+.arrow { color: var(--muted); padding: 0 4px; }
+
+table.mx { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.mx th, table.mx td { border: 1px solid var(--line); padding: 6px 8px; vertical-align: top; text-align: left; }
+table.mx thead th { background: var(--stripe); font-weight: 600; color: var(--ink2); font-size: 12.5px; }
+table.mx tbody th { background: var(--stripe); font-weight: 600; min-width: 64px; }
+table.mx td.c { text-align: center; }
+table.mx.keys th { white-space: nowrap; }
+.tw { overflow-x: auto; }
+
+.rule { display: grid; grid-template-columns: 26px 1fr; gap: 2px 8px; padding: 6px 0; border-top: 1px dashed var(--line); }
+.rule:first-child { border-top: 0; }
+.rule > i { font: 600 11px/20px var(--mono); font-style: normal; color: var(--accent); background: var(--accent-bg); border-radius: 5px; text-align: center; height: 20px; }
+.rule b { font-size: 13px; }
+.rule p { margin: 0; grid-column: 2; font-size: 12.5px; color: var(--ink2); }
+
+.quote { border-left: 3px solid var(--accent); padding: 4px 10px; background: var(--accent-bg); border-radius: 0 6px 6px 0; font-weight: 600; }
+.line { font-family: var(--mono); font-size: 12.5px; background: var(--code); border-radius: 6px; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.anat { display: flex; flex-wrap: wrap; gap: 0; font-family: var(--mono); font-size: 13px; }
+.anat > span { display: inline-flex; flex-direction: column; padding: 6px 8px 4px; border-bottom: 3px solid var(--line2); }
+.anat > span small { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 11.5px; color: var(--muted); margin-top: 4px; white-space: normal; max-width: 210px; line-height: 1.4; }
+.anat .a1 { border-color: var(--ink2); } .anat .a2 { border-color: var(--ex); } .anat .a3 { border-color: var(--wk); }
+.anat .a4 { border-color: var(--claude); } .anat .a5 { border-color: var(--ad); } .anat .a6 { border-color: var(--hook); }
+
+.steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; }
+.steps > div { position: relative; padding: 9px 12px 9px 14px; background: var(--paper); border: 1px solid var(--line); margin-right: 14px; border-radius: 8px; font-size: 12.5px; color: var(--ink2); }
+.steps > div::after { content: "→"; position: absolute; right: -14px; top: 50%; transform: translateY(-50%); width: 14px; text-align: center; color: var(--muted); }
+.steps > div:last-child { margin-right: 0; }
+.steps > div:last-child::after { content: none; }
+.steps b { display: block; color: var(--ink); font-size: 13px; }
+@media (max-width: 900px) { .steps { grid-auto-flow: row; } .steps > div { margin: 0 0 10px; } .steps > div::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -15px; transform: none; } }
+
+.bar { display: grid; grid-template-columns: 170px 1fr 120px; align-items: center; gap: 10px; font-size: 12.5px; margin: 5px 0; }
+.bar .track { height: 14px; background: var(--stripe); border: 1px solid var(--line); border-radius: 4px; position: relative; overflow: hidden; }
+.bar .fill { position: absolute; inset: 0 auto 0 0; background: var(--accent); opacity: .75; }
+.bar .old { position: absolute; top: -1px; bottom: -1px; border-right: 2px dashed var(--blk); }
+
+.badge { font: 600 10.5px/16px var(--mono); padding: 0 5px; border-radius: 4px; display: inline-block; min-width: 16px; text-align: center; }
+.b-A { color: var(--ok); background: var(--ok-bg); } .b-M { color: var(--accent); background: var(--accent-bg); } .b-D { color: var(--blk); background: var(--blk-bg); }
+.files { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.files .panel { padding: 10px 12px; }
+.files li { font: 12px/1.7 var(--mono); list-style: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.files ul { margin: 6px 0 0; padding: 0; }
+
+.ba { display: grid; grid-template-columns: 150px 1fr 24px 1fr; gap: 0; font-size: 13px; }
+.ba > div { padding: 7px 10px; border-top: 1px solid var(--line); }
+.ba .h { font-weight: 600; color: var(--ink2); background: var(--stripe); }
+.ba .k { font-weight: 600; }
+.ba .o { color: var(--muted); }
+.ba .x { color: var(--muted); text-align: center; padding-left: 0; padding-right: 0; }
+.ba .n { color: var(--ink); }
+@media (max-width: 760px) { .ba { grid-template-columns: 1fr; } .ba .x { display: none; } .ba .h:not(:first-child) { display: none; } }
+
+.lim { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.lim .panel { padding: 10px 12px; }
+.lim b { font-size: 13px; display: block; }
+.lim p { margin: 4px 0 0; font-size: 12.5px; color: var(--ink2); }
+.lim p.fix { color: var(--ok); }
+.lim p.fix::before { content: "处理："; font-weight: 600; }
+
+/* 流程图：节点用 HTML 网格摆放，连线由脚本按节点位置画 */
+.fw { overflow-x: auto; padding-bottom: 4px; }
+.flow { position: relative; display: grid; gap: 22px 30px; padding: 6px 2px 10px; min-width: var(--minw, 0); align-items: center; }
+.flow > svg.wires { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; z-index: 1; }
+.flow .lane-h { align-self: end; font-size: 12px; font-weight: 700; color: var(--ink2); text-align: center; padding-bottom: 6px; border-bottom: 2px solid var(--line2); z-index: 2; }
+.flow .lane-bg { align-self: stretch; margin: -6px -15px; border-left: 1px dashed var(--line2); z-index: 0; }
+.flow .lane-bg.first { border-left: 0; }
+.node { position: relative; z-index: 2; background: var(--paper); border: 1px solid var(--line2); border-radius: 8px; padding: 7px 10px; text-align: center; font-size: 12.5px; line-height: 1.45; color: var(--ink2); }
+.node b { display: block; color: var(--ink); font-size: 13px; }
+.node .mono, .node code { font-size: 11px; }
+.node.user { background: var(--accent-bg); border: 2px solid var(--accent); }
+.node.hook { background: var(--hook-bg); border-color: var(--hook); }
+.node.ex { background: var(--ex-bg); border-color: var(--ex); }
+.node.wk { background: var(--wk-bg); border-color: var(--wk); }
+.node.ad { background: var(--ad-bg); border-color: var(--ad); }
+.node.gpt { background: var(--gpt-bg); border-color: var(--gpt); }
+.node.claude { background: var(--claude-bg); border-color: var(--claude); }
+.node.blk { background: var(--blk-bg); border-color: var(--blk); }
+.node.ok { background: var(--ok-bg); border-color: var(--ok); }
+.node.dash { border-style: dashed; }
+.node.left { text-align: left; }
+.node.q { border-radius: 18px; }
+.wl { position: absolute; z-index: 3; font-size: 11.5px; line-height: 1.35; color: var(--ink2); background: var(--paper); padding: 0 4px; border-radius: 3px; white-space: nowrap; pointer-events: none; }
+.wl.warn { color: var(--blk); } .wl.ok { color: var(--ok); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.legend i { display: inline-block; width: 22px; height: 0; border-top: 2px solid var(--wire); vertical-align: middle; margin-right: 4px; }
+.legend i.d { border-top-style: dashed; }
+.legend i.w { border-top-color: var(--blk); border-top-style: dashed; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid; vertical-align: -1px; margin-right: 4px; }
+
+footer { margin-top: 60px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+@media print { .side { display: none; } main { margin: 0; max-width: none; } .fw { overflow: visible; } }
+
+/* Gemini 家族与来源锚点 */
+:root { --gem: #1d6a99; --gem-bg: #e1eff8; }
+@media (prefers-color-scheme: dark) { :root { --gem: #72b8e3; --gem-bg: #15303f; } }
+.c-gem { color: var(--gem); background: var(--gem-bg); border-color: transparent; }
+.dial.gem { color: var(--gem); background: var(--gem-bg); }
+.node.gem { background: var(--gem-bg); border-color: var(--gem); }
+code.src, .node code.src { font: 10.5px/1.5 var(--mono); color: var(--muted); background: transparent; border: 1px dashed var(--line2); border-radius: 4px; padding: 0 4px; margin-left: 3px; white-space: normal; overflow-wrap: anywhere; vertical-align: 1px; }
+.mx.nw th, .mx.nw td { white-space: nowrap; } .mx.nw td:last-child { white-space: normal; min-width: 260px; }
+@media (max-width: 760px) { .bar { grid-template-columns: 1fr auto; row-gap: 4px; } .bar .track { grid-column: 1 / -1; grid-row: 2; } }
+.node code.src { display: inline-block; margin-top: 3px; }
+.stage { font: 700 11px var(--mono); color: var(--paper); background: var(--ink2); border-radius: 4px; padding: 0 6px; margin-right: 4px; }
+pre.line { margin: 0; }
+@media print { @page { margin: 12mm; } }
+</style>
+</head>
+<body>
+<aside class="side" aria-label="章节目录">
+  <a class="brand" href="#top">fable-advisor</a>
+  <span class="ver">v7.1.0 · 说明书</span>
+  <nav>
+    <div class="grp">第一部分 · 本版行为</div>
+    <a href="#s-swim"><span>01</span>四阶段泳道</a>
+    <a href="#s-flow"><span>02</span>一个单元的完整路径</a>
+    <a href="#s-plan"><span>03</span>需求分级与方案拍板</a>
+    <a href="#s-card"><span>04</span>判断卡与决策类型门</a>
+    <a href="#s-declare"><span>05</span>声明与委派边界</a>
+    <a href="#s-route"><span>06</span>角色、档位与路由档案</a>
+    <a href="#s-lanes"><span>07</span>四条车道</a>
+    <a href="#s-verify"><span>08</span>契约、升级梯与验收</a>
+    <a href="#s-core"><span>09</span>共用内核</a>
+    <a href="#s-codex"><span>10</span>codex 运行器</a>
+    <a href="#s-agy"><span>11</span>agy 运行器</a>
+    <a href="#s-dispatch"><span>12</span>场景派发</a>
+    <a href="#s-gates"><span>13</span>钩子接线</a>
+    <a href="#s-edit"><span>14</span>首次写入关口与方案格式检查</a>
+    <a href="#s-telemetry"><span>15</span>回执、台账与复盘</a>
+    <a href="#s-limits"><span>16</span>测试与已知限制</a>
+    <div class="grp">第二部分 · 相对 7.0.0</div>
+    <a href="#c-map"><span>17</span>行为对照</a>
+    <a href="#c-why"><span>18</span>7.0.0 发布后的发现</a>
+    <a href="#c-cast"><span>19</span>从 agent-cast 吸收的内容</a>
+    <a href="#c-adr"><span>20</span>决策与工单</a>
+    <a href="#c-budget"><span>21</span>字符预算</a>
+    <a href="#c-files"><span>22</span>文件变化</a>
+    <a href="#c-not"><span>23</span>没有做的事</a>
+    <a href="#c-upgrade"><span>24</span>升级步骤</a>
+  </nav>
+</aside>
+
+<main id="top">
+<header class="hero">
+  <div>
+    <h1>fable-advisor 7.1.0<small>先拍板分工，再动交付物。</small></h1>
+    <div class="meta">
+      <span class="chip">2026-12-12</span>
+      <span class="chip">上一版 7.0.0</span>
+      <span class="chip c-acc">次版本</span>
+      <span class="chip">宿主：Claude Code 与其他宿主</span>
+      <span class="chip">车道：codex · claude · agy · 交接</span>
+    </div>
+    <p class="cap">第一部分是 7.1.0 的完整行为，第二部分是相对 7.0.0 的全部变化。图是主体，文字只做注解；页面离线可读，不加载任何外部资源。</p>
+    <p class="cap">每条行为陈述后的虚线框是来源锚点 <code class="src">文件:行</code>。文件名指仓库里唯一的同名文件：运行时文档在 <code>plugin/skills/orchestration/</code>，钩子在 <code>plugin/hooks/</code>，运行器在 <code>plugin/scripts/</code>，场景模板写作 <code>scenes/&lt;名&gt;.md</code>，测试写作 <code>tests/…</code>；<code>audit-telemetry.py</code> 在仓库的 <code>scripts/</code>。行号按 2026-12-12 的工作树。</p>
+  </div>
+  <div class="tldr">
+    <a href="#s-swim"><b>四阶段泳道</b><small>理解与澄清、分级与拍板、按分工执行、验收收尾。</small></a>
+    <a href="#s-plan"><b>方案拍板</b><small>新功能、跨模块、派 GPT 车道的工作，先交带 <code>Unit:</code> 分工表的方案。</small></a>
+    <a href="#s-plan"><b>盲双轨</b><small>复杂方案先让 Gemini 盲出一份，核验后按四栏合并。</small></a>
+    <a href="#s-agy"><b>只读 agy 车道</b><small>Gemini 只做方案与文案顾问，运行器按工具事件判写入。</small></a>
+    <a href="#s-dispatch"><b>一条命令派发</b><small><code>dispatch.mjs</code> 读场景模板，写规格，调运行器。</small></a>
+    <a href="#s-edit"><b>首次写入关口</b><small>范围内没有编程判断行也没有获批方案时，每条用户消息拒绝第一次写入。</small></a>
+  </div>
+</header>
+
+<div class="part"><b>01</b><h2>本版完整行为</h2><p>按当前工作树的 <code>plugin/</code> 写成</p></div>
+
+<section class="sec" id="s-swim">
+  <h2><span class="no">01</span>四阶段泳道</h2>
+  <p class="lede">主会话按四个阶段运转：理解与澄清，分级与拍板，按分工执行，验收收尾。拍板是显式的流程关口；小改跳过它。 <code class="src">ADR 0045 决策 1</code></p>
+  <div class="panel fw">
+    <div class="flow" style="--minw:1100px; grid-template-columns: 92px 1fr 1fr 1fr 1fr 1fr; grid-template-rows: auto repeat(9, auto);"
+      data-edges="
+        u1>m1:h|^需求;
+        h1>m1:h|^判断卡;
+        m1>m2:v;
+        m2>a1:h||dash;
+        a1>m3:vh@.5,.25|>回执 spec_hash|dash;
+        m2>m3:v@.75,.5;
+        m3>h2:hv@.75|_宿主计划模式|dash;
+        m3>u2:hv@.5|^方案与分工表;
+        m2>m4:l20@.5,.3|>小改：写判断行直接做|dash;
+        u2>m4:vh@.5,.5|>批准;
+        m4>h3:h@.3,.5|^第一次写交付物|dash;
+        m4>a2:hv@.62|^文案初稿|dash;
+        m4>c1:hv@.9|_独立后端单元;
+        c1>m5:vh@.5,.3|^回执;
+        m5>c2:hv@.7|_正确性关键;
+        c2>m6:vh@.5,.5|>裁决;
+        m6>u3:h||dash warn">
+      <div class="lane-h" style="grid-area:1/1">用户</div>
+      <div class="lane-h" style="grid-area:1/2/2/4">主代理</div>
+      <div class="lane-h" style="grid-area:1/4">agy 车道 · Gemini</div>
+      <div class="lane-h" style="grid-area:1/5">codex 车道 · GPT</div>
+      <div class="lane-h" style="grid-area:1/6">插件钩子</div>
+      <div class="lane-bg first" style="grid-area:1/1/11/2"></div>
+      <div class="lane-bg" style="grid-area:1/2/11/4"></div>
+      <div class="lane-bg" style="grid-area:1/4/11/5"></div>
+      <div class="lane-bg" style="grid-area:1/5/11/6"></div>
+      <div class="lane-bg" style="grid-area:1/6/11/7; margin-right:0"></div>
+
+      <div class="node user" data-k="u1" style="grid-area:2/1"><b>提需求</b></div>
+      <div class="node" data-k="m1" style="grid-area:2/2/3/4"><b><span class="stage">1</span>理解、查码、澄清</b>读代码，用提问收敛歧义；宽读取派 <code>mainstay</code> 档 <code>explorer</code>；不改交付物<br><code class="src">ADR 0045 决策 1</code><code class="src">delegation-card.md:8</code></div>
+      <div class="node hook" data-k="h1" style="grid-area:2/6"><b>SessionStart</b>注入判断卡<br><code class="src">session-start.py:103-111</code></div>
+      <div class="node" data-k="m2" style="grid-area:3/2/4/4"><b><span class="stage">2</span>分级</b>小改 · 方案 · 复杂方案（第 03 节）<br><code class="src">plan-gate.md:7-9</code></div>
+      <div class="node gem" data-k="a1" style="grid-area:3/4"><b>盲双轨的 Gemini 一方</b>只在复杂方案；<code>--scene plan</code>，只读<br><code class="src">plan-gate.md:21</code></div>
+      <div class="node" data-k="m3" style="grid-area:4/3"><b>方案 + <code>Unit:</code> 分工表</b>复杂方案另有四栏合并与 <code>Gemini: &lt;spec_hash&gt;</code><br><code class="src">plan-gate.md:15-17</code></div>
+      <div class="node user" data-k="u2" style="grid-area:5/1"><b>拍板</b>批准后才改交付物<br><code class="src">plan-gate.md:3</code></div>
+      <div class="node hook dash" data-k="h2" style="grid-area:5/6"><b>plan-gate.py</b><code>ExitPlanMode</code> 时查方案格式<br><code class="src">hooks.json:63</code></div>
+      <div class="node" data-k="m4" style="grid-area:6/2/7/4"><b><span class="stage">3</span>按分工执行</b>主代理做前端、页面耦合界面、几十行小改与无源工作的立源落盘；范围扩张改变分工时重判并重新拍板<br><code class="src">delegation-card.md:7-9</code><code class="src">plan-gate.md:11</code></div>
+      <div class="node hook dash" data-k="h3" style="grid-area:6/6"><b>edit-gate.py</b>首次写入关口（第 14 节）<br><code class="src">hooks.json:52</code></div>
+      <div class="node gem dash" data-k="a2" style="grid-area:7/4"><b>文案与交互顾问</b><code>--scene ui-copy</code>，只读<br><code class="src">plan-gate.md:28</code></div>
+      <div class="node gpt" data-k="c1" style="grid-area:7/5"><b><code>worker</code></b><code>--scene work</code>，运行器跑验证并写回执<br><code class="src">plan-gate.md:45</code></div>
+      <div class="node" data-k="m5" style="grid-area:8/2/9/4"><b><span class="stage">4</span>验收</b>第 1 层：对照契约读回执与限定路径差异；不重跑已通过的检查<br><code class="src">SKILL.md:167</code><code class="src">scenes/work.md:10</code></div>
+      <div class="node gpt" data-k="c2" style="grid-area:9/5"><b>插件 <code>advisor</code></b>第 3 层验收，<code>--scene review</code>，自动附差异<br><code class="src">plan-gate.md:34</code></div>
+      <div class="node ok" data-k="m6" style="grid-area:10/2/11/4"><b>按两级处理发现，宽检查各跑一次</b><code>blocking</code> 开返工票；<code>suggestion</code> 记下或另开单元；两轮后仍有阻断交用户裁决<br><code class="src">SKILL.md:171-175</code></div>
+      <div class="node user" data-k="u3" style="grid-area:10/1"><b>裁决</b>接受、续修或改方案；提交与发布要当次授权<br><code class="src">SKILL.md:173</code></div>
+    </div>
+    <div class="legend">
+      <span><i></i>主路径</span><span><i class="d"></i>按条件发生</span><span><i class="w"></i>交回用户</span>
+      <span><span class="sw" style="background:var(--hook-bg);border-color:var(--hook)"></span>插件钩子</span>
+      <span><span class="sw" style="background:var(--gem-bg);border-color:var(--gem)"></span>Gemini 家族</span>
+      <span><span class="sw" style="background:var(--gpt-bg);border-color:var(--gpt)"></span>GPT 家族</span>
+    </div>
+    <p class="cap">泳道是默认分工：独立后端走 <code>codex</code> 车道，界面与小改归主代理，Gemini 只出方案与文案意见。合并请求到上线的流程不在插件范围内。 <code class="src">ADR 0045 决策 1</code><code class="src">agy-lane.md:3</code></p>
+  </div>
+</section>
+
+<section class="sec" id="s-flow">
+  <h2><span class="no">02</span>一个工作单元的完整路径</h2>
+  <p class="lede">每个单元先写判断行，再分两条路：主代理自己做，或派一个角色。两条路在验收处汇合；正确性关键的改动都过第 3 层。 <code class="src">delegation-card.md:13</code><code class="src">SKILL.md:16</code></p>
+  <div class="grid g2">
+    <div class="panel fw">
+      <h3><code>who=self</code>：自己做</h3>
+      <div class="flow" style="--minw:470px; grid-template-columns: 1.2fr 1fr; column-gap: 46px; padding-left: 40px;"
+        data-edges="
+          a1>a2:v;
+          a2>h1:h;
+          h1>a3:vh@.5,.5|>放行，或拒一次;
+          a3>a4:v;
+          a4>a5:v|>是;
+          a5>v1:h;
+          v1>a6:vh@.5,.5|>回执;
+          a4>a6:l14@.5,.5|<否|dash">
+        <div class="node" data-k="a1" style="grid-area:1/1"><b>判断行</b><code>Unit: … who=self basis=…</code>，<code>basis</code> 写编程意图<br><code class="src">delegation-card.md:13</code></div>
+        <div class="node" data-k="a2" style="grid-area:2/1"><b>第一次写交付物</b><code>Edit</code> · <code>Write</code> · <code>MultiEdit</code> · <code>NotebookEdit</code><br><code class="src">edit-gate.py:18-21</code></div>
+        <div class="node hook" data-k="h1" style="grid-area:2/2"><b>首次写入关口</b>范围内有编程判断行或获批方案就放行，否则每条用户消息拒一次<br><code class="src">edit-gate.py:187-193</code></div>
+        <div class="node" data-k="a3" style="grid-area:3/1"><b>改文件，跑本单元的检查</b>不写契约，不经路由门<br><code class="src">SKILL.md:16</code></div>
+        <div class="node q" data-k="a4" style="grid-area:4/1"><b>正确性关键？</b></div>
+        <div class="node" data-k="a5" style="grid-area:5/1"><b>第 3 层验收</b>差异加本单元的验证输出<br><code class="src">SKILL.md:169</code></div>
+        <div class="node ad" data-k="v1" style="grid-area:5/2"><b>插件 <code>advisor</code></b><code>--scene review</code>；上下文干净，跨厂商优先<br><code class="src">delegation-card.md:29</code></div>
+        <div class="node ok" data-k="a6" style="grid-area:6/1"><b>单元结束</b>发现按两级处理<br><code class="src">SKILL.md:171</code></div>
+      </div>
+    </div>
+    <div class="panel fw">
+      <h3><code>who=explorer|worker|advisor</code>：派发</h3>
+      <div class="flow" style="--minw:520px; grid-template-columns: 1.1fr 1fr 1fr; column-gap: 34px;"
+        data-edges="
+          b1>b2:v;
+          b2>g1:h;
+          g1>s1:h;
+          b2>b3:v|>运行器;
+          b3>g2:h|^Bash;
+          g2>r1:h;
+          r1>r2:v;
+          r2>b4:hv@.5|_回执;
+          b4>b5:v;
+          g3>b4:h|^Stop|dash warn">
+        <div class="node" data-k="b1" style="grid-area:1/1"><b>判断行 + 交付契约</b>五部分；claude 车道的提示词第一行是路由行，codex 与 agy 运行器的提示词第一行是 <code>[车道] &lt;标题或 slug&gt;</code><br><code class="src">SKILL.md:81</code><code class="src">lanes-claude-code.md:15</code><code class="src">run-codex.mjs:749</code><code class="src">run-agy.mjs:141</code><code class="src">SKILL.md:117-123</code></div>
+        <div class="node q" data-k="b2" style="grid-area:2/1"><b>哪条车道？</b></div>
+        <div class="node hook" data-k="g1" style="grid-area:2/2"><b>claude 车道 · 路由门</b><code>Agent</code> · <code>SendMessage</code><br><code class="src">hooks.json:30</code></div>
+        <div class="node claude" data-k="s1" style="grid-area:2/3"><b>角色池子代理</b><code>SubagentStart</code> 注入前言；报告直接交回主代理<br><code class="src">subagent-start.py:13-18</code></div>
+        <div class="node" data-k="b3" style="grid-area:3/1"><b>后台 Bash</b><code>dispatch.mjs</code>，或手写规格跑运行器<br><code class="src">plan-gate.md:42</code></div>
+        <div class="node hook" data-k="g2" style="grid-area:3/2"><b>路由门 <code>Bash</code> 条目</b>拒绝运行器加轮询<br><code class="src">route-gate.py:825-845</code></div>
+        <div class="node gpt" data-k="r1" style="grid-area:3/3"><b>run-codex · run-agy</b>校验规格与路由，启动 CLI<br><code class="src">run-codex.mjs:696-697</code><code class="src">run-agy.mjs:90-101</code></div>
+        <div class="node gpt" data-k="r2" style="grid-area:4/3"><b>回执</b><code>receipts/&lt;spec_hash&gt;.json</code><br><code class="src">runner-common.mjs:326-345</code></div>
+        <div class="node" data-k="b4" style="grid-area:5/1"><b>第 1 层验收</b>主张、检查证据、限定路径差异<br><code class="src">SKILL.md:167</code></div>
+        <div class="node hook dash" data-k="g3" style="grid-area:5/2"><b>回执门</b>缺 <code>complete</code> 回执且无新鲜标记时挡下结束；<code>stop_hook_active</code> 为真时放行<br><code class="src">receipt-gate.py:1-11</code><code class="src">receipt-gate.py:72-75</code></div>
+        <div class="node ok" data-k="b5" style="grid-area:6/1"><b>正确性关键或同家族差异</b>再过第 3 层<br><code class="src">SKILL.md:169</code></div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">首次写入关口不管子代理的写入：钩子负载带 <code>agent_id</code> 时直接放行。 <code class="src">edit-gate.py:249-251</code></p>
+</section>
+
+<section class="sec" id="s-plan">
+  <h2><span class="no">03</span>需求分级与方案拍板</h2>
+  <p class="lede">判断卡把三类工作送进拍板关口：新功能、跨两个以上模块的改动、要派 GPT 车道的工作。主代理先交方案，停下，用户批准后才改交付物。 <code class="src">delegation-card.md:15</code><code class="src">plan-gate.md:3</code></p>
+  <div class="grid g2">
+    <div class="panel fw">
+      <h3>三档分级</h3>
+      <div class="flow" style="--minw:470px; grid-template-columns: 1.2fr 1fr; column-gap: 46px;"
+        data-edges="
+          q1>k3:h|^是;
+          q1>q2:v|>否;
+          q2>k2:h|^是;
+          q2>k1:v|>否">
+        <div class="node q" data-k="q1" style="grid-area:1/1"><b>命中决策类型门前三项？</b>或用户点名要 Gemini 方案</div>
+        <div class="node gem" data-k="k3" style="grid-area:1/2"><b>复杂方案</b>盲双轨，合并后连同分工表交拍板<br><code class="src">plan-gate.md:9</code></div>
+        <div class="node q" data-k="q2" style="grid-area:2/1"><b>新功能、跨两个以上模块，或要派 GPT 车道？</b></div>
+        <div class="node" data-k="k2" style="grid-area:2/2"><b>方案</b>带分工表，等批准<br><code class="src">plan-gate.md:8</code></div>
+        <div class="node ok" data-k="k1" style="grid-area:3/1"><b>小改</b>一个模块里几十行、结果唯一：写判断行，直接做<br><code class="src">plan-gate.md:7</code></div>
+      </div>
+      <p class="cap">执行中范围扩张、分工随之改变时，重新判断并再交拍板。没有数字门槛。 <code class="src">plan-gate.md:11</code><code class="src">ADR 0045 未采纳</code></p>
+    </div>
+    <div class="panel">
+      <h3>分工表：每个单元一行判断行</h3>
+      <div class="anat">
+        <span class="a1">Unit: &lt;名称&gt;<small>一个单元</small></span>
+        <span class="a2">who=&lt;self|explorer|worker|advisor&gt;<small>谁来做</small></span>
+        <span class="a3">basis=&lt;依据&gt;<small>跳过委派默认时写原因</small></span>
+        <span class="a4">dial=&lt;型号&gt;[&lt;强度&gt;]<small><code>who</code> 不是 <code>self</code> 时必写</small></span>
+      </div>
+      <pre class="line" style="margin-top:10px">Unit: 结算接口 who=worker basis=独立后端模块 dial=gpt-6.3-astra[medium]
+Unit: 结算页面 who=self basis=页面耦合界面</pre>
+      <p class="cap">分工表与执行中的判断行同一个格式，所以首次写入关口认得获批方案里的分工。 <code class="src">plan-gate.md:15</code><code class="src">ADR 0045 决策 1</code></p>
+      <h3 style="margin-top:12px">宿主计划模式下的格式检查</h3>
+      <ul class="plain small">
+        <li><code>plan-gate.py</code> 在 <code>ExitPlanMode</code> 前检查：至少一行合法分工行；非 <code>self</code> 行都带 <code>dial=</code> <code class="src">plan-gate.py:62-67</code></li>
+        <li>方案里有一行 <code>Plan: complex</code> 时，另要四个标题 <code>## 一致</code> <code>## 采纳</code> <code>## 排除</code> <code>## 分歧</code>，和一行 <code>Gemini: &lt;spec_hash&gt;</code> <code class="src">plan-gate.py:68-75</code></li>
+        <li>那个哈希要对应 <code>.fable-advisor/receipts/</code> 里一份 <code>error_class: complete</code> 的回执，<code>lane</code> 为 <code>agy</code> 或型号以 <code>gemini-</code> 开头 <code class="src">plan-gate.py:51-59</code></li>
+        <li>不合格就拒绝，理由写明改法；批准框不弹出 <code class="src">plan-gate.py:83-91</code></li>
+        <li>在对话里批准的方案没有机械检查，内容要求相同 <code class="src">plan-gate.md:17</code></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>盲双轨：复杂方案的出稿方式</h3>
+    <div class="steps">
+      <div><b>① 先在后台启动 Gemini</b><code>dispatch.mjs --scene plan</code>；契约只放用户原话、需求、硬约束与查码范围，不放主代理的草稿、倾向或结论 <code class="src">plan-gate.md:21</code></div>
+      <div><b>② 同时起草自己的方案</b><code class="src">plan-gate.md:22</code></div>
+      <div><b>③ 核验</b>Gemini 标 <code>[inferred]</code> 的每一条和每条关键断言，对照代码与环境逐条查 <code class="src">plan-gate.md:23</code></div>
+      <div><b>④ 四栏合并</b>连同分工表交拍板 <code class="src">plan-gate.md:24</code></div>
+    </div>
+    <div class="grid g4" style="margin-top:10px">
+      <div class="panel" style="border-top:3px solid var(--ok)"><h3><code>## 一致</code></h3><p class="small" style="margin:0">两份都有的结论</p></div>
+      <div class="panel" style="border-top:3px solid var(--gem)"><h3><code>## 采纳</code></h3><p class="small" style="margin:0">采纳自 Gemini 的条目与理由</p></div>
+      <div class="panel" style="border-top:3px solid var(--blk)"><h3><code>## 排除</code></h3><p class="small" style="margin:0">被代码或环境证伪的条目与证据</p></div>
+      <div class="panel" style="border-top:3px solid var(--accent)"><h3><code>## 分歧</code></h3><p class="small" style="margin:0">各有道理的选项，交用户定</p></div>
+    </div>
+    <p class="cap">Gemini 的回答分五段：结论；建议，每条标 <code>[checked]</code>（附 <code>file:line</code>）或 <code>[inferred]</code>；风险与触发条件；交用户定的；没查到的。 <code class="src">scenes/plan.md:15-21</code><code class="src">agy-lane.md:68</code></p>
+  </div>
+
+  <div class="grid g2">
+    <div class="panel">
+      <h3>界面文案与交互顾问</h3>
+      <div class="chips"><span class="chip c-gem">新页面</span><span class="chip c-gem">核心交互流程改动</span><span class="chip c-gem">成段的空状态、引导或报错文案</span></div>
+      <div class="chips" style="margin-top:6px"><span class="chip">零碎状态词</span><span class="chip">纯样式</span><span class="chip">→ 不触发，用户点名除外</span></div>
+      <p class="small" style="margin:8px 0 0">主代理先写初稿，再派 <code>--scene ui-copy</code>，输入写页面服务谁、帮他完成什么、当前文案与流程原文。每条建议对照真实行为核实后才采用。 <code class="src">plan-gate.md:28</code><code class="src">agy-lane.md:69</code></p>
+    </div>
+    <div class="panel">
+      <h3>执行中途的关口项</h3>
+      <table class="mx">
+        <tbody>
+          <tr><th>放宽验收标准</th><td>用户定，因为验收标准是用户批准的 <code class="src">plan-gate.md:32</code></td></tr>
+          <tr><th>同一问题失败两次</th><td>派插件 <code>advisor</code>，<code>--scene check</code>，上下文干净 <code class="src">plan-gate.md:33</code></td></tr>
+          <tr><th>第 3 层验收</th><td>以插件 <code>advisor</code> 的回执为准，通常是 <code>--scene review</code> <code class="src">plan-gate.md:34</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="s-card">
+  <h2><span class="no">04</span>判断卡与决策类型门</h2>
+  <p class="lede">判断卡 <code>delegation-card.md</code> 是委派默认、<code>explorer</code> 判据、方案拍板触发与决策类型门清单的唯一规则源。开场钩子在 startup、clear、compact 时把它注入主会话。 <code class="src">hooks.json:6</code><code class="src">session-start.py:103-111</code></p>
+  <div class="panel fw">
+    <div class="flow" style="--minw:820px; grid-template-columns: 1fr 1fr; column-gap: 120px;"
+      data-edges="
+        k1>o1:h;
+        k2>o2:h;
+        k3>o3:h;
+        k3>o4:h@.85,.15|^无磁盘参照源的部分|dash;
+        k4>o4:h@.5,.45;
+        k5>o4:h@.5,.85">
+      <div class="lane-h" style="grid-area:1/1">单元的特征</div>
+      <div class="lane-h" style="grid-area:1/2">默认去向</div>
+      <div class="node left" data-k="k1" style="grid-area:2/1"><b>默认 1 · 独立模块</b>接口已定、与界面无关：后端、算法、数据、性能。跨后端与界面的需求按层拆单元 <code class="src">delegation-card.md:7</code></div>
+      <div class="node left" data-k="k2" style="grid-area:3/1"><b>默认 2 · 宽读取</b>范围宽、可独立并行，或只需结论进入主线程 <code class="src">delegation-card.md:8</code></div>
+      <div class="node left" data-k="k3" style="grid-area:4/1"><b>默认 3 · 两个以上可并行的独立部分</b> <code class="src">delegation-card.md:9</code></div>
+      <div class="node left" data-k="k4" style="grid-area:5/1"><b>小改与页面耦合界面</b>对已有逻辑的几十行修改、修审查发现、页面耦合的界面 <code class="src">delegation-card.md:7</code></div>
+      <div class="node left" data-k="k5" style="grid-area:6/1"><b>前端与其余情况</b>前端没有委派默认 <code class="src">delegation-card.md:11</code></div>
+      <div class="node gpt left" data-k="o1" style="grid-area:2/2"><b>派 <code>worker</code> · <code>codex</code> 车道</b>格内第一个 GPT 候选；主代理定接口与验收标准</div>
+      <div class="node ex left" data-k="o2" style="grid-area:3/2"><b>派 <code>explorer</code></b><code>mainstay</code> 用 <code>fable-advisor:explorer-md</code> + <code>model: haiku</code>，不加载技能；主代理自己的单元里也适用 <code class="src">delegation-card.md:31</code></div>
+      <div class="node wk left" data-k="o3" style="grid-area:4/2"><b>委派</b>每个独立部分一份契约</div>
+      <div class="node left" data-k="o4" style="grid-area:5/2/7/3"><b>主代理自己做 · <code>who=self</code></b>无源工作（新规则、提示词、未定契约）先由主代理写定落盘，再派由它衍生的代码与测试 <code class="src">delegation-card.md:9</code></div>
+    </div>
+    <p class="cap">命中某条默认却自己做时，判断行的 <code>basis</code> 写明原因。声明压过这张图（第 05 节）。 <code class="src">delegation-card.md:11</code></p>
+  </div>
+
+  <div class="grid g3">
+    <div class="panel span2">
+      <h3>判断行与重判时点</h3>
+      <div class="anat">
+        <span class="a1">Unit: &lt;名称&gt;<small>一张工单、一个模块内的改动、一次宽读取，或车道交回后的一处修补</small></span>
+        <span class="a2">who=&lt;self|explorer|worker|advisor&gt;<small>同一会话里的单元可以混合分工</small></span>
+        <span class="a3">basis=&lt;依据&gt;<small>跳过适用的默认时写原因</small></span>
+      </div>
+      <p class="cap">派发时其后再写路由行。任务件只是判断时的一个信号。 <code class="src">delegation-card.md:3</code><code class="src">delegation-card.md:13</code></p>
+      <div class="chips" style="margin-top:8px">
+        <span class="chip">开始新单元或新工单</span><span class="chip">范围扩到另一个模块或仓库</span>
+        <span class="chip">计划或访谈定稿</span><span class="chip">退出计划模式</span>
+        <span class="chip">即将开始宽读取</span><span class="chip">车道交回结果</span>
+      </div>
+      <p class="cap">这些事件发生时写一行新的判断行。 <code class="src">delegation-card.md:13</code></p>
+    </div>
+    <div class="panel">
+      <h3>注入与加载</h3>
+      <ul class="plain small">
+        <li>注入前把卡里的 <code>{plugin_root}</code> 换成插件目录的绝对路径，卡里的 <code>plan-gate.md</code> 指针因此可以直接读 <code class="src">session-start.py:109</code><code class="src">delegation-card.md:15</code></li>
+        <li><code>CLAUDE_CODE_ENTRYPOINT</code> 以 <code>sdk-</code> 开头的会话不注入 <code class="src">session-start.py:98-101</code></li>
+        <li>编排技能只在其余派发或续派、验收、派插件 <code>advisor</code> 时加载 <code class="src">delegation-card.md:33</code></li>
+        <li>判断卡不超过 3,000 字符 <code class="src">tests/test_session_start.py:185-186</code></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>决策类型门：五项清单，按发生时点分 3 项与 2 项</h3>
+    <div class="tw">
+    <table class="mx">
+      <thead><tr><th style="width:32px">#</th><th>决策项</th><th style="width:110px">时点</th><th>去向</th><th>凭什么算过门</th></tr></thead>
+      <tbody>
+        <tr><td class="c">1</td><td>确定架构、数据迁移、接口形状或重构策略 <code class="src">delegation-card.md:21</code></td><td rowspan="3">规划阶段</td><td rowspan="3">复杂方案：盲双轨，四栏合并，用户拍板 <code class="src">plan-gate.md:9</code></td><td rowspan="3"><code>complete</code> 的 agy 回执加用户批准 <code class="src">plan-gate.py:76-80</code></td></tr>
+        <tr><td class="c">2</td><td>推翻既定方案 <code class="src">delegation-card.md:22</code></td></tr>
+        <tr><td class="c">3</td><td>修改公共接口或跨模块依赖 <code class="src">delegation-card.md:23</code></td></tr>
+        <tr><td class="c">4</td><td>放宽验收标准 <code class="src">delegation-card.md:24</code></td><td rowspan="2">执行中途</td><td>交用户定 <code class="src">plan-gate.md:32</code></td><td>用户的决定</td></tr>
+        <tr><td class="c">5</td><td>同一个问题失败两次 <code class="src">delegation-card.md:25</code></td><td>派插件 <code>advisor</code>，<code>--scene check</code>，决策形状 <code class="src">plan-gate.md:33</code><code class="src">SKILL.md:161</code></td><td>插件 <code>advisor</code> 的回执</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="cap">不改接口、结构、数据形状或依赖的取值修改不算，例如把最大输出从 16k 改成 128k。清单约束任何主代理、任一档位。插件的关口只认插件自己的产物；宿主自带的 <code>advisor</code> 工具不算过门。 <code class="src">delegation-card.md:27</code><code class="src">SKILL.md:159</code><code class="src">ADR 0045 决策 13</code></p>
+    <p class="cap">技能描述里有这五项的抄本，供不注入判断卡的宿主触发加载；<code>tests/test_gate_list_parity.py</code> 保持两边一致。 <code class="src">SKILL.md:3</code></p>
+  </div>
+</section>
+
+<section class="sec" id="s-declare">
+  <h2><span class="no">05</span>声明与委派边界</h2>
+  <p class="lede">只有两句声明能压过逐单元判断。没有声明时，交付物由谁改写在每个判断行里。 <code class="src">SKILL.md:20-23</code></p>
+  <div class="grid g3">
+    <div class="panel">
+      <div class="quote">「全程编排」 <code>orchestrate throughout</code></div>
+      <ul class="tight small">
+        <li>交付物只经 <code>worker</code> 改动，任何大小都一样</li>
+        <li>主代理写契约、派发、验收</li>
+        <li>下方的产物类别边界生效</li>
+      </ul>
+      <p class="cap"><code class="src">SKILL.md:22</code><code class="src">SKILL.md:29-31</code></p>
+    </div>
+    <div class="panel">
+      <div class="quote">「这次自己做」 <code>do it yourself this time</code></div>
+      <ul class="tight small">
+        <li>主代理直接改交付物</li>
+        <li>压过与它冲突的委派默认</li>
+        <li>所有角色照样可以派发</li>
+      </ul>
+      <p class="cap"><code class="src">SKILL.md:23</code></p>
+    </div>
+    <div class="panel">
+      <h3>谁能声明</h3>
+      <div class="chips"><span class="chip c-ok">✓ 用户在本会话里的话</span><span class="chip c-ok">✓ 派发方的契约</span><span class="chip c-ok">✓ 仓库指令文件</span></div>
+      <div class="chips" style="margin-top:6px"><span class="chip c-blk">✗ 工作流技能</span><span class="chip c-blk">✗ 任务件</span></div>
+      <p class="cap">技能决定怎么做，判断卡决定谁来做。 <code class="src">delegation-card.md:17</code></p>
+    </div>
+  </div>
+  <div class="grid g2">
+    <div class="panel">
+      <h3>产物类别边界 <span class="chip">只在「全程编排」下生效</span></h3>
+      <table class="mx">
+        <thead><tr><th>类别</th><th>包括</th><th>谁来改</th></tr></thead>
+        <tbody>
+          <tr><th>交付物</th><td>发布的内容、被测试覆盖的内容、向用户描述行为的内容</td><td>只经 <code>worker</code>，一行修复也不例外 <code class="src">SKILL.md:31</code></td></tr>
+          <tr><th>协调件</th><td>任务、工单与规格文件，决策记录，工作流状态文件，发布的版本字段</td><td>主代理直接写，有没有声明都一样 <code class="src">SKILL.md:32</code></td></tr>
+        </tbody>
+      </table>
+      <p class="cap">路径对应写在各仓库的 <code>AGENTS.md</code> 或同类文件里；类别不明时按交付物处理。 <code class="src">SKILL.md:34</code></p>
+    </div>
+    <div class="panel">
+      <h3>无源文字与同模派发</h3>
+      <ul class="plain small">
+        <li>没有磁盘参照源的文字（新规则、提示词、代理定义、未定契约、决策记录、词表）留在主代理自己的单元；关键行为规则的自写改动由跨厂商插件 <code>advisor</code> 做第 3 层验收 <code class="src">SKILL.md:36</code></li>
+        <li>「全程编排」下，这类交付物走同模派发，或交给不低于 <code>crux</code> 的 <code>worker</code> <code class="src">SKILL.md:36</code></li>
+        <li>多源综合的长文（例如版本说明书）进 <code>crux</code>（依据 <code>key-difficulty</code>）或走同模派发，每条行为陈述带来源锚点 <code class="src">SKILL.md:77</code></li>
+      </ul>
+      <pre class="line" style="margin-top:6px">Route: role=worker tier=same-model dial=&lt;会话型号&gt;[&lt;强度&gt;] basis=same-model ref=&lt;产物类别&gt;</pre>
+      <p class="cap">同模派发是 <code>claude</code> 车道上钉到会话型号的拨盘，只有 <code>worker</code> 可以用。 <code class="src">SKILL.md:38</code></p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="s-route">
+  <h2><span class="no">06</span>角色、档位与路由档案</h2>
+  <p class="lede">一次派发是某个角色、在某个档位、经某条车道执行。角色是契约形状，不含型号；档位是能力等级，与角色正交。 <code class="src">SKILL.md:42</code></p>
+  <div class="grid g3">
+    <div class="panel" style="border-top:3px solid var(--ex)"><h3><span class="chip c-ex">explorer</span> 只读</h3><p class="small" style="margin:0">返回证据：<code>file:line</code>、符号、原文引用 <code class="src">SKILL.md:46</code></p></div>
+    <div class="panel" style="border-top:3px solid var(--wk)"><h3><span class="chip c-wk">worker</span> 在契约的 Files 内可写</h3><p class="small" style="margin:0">返回差异与验证证据 <code class="src">SKILL.md:47</code></p></div>
+    <div class="panel" style="border-top:3px solid var(--ad)"><h3><span class="chip c-ad">advisor</span> 只读</h3><p class="small" style="margin:0">不超过 300 词的裁决：决策形状或验收形状 <code class="src">SKILL.md:48</code></p></div>
+  </div>
+
+  <div class="panel">
+    <h3>填充表：（角色, 档位）对应的候选 <span class="chip">routing-profile.md · Claude Code candidates</span> <code class="src">routing-profile.md:57-59</code></h3>
+    <div class="tw">
+    <table class="mx">
+      <thead><tr><th style="width:84px">角色</th><th><code>mainstay</code></th><th><code>crux</code></th><th><code>rescue</code></th></tr></thead>
+      <tbody>
+        <tr><th><span class="chip c-ex">explorer</span></th>
+          <td><span class="dial claude">haiku-5-5[medium*, high]</span></td>
+          <td><span class="dial claude">sonnet-5-5[medium*, high]</span></td>
+          <td><span class="dial claude">opus-5-5[high*, xhigh]</span></td></tr>
+        <tr><th><span class="chip c-wk">worker</span></th>
+          <td><span class="dial claude">sonnet-5-5[high*, xhigh]</span><span class="sep">›</span><span class="dial gpt">gpt-6.3-astra[medium]</span></td>
+          <td><span class="dial claude">opus-5-5[medium*, high]</span><span class="sep">›</span><span class="dial gpt">gpt-6.3-astra[high]</span></td>
+          <td><span class="dial claude">opus-5-5[xhigh]</span><span class="sep">›</span><span class="dial gpt">gpt-6.3-astra[xhigh]</span></td></tr>
+        <tr><th><span class="chip c-ad">advisor</span></th>
+          <td><span class="dial gpt">gpt-6.3-astra[medium]</span><span class="sep">›</span><span class="dial claude">opus-5-5[medium*, high]</span><span class="sep">›</span><span class="dial claude">fable-5-2[low*, medium]</span><span class="sep">›</span><span class="dial gem">gemini-4-neon[high]</span></td>
+          <td><span class="dial gpt">gpt-6.3-astra[high]</span><span class="sep">›</span><span class="dial claude">opus-5-5[xhigh]</span><span class="sep">›</span><span class="dial claude">fable-5-2[high]</span><span class="sep">›</span><span class="dial gem">gemini-4-neon[xhigh]</span></td>
+          <td><span class="dial gpt">gpt-6.3-astra[xhigh]</span><span class="sep">›</span><span class="dial claude">fable-5-2[xhigh]</span></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="grid g4" style="margin-top:10px">
+      <div class="small"><b>记法</b>　<code>model[a*, b]</code>：格内可用的强度，<code>*</code> 是默认，没有 <code>*</code> 时第一个是默认；<code>›</code> 分隔候选。 <code class="src">routing-profile.md:8</code><code class="src">SKILL.md:99</code></div>
+      <div class="small"><b>顺序</b>　候选按用户偏好排序，不按能力或价格。 <code class="src">routing-profile.md:9</code></div>
+      <div class="small"><b>擅长点</b>　<code>worker</code> 按擅长点选：前端取格内第一个 Claude 候选，后端取第一个 GPT 候选；价格低、要别家意见也是擅长点。 <code class="src">routing-profile.md:10</code></div>
+      <div class="small"><b>车道顺序</b>　<code>codex</code> 车道 › <code>claude</code> 车道；只在同样合适或替换候选时起作用。 <code class="src">routing-profile.md:11</code></div>
+    </div>
+    <p class="cap">GPT 只有一个型号 <span class="dial gpt">gpt-6.3-astra</span>，三个档位分别用 <code>medium</code>、<code>high</code>、<code>xhigh</code>。Gemini 只出现在 <code>advisor</code> 行的末位。升级路径示例（<code>worker</code>）：<span class="dial claude">sonnet-5-5[high]</span><span class="arrow">→</span><span class="dial gpt">gpt-6.3-astra[high]</span><span class="arrow">→</span><span class="dial claude">opus-5-5[xhigh]</span><span class="arrow">→</span>用户。 <code class="src">routing-profile.md:12</code><code class="src">routing-profile.md:58-59</code></p>
+  </div>
+
+  <div class="grid g2">
+    <div class="panel">
+      <h3>型号定位（由低到高）与价格</h3>
+      <div class="tw">
+      <table class="mx">
+        <thead><tr><th>家族</th><th>starter</th><th>midrange</th><th>premium</th><th>flagship</th><th>擅长</th></tr></thead>
+        <tbody>
+          <tr><th>Claude</th><td><span class="dial claude">haiku-5-5</span></td><td><span class="dial claude">sonnet-5-5</span></td><td><span class="dial claude">opus-5-5</span></td><td><span class="dial claude">fable-5-2</span></td><td>前端</td></tr>
+          <tr><th>GPT</th><td class="c">—</td><td class="c">—</td><td class="c">—</td><td><span class="dial gpt">gpt-6.3-astra</span></td><td>后端、复杂工作</td></tr>
+          <tr><th>Gemini</th><td class="c">—</td><td class="c">—</td><td class="c">—</td><td><span class="dial gem">gemini-4-neon</span></td><td>方案发散、界面文案与交互</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="cap">只有定位更低才算低于另一个型号；不同家族同一定位不分先后。 <code class="src">routing-profile.md:16-22</code></p>
+      <div class="chips" style="margin-top:8px"><span class="dial gem">gemini-4-neon</span><span class="arrow">&lt;</span><span class="dial gpt">gpt-6.3-astra</span><span class="arrow">&lt;</span><span class="dial claude">sonnet-5-5</span><span class="arrow">&lt;</span><span class="dial claude">opus-5-5</span><span class="arrow">&lt;</span><span class="dial claude">fable-5-2</span></div>
+      <p class="cap">价格顺序；各型号速度没有明显差别。声明的假设：换型号比提高强度更能改善结果，<code>xhigh</code> 是明显的一步提升；两条在下一次型号换代时过期。档案声明于 2026-12-12，运行中的会话保留旧档案直到重启。 <code class="src">routing-profile.md:24-30</code><code class="src">routing-profile.md:3</code></p>
+    </div>
+    <div class="panel">
+      <h3><code>advisor</code> 映射 <code class="src">routing-profile.md:36-41</code></h3>
+      <table class="mx">
+        <tbody>
+          <tr><th>验收形状</th><td><code>mainstay</code>，<span class="dial gpt">gpt-6.3-astra[medium]</span>；代码验收与跨厂商交付物审阅不走 <code>agy</code> 车道</td></tr>
+          <tr><th>验收，高风险文件</th><td><code>crux</code>，<span class="dial gpt">gpt-6.3-astra[high]</span><br><span class="small">钱或计费、权限与登录、对外发消息、关键数据写入或数据迁移</span></td></tr>
+          <tr><th>决策形状</th><td><code>mainstay</code>，<span class="dial gpt">gpt-6.3-astra[medium]</span></td></tr>
+          <tr><th>低置信度裁决</th><td><code>crux</code></td></tr>
+          <tr><th>盲双轨与文案顾问</th><td><code>agy</code> 车道，默认 <span class="dial gem">gemini-4-neon[high]</span>；极复杂的架构用 <code>crux</code> 的 <span class="dial gem">gemini-4-neon[xhigh]</span></td></tr>
+          <tr><th><code>rescue</code></th><td>只在用户声明时</td></tr>
+        </tbody>
+      </table>
+      <h3 style="margin-top:12px">续用窗口 <code class="src">routing-profile.md:45-49</code></h3>
+      <div class="chips"><span class="chip c-claude">claude 车道 1 小时</span><span class="chip c-gpt">codex 车道 1 小时</span><span class="chip c-gem">agy 车道 1 小时</span></div>
+      <p class="cap">从车道最后一次活动起算；窗口是用户的续用策略，不是实测的缓存寿命。</p>
+    </div>
+  </div>
+
+  <div class="grid g3">
+    <div class="panel span2">
+      <h3>两段式路由与路由行</h3>
+      <div class="steps">
+        <div><b>① 角色</b>按要的输出定 <code class="src">SKILL.md:75</code></div>
+        <div><b>② 起始档位</b>新工作 <code>mainstay</code>；关键难点可首轮 <code>crux</code>；首轮 <code>rescue</code> 只来自用户声明 <code class="src">SKILL.md:75</code></div>
+        <div><b>③ 最低合格档</b>不低于 ②；格里有合乎声明的候选；派发带该档接受的依据；没有就报告冲突，不自动降档 <code class="src">SKILL.md:79</code></div>
+        <div><b>④ 格内选拨盘</b>第一个候选的 <code>*</code> 强度；落在擅长点时换候选 <code class="src">SKILL.md:99</code></div>
+      </div>
+      <pre class="line" style="margin-top:10px">Route: role=explorer tier=mainstay dial=haiku-5-5[medium]
+Route: role=worker tier=crux dial=opus-5-5[medium] basis=key-difficulty ref=三个接口互相制约</pre>
+      <p class="cap"><code>dial</code> 是一个具体拨盘；<code>mainstay</code> 省略 <code>basis</code> 与 <code>ref</code>。给已有会话发 <code>SendMessage</code> 或续用也写路由行。检查只验证依据的格式，不验证属实。 <code class="src">SKILL.md:81</code><code class="src">SKILL.md:93-97</code><code class="src">SKILL.md:88</code></p>
+    </div>
+    <div class="panel">
+      <h3>依据种类 <code class="src">SKILL.md:83-86</code></h3>
+      <table class="mx">
+        <thead><tr><th>角色</th><th><code>crux</code></th><th><code>rescue</code></th></tr></thead>
+        <tbody>
+          <tr><th>worker<br>explorer</th><td><code>key-difficulty</code> <code>failure</code> <code>user-declaration</code></td><td><code>failure</code> <code>user-declaration</code></td></tr>
+          <tr><th>advisor</th><td><code>low-confidence</code> <code>user-declaration</code></td><td><code>user-declaration</code></td></tr>
+        </tbody>
+      </table>
+      <p class="cap">高风险验收的依据是 <code>user-declaration</code>，<code>ref</code> 引用档案里那一行。 <code class="src">SKILL.md:88</code></p>
+    </div>
+  </div>
+  <div class="grid g2">
+    <div class="panel">
+      <h3>改道：不算能力失败</h3>
+      <p class="small" style="margin:0">候选不可用（整条车道、单个候选，或 <code>codex</code> 运行器在会话建立之前失败）时，原契约原样交给格内另一个候选，按车道顺序，并披露失去的跨厂商审查。会话建立后被时钟切断的，在续用窗口内续跑。可用与否靠派发判断，不靠探测。 <code class="src">SKILL.md:101</code></p>
+    </div>
+    <div class="panel">
+      <h3>低置信度时先问用户</h3>
+      <p class="small" style="margin:0">声明的约束在决定性维度上冲突，或任务高风险而档案没有覆盖时，路由前先问，给出两个以上有理由的选项；每个并行批次最多问一次。临时状态（配额余量、期限压力）在开场口头声明，只在本会话有效。 <code class="src">SKILL.md:111-113</code></p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="s-lanes">
+  <h2><span class="no">07</span>四条车道</h2>
+  <p class="lede">车道回答「怎么到达某个厂商」。角色与档位回答「派什么」。 <code class="src">SKILL.md:52-59</code></p>
+  <div class="panel">
+    <div class="tw">
+    <table class="mx">
+      <thead><tr><th style="width:110px">车道</th><th>机制</th><th>服务的角色</th><th>路由检查</th><th>回执与续用</th></tr></thead>
+      <tbody>
+        <tr><th><span class="chip c-gpt">codex</span></th>
+          <td>GPT 家族，<code>run-codex.mjs</code> 直接驱动 <code>codex</code> CLI；需要 <code>codex</code> CLI 与 Node <code class="src">runners.md:3</code></td>
+          <td><code>worker</code>；报告模式服务 <code>advisor</code> <code class="src">runners.md:91</code></td>
+          <td>运行器按规格的 <code>role</code>、<code>tier</code>、<code>basis</code> 与拨盘查格子 <code class="src">runners.md:24</code></td>
+          <td><code>receipts/&lt;spec_hash&gt;.json</code>；<code>resume_session_id</code> 在 1 小时窗口内续用 <code class="src">runners.md:87</code></td></tr>
+        <tr><th><span class="chip c-claude">claude</span></th>
+          <td>本插件的 Claude 子代理；每个（角色, 强度）一个代理文件，按次 <code>model</code> 选型号；没有外部 CLI <code class="src">lanes-claude-code.md:14</code></td>
+          <td>三个角色；同模派发只给 <code>worker</code> <code class="src">SKILL.md:38</code></td>
+          <td>路由门检查 <code>Agent</code> 与 <code>SendMessage</code> <code class="src">lanes-claude-code.md:19</code></td>
+          <td>没有回执；<code>SendMessage</code> 在 1 小时窗口内续用 <code class="src">lanes-claude-code.md:20</code></td></tr>
+        <tr><th><span class="chip c-gem">agy</span></th>
+          <td>Gemini 家族，<code>run-agy.mjs</code> 驱动 <code>agy</code> 命令行，原工作区只读运行 <code class="src">agy-lane.md:3</code><code class="src">agy-lane.md:32</code></td>
+          <td>只有报告模式的 <code>advisor</code>：盲双轨的 Gemini 一方、文案与交互顾问；不做代码验收，不跑 <code>worker</code> <code class="src">agy-lane.md:3</code></td>
+          <td>运行器只认格内的 <code>gemini-</code> 拨盘 <code class="src">routing-profile.mjs:111-118</code></td>
+          <td><code>receipts/&lt;spec_hash&gt;.json</code>；<code>agy_conversation_id</code> 在 1 小时窗口内续用 <code class="src">agy-lane.md:64</code></td></tr>
+        <tr><th><span class="chip">交接</span></th>
+          <td>用户把 <code>.fable-advisor/handoff/&lt;slug&gt;.md</code> 带到自己选的环境执行 <code class="src">handoff-lane.md:5-6</code></td>
+          <td>只在用户按任务或会话声明后可选；主代理的建议不路由 <code class="src">handoff-lane.md:3</code></td>
+          <td>没有</td>
+          <td>没有回执；验收是主代理亲读差异并自己跑验证 <code class="src">handoff-lane.md:7</code></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="cap">从 Claude 主代理派 <code>claude</code> 车道时披露：同一家族，没有跨厂商审查；共用 Anthropic 配额。 <code class="src">SKILL.md:57</code> 其他宿主在第一次派发前读 <code>lanes-other-hosts.md</code>，它替换技能里依赖路由档案的部分。 <code class="src">SKILL.md:69</code></p>
+  </div>
+  <div class="grid g3">
+    <div class="panel">
+      <h3>claude 车道的角色池</h3>
+      <div class="chips"><span class="chip c-ex mono">explorer-md</span><span class="chip c-ex mono">explorer-h</span><span class="chip c-ex mono">explorer-xh</span><span class="chip c-wk mono">worker-md</span><span class="chip c-wk mono">worker-h</span><span class="chip c-wk mono">worker-xh</span><span class="chip c-ad mono">advisor-l</span><span class="chip c-ad mono">advisor-md</span><span class="chip c-ad mono">advisor-h</span><span class="chip c-ad mono">advisor-xh</span></div>
+      <p class="cap">代理文件定强度，按次 <code>model</code> 定型号，派发不带 <code>name</code>。代理文件只在会话启动时加载。 <code class="src">lanes-claude-code.md:14-16</code></p>
+    </div>
+    <div class="panel">
+      <h3>执行侧前言</h3>
+      <ul class="plain small">
+        <li><code>worker</code> 读 <code>lane-preamble.md</code>；<code>explorer</code> 与 <code>advisor</code> 读 <code>lane-preamble-report.md</code> <code class="src">SKILL.md:71</code></li>
+        <li>运行器按 <code>mode</code> 前置其中一份 <code class="src">runners.md:7</code></li>
+        <li><code>SubagentStart</code> 钩子把对应的一份注入角色池子代理 <code class="src">subagent-start.py:13-30</code></li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>批次调度器</h3>
+      <p class="small" style="margin:0">一批有两份以上运行器契约时交给 <code>run-batch.mjs</code>：按依赖并发、收齐回执、跑宽检查，主会话只被唤醒一次。清单里的 <code>runner</code> 只接受 <code>codex</code>。 <code class="src">runners.md:101</code><code class="src">run-batch.mjs:58</code></p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="s-verify">
+  <h2><span class="no">08</span>交付契约、升级梯与验收</h2>
+  <p class="lede">车道不共享主代理的上下文。每次派发带五部分契约；交回后按三层验收；失败按升级梯处理。 <code class="src">SKILL.md:117</code></p>
+  <div class="tw">
+  <table class="mx">
+    <thead><tr><th style="width:92px"></th><th>Objective</th><th>Files</th><th>Interfaces</th><th>Constraints</th><th>Verification</th></tr></thead>
+    <tbody>
+      <tr><th><span class="chip c-wk">worker</span></th>
+        <td rowspan="2">结果与验收标准，不写步骤</td>
+        <td>拥有的范围，写具体路径</td>
+        <td rowspan="2">结果必须匹配的共享或外部契约，可以为空</td>
+        <td rowspan="2">保留项：不能改的内容、上游已定的选择、调用方留在自己会话里的操作</td>
+        <td>只针对本契约；至少一条在 Objective 的行为不满足时会失败；不含批次检查</td></tr>
+      <tr><th><span class="chip c-ex">explorer</span><br><span class="chip c-ad">advisor</span></th>
+        <td>读取范围</td>
+        <td>期望的证据或裁决形状</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="cap"><code class="src">SKILL.md:119-123</code> 契约按路径引用磁盘上的材料，不转述；写契约前搜齐要一起改的同类。 <code class="src">SKILL.md:125</code><code class="src">SKILL.md:131</code></p>
+  <div class="grid g3">
+    <div class="panel">
+      <h3>三层验收</h3>
+      <div class="rule"><i>1</i><b>每条车道默认</b><p>逐条对照验收标准，核对报告主张、检查证据与限定路径差异；完整的无限定差异不进主代理上下文 <code class="src">SKILL.md:167</code></p></div>
+      <div class="rule"><i>2</i><b>具体疑点</b><p>读疑点指向的文件的限定路径差异；车道写的验收测试也要读 <code class="src">SKILL.md:168</code></p></div>
+      <div class="rule"><i>3</i><b>正确性关键、同家族差异、用户要求</b><p>插件 <code>advisor</code> 的验收形状，上下文干净；自写差异也在内；<code>dispatch.mjs --scene review</code> 发出 <code class="src">SKILL.md:169</code></p></div>
+    </div>
+    <div class="panel">
+      <h3>发现两级，审查两轮</h3>
+      <p class="small" style="margin:0"><span class="chip c-blk">blocking</span> 要有具体触发路径，后果属于清单之一：违反验收标准或保留约束、缺契约要求的验证、数据丢失或损坏、计算结果错、越权或绕过认证、错误的外部副作用、崩溃或发布失败。其余都是 <span class="chip c-sug">suggestion</span>。只有阻断项挡验收、进返工票。 <code class="src">SKILL.md:171</code></p>
+      <p class="cap">第 3 层对一份契约或一个自写单元最多两轮；第二轮仍有阻断项时交用户：带着已知问题接受、继续返工或改方案。 <code class="src">SKILL.md:173</code></p>
+    </div>
+    <div class="panel">
+      <h3>升级梯</h3>
+      <div class="rule"><i>R1</i><b>验收失败</b><p>同一拨盘、同一会话开返工票；局部缺陷可以由主代理自己修 <code class="src">SKILL.md:103</code></p></div>
+      <div class="rule"><i>R2</i><b>返工票也失败</b><p>能力失败：升一档，开新会话，带接管契约 <code class="src">SKILL.md:103</code></p></div>
+      <div class="rule"><i>R3</i><b>每个型号最多升一次</b><p>按完整型号 id 计 <code class="src">SKILL.md:103</code></p></div>
+      <div class="rule"><i>R4</i><b>重大执行问题</b><p>可以跳过返工票，按能力失败处理 <code class="src">SKILL.md:103</code></p></div>
+      <p class="cap">一份契约在一个车道会话里最多三次尝试。 <code class="src">SKILL.md:137</code></p>
+    </div>
+  </div>
+  <div class="grid g2">
+    <div class="panel">
+      <h3>每项检查只跑一次</h3>
+      <p class="small" style="margin:0">契约的检查清单只有一次证据运行，由车道文件指定的一方执行。宽检查（全量测试、渲染、端到端、完整构建、共用昂贵环境的检查）在它覆盖的契约都验收、写入方都退出后跑一次，输出整份落盘。 <code class="src">SKILL.md:175</code></p>
+    </div>
+    <div class="panel">
+      <h3>并发与隔离</h3>
+      <p class="small" style="margin:0">两个执行方满足四个条件时才可共用一个工作目录：Files 不相交；不争构建锁、输出目录或版本控制操作；验证命令不覆盖对方正改的文件；期间没有只读报告模式的运行器在那里运行。否则各用一个 <code>git worktree</code>。 <code class="src">SKILL.md:145</code></p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="s-core">
+  <h2><span class="no">09</span>共用内核 <code>runner-common.mjs</code></h2>
+  <p class="lede"><code>run-codex.mjs</code>、<code>run-agy.mjs</code> 与 <code>dispatch.mjs</code> 从同一个模块取规格校验、运行标记、回执、台账、冷却与审查差异。 <code class="src">runners.md:97</code><code class="src">run-agy.mjs:11-16</code><code class="src">dispatch.mjs:9-11</code></p>
+  <div class="panel">
+    <div class="tw">
+    <table class="mx">
+      <thead><tr><th style="width:150px">能力</th><th>行为</th><th style="width:70px" class="c">codex</th><th style="width:70px" class="c">agy</th><th style="width:80px" class="c">dispatch</th></tr></thead>
+      <tbody>
+        <tr><th>规格校验</th><td>字符串、数组、正数检查；<code>title</code> 规则：一行，不含数字、标点、符号；含中日韩文字时不超过 12 个非空白字符，否则不超过 6 个词 <code class="src">runner-common.mjs:30-64</code></td><td class="c">✓</td><td class="c">✓</td><td class="c">—</td></tr>
+        <tr><th>规格哈希</th><td>规格文件字节的 SHA-256，作回执文件名与回执门的键 <code class="src">runner-common.mjs:66</code></td><td class="c">✓</td><td class="c">✓</td><td class="c">✓</td></tr>
+        <tr><th>运行标记</th><td><code>.fable-advisor/running/&lt;spec_hash&gt;.json</code>，独占创建；每 60 秒刷新并在 stderr 写一行进度；180 秒没刷新视为陈旧；批次调度器经 <code>FABLE_BATCH_PID</code> 交出标记 <code class="src">runner-common.mjs:16-24</code><code class="src">runner-common.mjs:483-539</code><code class="src">run-agy.mjs:34</code></td><td class="c">✓</td><td class="c">✓</td><td class="c">—</td></tr>
+        <tr><th>停止进程树</th><td>POSIX 先发 SIGINT，宽限 5 秒后 SIGKILL；Windows 用 <code>taskkill /T /F</code> <code class="src">runner-common.mjs:12-14</code><code class="src">runner-common.mjs:165-185</code></td><td class="c">✓</td><td class="c">✓</td><td class="c">—</td></tr>
+        <tr><th>回执与台账</th><td>回执写进 <code>receipts/&lt;spec_hash&gt;.json</code> 并打印到 stdout；台账追加 <code>runner_receipt</code>；退出码只在 <code>complete</code> 时为 0 <code class="src">runner-common.mjs:326-345</code><code class="src">runner-common.mjs:387-409</code></td><td class="c">✓</td><td class="c">✓</td><td class="c">—</td></tr>
+        <tr><th>发现计数</th><td>报告模式的 <code>advisor</code>：台账的 <code>runner_receipt</code> 事件记首个裁决词与 <code>blocking_count</code>、<code>suggestion_count</code>；回执 JSON 不含这三个字段 <code class="src">runner-common.mjs:347-385</code><code class="src">runner-common.mjs:401-405</code></td><td class="c">✓</td><td class="c">✓</td><td class="c">—</td></tr>
+        <tr><th>续用时间源</th><td>按会话键取 <code>--cwd</code> 下回执里最新的 <code>lane_finished_at</code> <code class="src">runner-common.mjs:411-434</code></td><td class="c">✓</td><td class="c">✓</td><td class="c">—</td></tr>
+        <tr><th>失败冷却</th><td><code>~/.fable-advisor/cooldown/</code>，一条冷却原子写一个独立记录；读取时取该车道最新一条。记录条件：经 <code>dispatch.mjs</code> 派发的 codex 只在 <code>codex_failed</code> 与 <code>idle_timeout</code> 时记；agy 在已启动且结果既非 <code>complete</code> 也非 <code>interrupted</code> 时记 <code class="src">dispatch.mjs:215-217</code><code class="src">run-agy.mjs:438-444</code>；冷却 300 秒；顺带删除本车道过期记录 <code class="src">runner-common.mjs:541-627</code></td><td class="c">经 dispatch</td><td class="c">✓</td><td class="c">✓</td></tr>
+        <tr><th>审查差异</th><td>对 <code>HEAD</code> 或指定基线的 <code>git diff</code>，加上每个未跟踪文件的新增差异；不在 Git 工作树里时返回空 <code class="src">runner-common.mjs:644-663</code></td><td class="c">—</td><td class="c">—</td><td class="c">✓</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="cap">发现计数的规则：一条发现按自己的标签计（<code>blocking</code> 或 <code>suggestion</code>，或以「阻断」「建议」开头的粗体或方括号标签）；没有标签时按上方的分组标题计。标题含两个英文词之一，或以「阻断」「建议」开头。单独一行「无」结束分组。 <code class="src">runner-common.mjs:347-351</code><code class="src">runner-common.mjs:362-374</code><code class="src">runners.md:93</code></p>
+  </div>
+</section>
+
+<section class="sec" id="s-codex">
+  <h2><span class="no">10</span>codex 运行器</h2>
+  <p class="lede"><code>run-codex.mjs</code> 读规格、校验、驱动 <code>codex</code> CLI、跑验证、写回执。回执的 <code>next_action</code> 写明每种结果下一步怎么做。 <code class="src">runners.md:3</code><code class="src">runners.md:71</code></p>
+  <div class="panel fw">
+    <div class="flow" style="--minw:900px; grid-template-columns: repeat(4, 1fr); column-gap: 34px; row-gap: 30px;"
+      data-edges="s1>s2:h; s2>s3:h; s3>s4:h; s4>s5:v; s5>s6:v; s6>s7:h; s7>s8:h; s2>x:v|>不通过|warn">
+      <div class="node" data-k="s1" style="grid-area:1/1"><b>待处理规格</b><code>.fable-advisor/pending/&lt;slug&gt;.json</code><br><code class="src">runners.md:13</code></div>
+      <div class="node" data-k="s2" style="grid-area:1/2"><b>启动前校验</b>键与取值；拨盘在格内；续用时查窗口<br><code class="src">run-codex.mjs:696-706</code></div>
+      <div class="node gpt" data-k="s3" style="grid-area:1/3"><b>运行标记</b>60 秒刷新<br><code class="src">run-codex.mjs:39</code></div>
+      <div class="node gpt" data-k="s4" style="grid-area:1/4"><b>codex CLI</b>前言 + 五部分；报告模式用只读沙盒<br><code class="src">run-codex.mjs:345-354</code></div>
+      <div class="node blk dash" data-k="x" style="grid-area:2/2"><b><code>spec_invalid</code></b>CLI 不启动；<code>reason</code> 写改法<br><code class="src">runners.md:24</code></div>
+      <div class="node gpt" data-k="s5" style="grid-area:2/4"><b>CLI 退出</b>记 <code>lane_finished_at</code></div>
+      <div class="node gpt" data-k="s6" style="grid-area:3/4"><b>跑 verification</b>每条命令的退出码、输出末尾与完整日志<br><code class="src">runners.md:71-73</code></div>
+      <div class="node gpt" data-k="s7" style="grid-area:3/3"><b>回执</b>台账追加 <code>runner_receipt</code></div>
+      <div class="node ok" data-k="s8" style="grid-area:3/2"><b><code>complete</code></b>删除待处理规格；其他结果规格留下<br><code class="src">runners.md:71</code></div>
+    </div>
+  </div>
+  <div class="grid g2">
+    <div class="panel">
+      <h3>型号与强度 <code class="src">run-codex.mjs:19-35</code></h3>
+      <table class="mx">
+        <thead><tr><th><code>model</code></th><th>省略 <code>effort</code> 时</th><th>路由检查读作</th></tr></thead>
+        <tbody>
+          <tr><th><span class="dial gpt">gpt-6.3-astra</span> 默认</th><td><code>medium</code></td><td>本身</td></tr>
+          <tr><th><code>gpt-6.2-astra</code></th><td><code>medium</code></td><td rowspan="5"><span class="dial gpt">gpt-6.3-astra</span></td></tr>
+          <tr><th><code>gpt-6.2-sol</code></th><td><code>high</code></td></tr>
+          <tr><th><code>gpt-6-astra</code></th><td><code>medium</code></td></tr>
+          <tr><th><code>gpt-6.1-sol</code></th><td><code>high</code></td></tr>
+          <tr><th><code>gpt-6.1-terra</code></th><td><code>high</code></td></tr>
+        </tbody>
+      </table>
+      <p class="cap">较旧的型号照请求运行；路由检查把它当作 <span class="dial gpt">gpt-6.3-astra</span> 查格子，所以强度要落在该档的 <code>medium</code>、<code>high</code> 或 <code>xhigh</code> 上。省略的默认强度是运行器的，哪个拨盘适合由填充表决定。 <code class="src">runners.md:26-27</code><code class="src">run-codex.mjs:696-697</code></p>
+    </div>
+    <div class="panel">
+      <h3>报告模式与错误类</h3>
+      <ul class="plain small">
+        <li><code>mode: "report"</code> 只接受 <code>advisor</code>；CLI 以只读沙盒运行；工作区没变是正常结果 <code class="src">runners.md:91</code></li>
+        <li>运行前干净、运行后变脏判 <code>unexpected_diff</code>；运行前已脏时不判，只靠只读沙盒 <code class="src">run-codex.mjs:787-789</code></li>
+        <li>回答为空判 <code>empty_report</code> <code class="src">run-codex.mjs:797</code></li>
+      </ul>
+      <div class="chips" style="margin-top:8px">
+        <span class="chip c-ok mono">complete</span><span class="chip c-blk mono">spec_invalid</span><span class="chip mono">codex_unavailable</span><span class="chip mono">preparation_stalled</span><span class="chip mono">codex_failed</span><span class="chip c-hook mono">idle_timeout</span><span class="chip c-hook mono">timeout</span><span class="chip c-hook mono">interrupted</span><span class="chip mono">verification_failed</span><span class="chip mono">no_diff</span><span class="chip mono">git_status_failed</span><span class="chip c-ad mono">unexpected_diff</span><span class="chip c-ad mono">empty_report</span>
+      </div>
+      <p class="cap">13 个 <code>error_class</code>，各有自己的 <code>next_action</code>：<code>complete</code> 为 <code>null</code>；时钟切断后的指引随有无会话编号与运行模式变化；<code>codex_failed</code> 按能否续用给出不同指引。 <code class="src">run-codex.mjs:505-561</code></p>
+    </div>
+  </div>
+  <div class="grid g2">
+    <div class="panel">
+      <h3>等待：两种方式</h3>
+      <ul class="plain small">
+        <li>前台运行，适合远在 Bash 超时之内完成的工单 <code class="src">runners.md:58</code></li>
+        <li>后台 Bash：运行器本身作为后台调用，然后结束本轮或做独立工作；进程退出时宿主唤醒会话 <code class="src">runners.md:59</code></li>
+        <li>不写 <code>sleep</code>、<code>while</code>、<code>until</code>、<code>pgrep</code> 等待循环；路由门拒绝把运行器和轮询写在同一条命令里 <code class="src">runners.md:63</code><code class="src">route-gate.py:825-845</code></li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>中途停止</h3>
+      <p class="small" style="margin:0">用 <code>kill &lt;pid&gt;</code>（标记里的 pid）停运行器：CLI 还在跑时，运行器停掉它，7 秒内写出 <code>interrupted</code> 回执。不要 SIGKILL 运行器：CLI 子进程脱离运行，会继续改仓库且没有回执。 <code class="src">runners.md:50</code></p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="s-agy">
+  <h2><span class="no">11</span>agy 运行器</h2>
+  <p class="lede"><code>run-agy.mjs</code> 在 <code>--cwd</code> 原工作区以只读 <code>advisor</code> 报告模式运行 <code>agy</code>。只读靠两层：提示词里的只读约束，和按 <code>stream-json</code> 工具事件判写入。运行器不取工作区快照。 <code class="src">agy-lane.md:32-38</code><code class="src">ADR 0045 决策 2</code></p>
+  <div class="panel fw">
+    <div class="flow" style="--minw:1000px; grid-template-columns: repeat(5, 1fr); column-gap: 30px; row-gap: 28px;"
+      data-edges="
+        r0>r1:h; r1>r2:h; r2>r3:h; r3>r4:h;
+        r4>e1:v;
+        e1>t1:hv@.5,.83;
+        e1>e2:v;
+        e2>o1:v;
+        r1>x1:v|>不通过|warn;
+        r2>x2:v|>冷却中|warn">
+      <div class="node" data-k="r0" style="grid-area:1/1"><b>入口检查</b><code>FABLE_LANE_ACTIVE=1</code> 时拒绝启动<br><code class="src">run-agy.mjs:451-453</code></div>
+      <div class="node" data-k="r1" style="grid-area:1/2"><b>规格与路由</b><code>role: advisor</code>，<code>mode: report</code>，<code>lane: agy</code>；拨盘在 <code>advisor</code> 格内<br><code class="src">run-agy.mjs:60-101</code></div>
+      <div class="node gem" data-k="r2" style="grid-area:1/3"><b>运行标记与冷却</b>不带 <code>--force</code> 时查 300 秒冷却<br><code class="src">run-agy.mjs:412-427</code></div>
+      <div class="node gem" data-k="r3" style="grid-area:1/4"><b>子进程环境</b>去掉宿主前缀变量，加防递归标记<br><code class="src">run-agy.mjs:110-120</code></div>
+      <div class="node gem" data-k="r4" style="grid-area:1/5"><b>启动 agy</b><code>--model</code> [<code>--effort</code>] <code>--output-format stream-json --print-timeout</code> [<code>--conversation</code>] <code>-p=</code>提示词<br><code class="src">run-agy.mjs:153-161</code></div>
+      <div class="node blk dash" data-k="x1" style="grid-area:2/2"><b><code>spec_invalid</code></b>不启动 agy</div>
+      <div class="node blk dash" data-k="x2" style="grid-area:2/3"><b><code>cooldown</code></b>不启动 agy</div>
+      <div class="node gem" data-k="e1" style="grid-area:2/5"><b>读事件流</b><code>init</code> 记 <code>agy_conversation_id</code>；只有 <code>init</code>、<code>step_update</code>、<code>result</code> 事件重置静默期限<br><code class="src">run-agy.mjs:222-235</code></div>
+      <div class="node gem" data-k="e2" style="grid-area:3/5"><b><code>result</code></b><code>response</code> 写进 <code>report</code>；状态不是 <code>SUCCESS</code> 判 <code>agy_failed</code><br><code class="src">run-agy.mjs:230-234</code></div>
+      <div class="node hook left" data-k="t1" style="grid-area:3/2/5/5; align-self:stretch"><b>工具事件分类（每个 <code>step_update</code> 工具调用记一次）</b>
+        <span class="chip c-ok mono">read_file</span> <span class="chip c-ok mono">list_dir</span> <span class="chip c-ok mono">grep_search</span> <span class="chip c-ok mono">find_by_name</span> → 不记<br>
+        <span class="chip c-blk mono">write_file</span> <span class="chip c-blk mono">edit_file</span> → 判 <code>unexpected_diff</code>，<code>reason</code> 写工具与目标；不中止 agy<br>
+        <span class="chip c-hook mono">run_command</span> → 命令行记进 <code>commands</code>，不判失败<br>
+        其他工具 → 名字记进 <code>unknown_tools</code><br>
+        <code class="src">run-agy.mjs:30-31</code><code class="src">run-agy.mjs:176-196</code></div>
+      <div class="node ok" data-k="o1" style="grid-area:4/5"><b>回执</b><code>receipts/&lt;spec_hash&gt;.json</code>；<code>complete</code> 时删除待处理规格<br><code class="src">run-agy.mjs:317-328</code></div>
+    </div>
+    <p class="cap">按事件里的工具名分类；同一次调用的 ACTIVE 与 DONE 两条事件只记第一条。 <code class="src">run-agy.mjs:180-185</code></p>
+  </div>
+
+  <div class="grid g3">
+    <div class="panel">
+      <h3>规格 <code class="src">agy-lane.md:7-20</code></h3>
+      <ul class="plain small">
+        <li>位置与其他运行器相同：<code>.fable-advisor/pending/&lt;slug&gt;.json</code></li>
+        <li><code>lane</code> 省略且型号以 <code>gemini-</code> 开头时按 <code>agy</code> 处理；规范写法是写明 <code class="src">run-agy.mjs:66-67</code></li>
+        <li>拨盘：<code>mainstay</code> <span class="dial gem">gemini-4-neon[high]</span>，<code>crux</code> <span class="dial gem">gemini-4-neon[xhigh]</span>；型号可带强度后缀（<code>-high</code>），这时 <code>effort</code> 与后缀一致或省略，命令行不再传 <code>--effort</code> <code class="src">run-agy.mjs:83-87</code><code class="src">run-agy.mjs:155</code></li>
+        <li><code>verification</code> 省略或为空数组；静默期限默认 600 秒；其他未知键判 <code>spec_invalid</code> <code class="src">run-agy.mjs:72-74</code><code class="src">run-agy.mjs:19</code></li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>子进程环境 <code class="src">agy-lane.md:42</code></h3>
+      <ul class="plain small">
+        <li>名字以 <code>CLAUDE</code>、<code>CODEX_</code>、<code>ANTIGRAVITY_</code> 开头的变量去掉，不分大小写 <code class="src">run-agy.mjs:111-112</code></li>
+        <li>加 <code>FABLE_LANE_ACTIVE=1</code>；<code>run-agy.mjs</code> 与 <code>dispatch.mjs</code> 见到它就拒绝启动 <code class="src">run-agy.mjs:113</code><code class="src">dispatch.mjs:285-287</code></li>
+        <li>Windows 下没设时补 <code>PYTHONUTF8</code> 与 <code>PYTHONIOENCODING</code> <code class="src">run-agy.mjs:114-118</code></li>
+        <li>其余变量照常继承，机密变量也在内；不要让 Gemini 读或打印环境变量</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>长提示词与命令行</h3>
+      <ul class="plain small">
+        <li>提示词超过 100,000 字节（Windows 20,000 字节），或经 <code>.cmd</code>/<code>.bat</code> 启动且含 shell 元字符时，写进权限 600 的临时 UTF-8 文件，命令行只传一句引导；结束后删除 <code class="src">run-agy.mjs:144-151</code><code class="src">run-agy.mjs:379-386</code></li>
+        <li>提示词放在最后，写作 <code>-p=&lt;文本&gt;</code> <code class="src">run-agy.mjs:159</code></li>
+        <li>提示词首行是 <code>[车道] &lt;标题或 slug&gt;</code>，随后是报告前言、只读要求与五部分 <code class="src">run-agy.mjs:140-142</code></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="grid g2">
+    <div class="panel">
+      <h3><code>error_class</code> 与处置 <code class="src">run-agy.mjs:302-315</code><code class="src">agy-lane.md:50-58</code></h3>
+      <div class="tw">
+      <table class="mx">
+        <tbody>
+          <tr><th><code>complete</code></th><td>读 <code>report</code></td></tr>
+          <tr><th><code>unexpected_diff</code></th><td>告诉用户，用 <code>git status</code> 与 <code>git diff</code> 检查工作区后再依赖它</td></tr>
+          <tr><th><code>account_blocked</code></th><td>停：不重试，不换候选；立即告诉用户，删除待处理规格</td></tr>
+          <tr><th><code>not_logged_in</code></th><td>不重试；请用户登录 <code>agy</code>，删除待处理规格</td></tr>
+          <tr><th><code>cooldown</code></th><td>等冷却结束，或用 <code>--force</code> 或 <code>"force": true</code> 重跑</td></tr>
+          <tr><th><code>spec_invalid</code></th><td>按 <code>reason</code> 改规格</td></tr>
+          <tr><th><code>empty_report</code> <code>idle_timeout</code> <code>agy_failed</code> <code>agy_unavailable</code> <code>git_status_failed</code> <code>interrupted</code></th><td>按 <code>next_action</code> 处理</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="cap">账号风控匹配错误文本 <code>violation of Terms</code> 或 <code>PERMISSION_DENIED</code>，未登录匹配一组登录提示；两者都立即停掉 agy，并优先于写入检测。 <code class="src">run-agy.mjs:28-29</code><code class="src">run-agy.mjs:202-206</code><code class="src">run-agy.mjs:284-289</code></p>
+    </div>
+    <div class="panel">
+      <h3>回执的键 <code class="src">run-agy.mjs:330-339</code></h3>
+      <table class="mx keys">
+        <tbody>
+          <tr><th>结果</th><td><code>error_class</code> · <code>reason</code> · <code>next_action</code> · <code>report</code> · <code>exit_status</code></td></tr>
+          <tr><th>车道</th><td><code>producer</code> 与 <code>lane</code>（都是 <code>agy</code>）· <code>agy_conversation_id</code> · <code>resumed_from</code> · <code>lane_finished_at</code></td></tr>
+          <tr><th>路由</th><td><code>mode</code> · <code>role</code> · <code>tier</code> · <code>basis</code> · <code>model</code> · <code>model_used</code> · <code>effort</code> · <code>allow_stale_reuse_reason</code></td></tr>
+          <tr><th>写入检测</th><td><code>commands</code> · <code>unknown_tools</code> · <code>changed_files</code>（恒为空）· <code>verification</code>（恒为空）</td></tr>
+          <tr><th>时间</th><td><code>started_at</code> · <code>finished_at</code> · <code>idle_timeout_sec</code> · <code>timeout_sec</code></td></tr>
+        </tbody>
+      </table>
+      <h3 style="margin-top:12px">冷却与续用</h3>
+      <ul class="plain small">
+        <li>启动过 agy、结果不是 <code>complete</code> 也不是 <code>interrupted</code> 时，记一条 300 秒冷却 <code class="src">run-agy.mjs:438-444</code></li>
+        <li>续用：<code>resume_session_id</code> 填回执的 <code>agy_conversation_id</code>，在同一个 <code>--cwd</code> 运行；超过 1 小时要写 <code>allow_stale_reuse_reason</code> <code class="src">run-agy.mjs:102-107</code><code class="src">agy-lane.md:64</code></li>
+        <li><code>timeout_sec</code> 到点也记作 <code>idle_timeout</code>，<code>reason</code> 写明超过了 <code>timeout_sec</code> <code class="src">run-agy.mjs:291</code></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="s-dispatch">
+  <h2><span class="no">12</span>场景派发：<code>dispatch.mjs</code> 与场景模板</h2>
+  <p class="lede">一条命令完成派发：读场景模板与路由档案，校验拨盘，写待处理规格，调对应的运行器，最后打印一行 <code>[Next]</code>。手写规格直接跑运行器照样可用。 <code class="src">plan-gate.md:39-46</code></p>
+  <div class="panel fw">
+    <div class="flow" style="--minw:1000px; grid-template-columns: repeat(5, 1fr); column-gap: 30px; row-gap: 28px;"
+      data-edges="d1>d2:h; d2>d3:h; d3>d4:h; d4>d5:h; d5>d6:v; d6>d7:v; d7>d8:h; d3>dx:v|>不通过|warn; d4>dy:v|>上限或冷却|warn">
+      <div class="node" data-k="d1" style="grid-area:1/1"><b>参数</b><code>--scene</code> <code>--cwd</code> 与 <code>--objective</code> 或 <code>--objective-file</code> 必填<br><code class="src">dispatch.mjs:52-66</code></div>
+      <div class="node" data-k="d2" style="grid-area:1/2"><b>读场景模板</b>九个键齐全；默认拨盘先在档案格内校验<br><code class="src">dispatch.mjs:101-116</code></div>
+      <div class="node" data-k="d3" style="grid-area:1/3"><b>拼规格</b>objective = 用户目标 + 模板正文；覆盖项也要在格内<br><code class="src">dispatch.mjs:118-138</code><code class="src">dispatch.mjs:299-301</code></div>
+      <div class="node" data-k="d4" style="grid-area:1/4"><b>续用轮次与冷却</b>数回执，加 <code>=== Round N ===</code>；<code>codex</code> 查冷却<br><code class="src">dispatch.mjs:242-248</code></div>
+      <div class="node" data-k="d5" style="grid-area:1/5"><b>附审查差异</b><code>auto_diff</code> 或 <code>--diff</code>：60 KiB 内内联，超出写临时文件<br><code class="src">dispatch.mjs:252-261</code></div>
+      <div class="node blk dash" data-k="dx" style="grid-area:2/3"><b>退出码 1</b>不写规格</div>
+      <div class="node blk dash" data-k="dy" style="grid-area:2/4"><b>拒跑</b>轮次满时交用户裁决</div>
+      <div class="node" data-k="d6" style="grid-area:2/5"><b>写待处理规格</b><code>pending/&lt;slug&gt;.json</code>，独占创建；重名就拒绝<br><code class="src">dispatch.mjs:263-270</code></div>
+      <div class="node gpt" data-k="d7" style="grid-area:3/5"><b>运行器</b><code>run-codex.mjs</code> 或 <code>run-agy.mjs</code>，转发中断信号<br><code class="src">dispatch.mjs:180-195</code></div>
+      <div class="node ok" data-k="d8" style="grid-area:3/4"><b>摘要</b><code>error_class</code> <code>reason</code> <code>next_action</code> <code>session_id</code> <code>receipt_path</code>，最后一行 <code>[Next]</code><br><code class="src">dispatch.mjs:197-222</code></div>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>五份场景模板 <code class="src">dispatch.mjs:15-16</code></h3>
+    <div class="tw">
+    <table class="mx nw">
+      <thead><tr><th>场景</th><th>车道</th><th>角色</th><th>模式</th><th>默认档位与拨盘</th><th class="c"><code>max_rounds</code></th><th class="c"><code>auto_diff</code></th><th>用途</th></tr></thead>
+      <tbody>
+        <tr><th><code>plan</code></th><td><span class="chip c-gem">agy</span></td><td><code>advisor</code></td><td><code>report</code></td><td><code>mainstay</code> <span class="dial gem">gemini-4-neon[high]</span></td><td class="c">2</td><td class="c">false</td><td>盲双轨的 Gemini 一方 <code class="src">scenes/plan.md:2-9</code></td></tr>
+        <tr><th><code>ui-copy</code></th><td><span class="chip c-gem">agy</span></td><td><code>advisor</code></td><td><code>report</code></td><td><code>mainstay</code> <span class="dial gem">gemini-4-neon[high]</span></td><td class="c">2</td><td class="c">false</td><td>界面文案与交互顾问 <code class="src">scenes/ui-copy.md:2-9</code></td></tr>
+        <tr><th><code>check</code></th><td><span class="chip c-gpt">codex</span></td><td><code>advisor</code></td><td><code>report</code></td><td><code>mainstay</code> <span class="dial gpt">gpt-6.3-astra[medium]</span></td><td class="c">2</td><td class="c">false</td><td>方案或诊断的事实核查；同一问题两次失败后的咨询 <code class="src">scenes/check.md:2-9</code></td></tr>
+        <tr><th><code>review</code></th><td><span class="chip c-gpt">codex</span></td><td><code>advisor</code></td><td><code>report</code></td><td><code>mainstay</code> <span class="dial gpt">gpt-6.3-astra[medium]</span></td><td class="c">2</td><td class="c">true</td><td>第 3 层验收，附差异 <code class="src">scenes/review.md:2-9</code></td></tr>
+        <tr><th><code>work</code></th><td><span class="chip c-gpt">codex</span></td><td><code>worker</code></td><td><code>implement</code></td><td><code>mainstay</code> <span class="dial gpt">gpt-6.3-astra[medium]</span></td><td class="c">3</td><td class="c">false</td><td>获批分工表里的 <code>worker</code> 单元 <code class="src">scenes/work.md:2-9</code></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="cap">模板头是 <code>---</code> 包住的 <code>key: value</code> 行，键为 <code>scene</code> <code>lane</code> <code>role</code> <code>mode</code> <code>default_tier</code> <code>default_dial</code> <code>max_rounds</code> <code>auto_diff</code> <code>after</code>；<code>agy</code> 只能配 <code>report</code>，<code>report</code> 只能配 <code>advisor</code>。正文接在用户目标之后写进 <code>objective</code>，运行器不感知场景。 <code class="src">dispatch.mjs:68-99</code><code class="src">dispatch.mjs:299</code></p>
+  </div>
+  <div class="grid g3">
+    <div class="panel">
+      <h3>各模板的执行侧要求</h3>
+      <ul class="plain small">
+        <li><code>review</code>：首行是裁决 <code>ACCEPT</code>、<code>ACCEPT-WITH-REWORK</code> 或 <code>REJECT</code>；每条发现以 <code>blocking</code> 或 <code>suggestion</code> 开头并附 <code>file:line</code>；回执里的检查结果是证据，不重跑 <code class="src">scenes/review.md:13-17</code></li>
+        <li><code>check</code>：逐条回查事实，标确认、错误或无法核实；列出遗漏的同类 <code class="src">scenes/check.md:13-18</code></li>
+        <li><code>work</code>：在 Files 内实现；补一条行为缺失时会失败的测试 <code class="src">scenes/work.md:12-16</code></li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>第二轮的约束</h3>
+      <ul class="plain small">
+        <li><code>review</code>：作者写明不改和理由的条目已结案，不再提；不报第一轮没报的旧代码；不报低风险项 <code class="src">scenes/review.md:19</code></li>
+        <li><code>check</code>：只复查第一轮以来改过的条目及其牵涉的断言 <code class="src">scenes/check.md:20</code></li>
+        <li><code>plan</code>：只回答新问题，并说明改变了哪些先前条目 <code class="src">scenes/plan.md:23</code></li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>参数规则</h3>
+      <ul class="plain small">
+        <li><code>work</code> 至少一条 <code>--verification</code> <code class="src">dispatch.mjs:125-128</code></li>
+        <li><code>mainstay</code> 以上要同时给 <code>--basis-kind</code> 与 <code>--basis-ref</code> <code class="src">dispatch.mjs:58-60</code><code class="src">plan-gate.md:43</code></li>
+        <li><code>--resume</code> 时数会话键或 <code>resumed_from</code> 等于该编号的回执；已到 <code>max_rounds</code> 就拒跑 <code class="src">dispatch.mjs:140-165</code></li>
+        <li><code>codex</code> 的冷却只在这里检查；<code>codex_failed</code> 与 <code>idle_timeout</code> 记冷却 <code class="src">dispatch.mjs:167-173</code><code class="src">dispatch.mjs:215-217</code></li>
+        <li>单独作为后台 Bash 调用运行 <code class="src">plan-gate.md:42</code></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="s-gates">
+  <h2><span class="no">13</span>钩子接线</h2>
+  <p class="lede"><code>hooks.json</code> 注册六个钩子脚本。没有 Python 时每个钩子都放行，并在 stderr 写一行说明。 <code class="src">hooks.json:2</code><code class="src">hooks.json:10</code></p>
+  <div class="panel">
+    <div class="tw">
+    <table class="mx">
+      <thead><tr><th style="width:120px">事件</th><th style="width:170px">匹配</th><th style="width:130px">脚本</th><th>判定</th><th style="width:170px">台账事件</th></tr></thead>
+      <tbody>
+        <tr><th><span class="chip c-hook">SessionStart</span></th><td><code>startup|clear|compact</code> <code class="src">hooks.json:6</code></td><td><code>session-start.py</code></td><td>清理 <code>.fable-advisor/</code> 下超过 7 天的回执、批次与运行标记，仍待处理规格的回执与验证日志保留；注入判断卡；<code>sdk-</code> 入口不注入 <code class="src">session-start.py:14</code><code class="src">session-start.py:61-82</code><code class="src">session-start.py:98-111</code></td><td><code>session_start</code>，每次运行 <code class="src">session-start.py:119-133</code></td></tr>
+        <tr><th><span class="chip c-hook">Stop</span></th><td>全部 <code class="src">hooks.json:16-27</code></td><td><code>receipt-gate.py</code></td><td>待处理规格缺 <code>complete</code> 回执、也没有 180 秒内刷新过的运行标记时，以退出码 2 挡下结束；宿主重复触发（<code>stop_hook_active</code> 为真）时直接放行 <code class="src">receipt-gate.py:72-75</code>。提示按规格的 <code>lane</code> 或 <code>gemini-</code> 型号给出 <code>run-agy.mjs</code> 或 <code>run-codex.mjs</code> 命令；<code>account_blocked</code> 与 <code>not_logged_in</code> 提示不要重试并删除规格；<code>cooldown</code> 提示等待或加 <code>--force</code> <code class="src">receipt-gate.py:23-61</code><code class="src">receipt-gate.py:138</code></td><td><code>receipt_gate</code>，有待处理规格时</td></tr>
+        <tr><th><span class="chip c-hook">PreToolUse</span></th><td><code>Agent|SendMessage</code> <code class="src">hooks.json:30</code></td><td><code>route-gate.py</code></td><td>派向 <code>fable-advisor:</code> 角色池的调用：路由行要与代理文件和填充表一致，否则拒绝并附可照抄的路由行模板；格内只剩 Gemini 候选时提示改走 <code>agy</code> 车道 <code class="src">route-gate.py:428-455</code></td><td><code>route_gate</code></td></tr>
+        <tr><th><span class="chip c-hook">PreToolUse</span></th><td><code>Bash</code>，命令含 <code>run-codex.mjs</code>、<code>run-agy.mjs</code>、<code>dispatch.mjs</code> 或 <code>run-batch.mjs</code> 才调 Python <code class="src">hooks.json:41-45</code></td><td><code>route-gate.py</code></td><td>同一条命令里既有运行器又有 <code>while</code>、<code>until</code>、<code>sleep</code>、<code>pgrep</code> 时拒绝 <code class="src">route-gate.py:756</code><code class="src">route-gate.py:825-845</code></td><td><code>route_gate</code>，只在拒绝时</td></tr>
+        <tr><th><span class="chip c-hook">PreToolUse</span></th><td><code>Edit|Write|MultiEdit|NotebookEdit</code> <code class="src">hooks.json:52</code></td><td><code>edit-gate.py</code></td><td>首次写入关口（第 14 节）</td><td><code>edit_gate</code>，拒绝时与拒后的第一次写入</td></tr>
+        <tr><th><span class="chip c-hook">PreToolUse</span></th><td><code>ExitPlanMode</code> <code class="src">hooks.json:63</code></td><td><code>plan-gate.py</code></td><td>方案格式检查（第 03 节、第 14 节）；只在宿主计划模式下触发</td><td>不写</td></tr>
+        <tr><th><span class="chip c-hook">SubagentStart</span></th><td>负载含 <code>fable-advisor:</code> 才调 Python <code class="src">hooks.json:79</code></td><td><code>subagent-start.py</code></td><td><code>worker-*</code> 注入 <code>lane-preamble.md</code>；<code>explorer-*</code> 与 <code>advisor-*</code> 注入 <code>lane-preamble-report.md</code>；读不到时放行 <code class="src">subagent-start.py:13-35</code></td><td>不写</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="cap">台账写入在判定之后，有独立的异常处理；台账出错不改变任何钩子的判定。 <code class="src">hooks.json:2</code></p>
+  </div>
+</section>
+
+<section class="sec" id="s-edit">
+  <h2><span class="no">14</span>首次写入关口与方案格式检查</h2>
+  <p class="lede"><code>edit-gate.py</code> 在主会话第一次写交付物之前检查判断范围：既没有获批方案、也没有编程阶段的判断行时，拒绝这条用户消息里的第一次写入，并写明改法。同一条用户消息里之后的写入放行。 <code class="src">edit-gate.py:2</code><code class="src">edit-gate.py:247-276</code></p>
+  <div class="panel fw">
+    <div class="flow" style="--minw:1060px; grid-template-columns: 1fr 1fr 1fr 1fr 1.1fr; column-gap: 56px; row-gap: 26px;"
+      data-edges="
+        w>e:h;
+        e>ok:v|>豁免|ok;
+        e>sc:h|^否;
+        sc>ap:h;
+        ap>ok2:v|>有|ok;
+        ap>un:h|^没有;
+        un>ok3:v@.7,.45|<编程意图|ok;
+        un>rs:v@.2,.2|<否|warn;
+        rs>mk:h;
+        mk>dn:v|>创建成功|warn;
+        mk>al:h|^已存在|ok">
+      <div class="node" data-k="w" style="grid-area:1/1"><b>主会话写文件</b><code>Edit</code> · <code>Write</code> · <code>MultiEdit</code> · <code>NotebookEdit</code></div>
+      <div class="node q" data-k="e" style="grid-area:1/2"><b>豁免？</b>见右下清单<br><code class="src">edit-gate.py:46-61</code><code class="src">edit-gate.py:249-254</code></div>
+      <div class="node q" data-k="sc" style="grid-area:1/3"><b>确定判断范围</b>从会话记录尾部倒读，到最近一条真实用户消息为止<br><code class="src">edit-gate.py:94-110</code><code class="src">edit-gate.py:132-150</code></div>
+      <div class="node q" data-k="ap" style="grid-area:1/4"><b>范围内有获批方案？</b><code class="src">edit-gate.py:173-188</code></div>
+      <div class="node q" data-k="un" style="grid-area:1/5"><b>最晚的判断行</b>在最晚的提问回答或计划模式结果之后？<br><code class="src">edit-gate.py:191-193</code></div>
+      <div class="node ok" data-k="ok" style="grid-area:2/2"><b>放行</b>不检查</div>
+      <div class="node ok" data-k="ok2" style="grid-area:2/4"><b>放行</b>获批即视同有判断行</div>
+      <div class="node ok" data-k="ok3" style="grid-area:2/5; justify-self:end; width:55%"><b>放行</b></div>
+      <div class="node blk" data-k="rs" style="grid-area:3/5"><b>有拒绝理由</b>只读意图、无判断行，或关口后未重判：<code>missing_unit</code> · <code>readonly_unit</code> · <code>unrejudged_after_gate</code><br><code class="src">edit-gate.py:28-32</code></div>
+      <div class="node" data-k="mk" style="grid-area:3/4"><b>独占创建拒绝标记</b><code>~/.fable-advisor/edit-gate/&lt;会话&gt;-&lt;用户消息&gt;-&lt;哈希&gt;.deny</code><br><code class="src">edit-gate.py:200-214</code></div>
+      <div class="node blk" data-k="dn" style="grid-area:4/4"><b>拒绝这次写入</b>理由写明改法；台账记 <code>deny</code>；顺带删除 7 天前的标记<br><code class="src">edit-gate.py:262-273</code></div>
+      <div class="node ok" data-k="al" style="grid-area:3/3"><b>放行</b>这条用户消息已拒过一次<br><code class="src">edit-gate.py:274-276</code></div>
+    </div>
+    <p class="cap">读不到会话记录、负载缺字段或解析失败时放行，并在 stderr 写一行。 <code class="src">edit-gate.py:255-259</code><code class="src">edit-gate.py:279-286</code></p>
+  </div>
+  <div class="grid g3">
+    <div class="panel">
+      <h3>豁免清单</h3>
+      <ul class="plain small">
+        <li><code>CLAUDE_CODE_ENTRYPOINT</code> 以 <code>sdk-</code> 开头 <code class="src">edit-gate.py:249</code></li>
+        <li>子代理的写入：负载带 <code>agent_id</code> 键 <code class="src">edit-gate.py:250</code></li>
+        <li>没有目标路径，或目标在会话 <code>cwd</code> 之外 <code class="src">edit-gate.py:47-55</code></li>
+        <li><code>cwd</code> 下的 <code>.scratch/</code> <code>.memory/</code> <code>.fable-advisor/</code> <code>.trellis/</code> <code class="src">edit-gate.py:22</code></li>
+        <li><code>.claude*/plans/</code>、<code>.claude*/projects/*/memory/</code>、名为 <code>temp</code> 或 <code>scratchpad</code> 的目录、<code>/tmp/</code> <code class="src">edit-gate.py:23</code><code class="src">edit-gate.py:59</code></li>
+      </ul>
+      <p class="cap">路径按 Windows 规则规范化并忽略大小写后比较。 <code class="src">edit-gate.py:42-43</code></p>
+    </div>
+    <div class="panel">
+      <h3>什么算数</h3>
+      <ul class="plain small">
+        <li><b>判断范围的起点</b>：最晚的一条真实用户消息；清上下文批准后的新会话里，是带 <code>planContent</code> 的第一条用户记录 <code class="src">edit-gate.py:94-110</code></li>
+        <li><b>获批方案</b>：<code>ExitPlanMode</code> 的非错误结果，带 <code>toolUseResult.plan</code>，或内容以 <code>User has approved your plan</code> 开头；新会话里的 <code>planContent</code> 记录也算 <code class="src">edit-gate.py:173-188</code></li>
+        <li><b>编程判断行</b>：形如 <code>Unit: … who=… basis=…</code>，<code>basis</code> 不含「只读」「不改动」「不修改」「排查」「诊断」「澄清」「探查」及对应英文词 <code class="src">edit-gate.py:14-17</code></li>
+        <li><b>关口重设范围</b>：<code>AskUserQuestion</code> 的回答与 <code>ExitPlanMode</code> 的结果之后，要一条新的判断行；它们不重设拒绝计数 <code class="src">edit-gate.py:166-171</code><code class="src">edit-gate.py:191-193</code></li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>拒后放行与误拒</h3>
+      <ul class="plain small">
+        <li>拒绝标记以会话编号与用户消息编号命名；同一条消息里并行的两次写入也只拒一次 <code class="src">edit-gate.py:200-214</code></li>
+        <li>拒后的第一次写入另建 <code>.seen</code> 标记；仍不满足放行条件，或被拒调用所在的助手消息里已有编程判断行时，台账记 <code>allow_after_deny</code> <code class="src">edit-gate.py:238-244</code></li>
+        <li>后一种记 <code>false_positive: true</code>：钩子看不到与写入同一条消息里的判断行，这次合规写入被拒了一次 <code class="src">edit-gate.py:195-197</code><code class="src">edit-gate.py:36</code></li>
+      </ul>
+      <pre class="line" style="margin-top:8px">fable-advisor edit gate: No Unit: judgment is in scope. For a small edit, write `Unit: …` … in a message before the write. …</pre>
+      <p class="cap">拒绝理由的开头与改法。 <code class="src">edit-gate.py:29</code><code class="src">edit-gate.py:33-39</code></p>
+    </div>
+  </div>
+  <div class="panel">
+    <h3><code>plan-gate.py</code>：<code>ExitPlanMode</code> 前的方案格式检查</h3>
+    <div class="steps">
+      <div><b>分工行</b>至少一行 <code>Unit: … who=… basis=…</code> <code class="src">plan-gate.py:9</code><code class="src">plan-gate.py:63-65</code></div>
+      <div><b>拨盘</b><code>who</code> 不是 <code>self</code> 的行都带 <code>dial=</code> <code class="src">plan-gate.py:10</code><code class="src">plan-gate.py:66-67</code></div>
+      <div><b>复杂方案</b>有 <code>Plan: complex</code> 一行时才查后两项 <code class="src">plan-gate.py:68-69</code></div>
+      <div><b>四个标题</b>一致、采纳、排除、分歧，各占一个 Markdown 标题 <code class="src">plan-gate.py:18-48</code></div>
+      <div><b>Gemini 回执</b><code>Gemini: &lt;64 位小写十六进制&gt;</code>，对应一份 <code>complete</code> 的 agy 回执 <code class="src">plan-gate.py:12</code><code class="src">plan-gate.py:73-80</code></div>
+    </div>
+    <p class="cap">任一项不满足就拒绝，理由列出全部改法；输入解析失败时放行并写一行 stderr。 <code class="src">plan-gate.py:83-101</code></p>
+  </div>
+</section>
+
+<section class="sec" id="s-telemetry">
+  <h2><span class="no">15</span>回执、台账与复盘</h2>
+  <p class="lede">目标仓库的回执会被开场清理删掉。台账把复盘需要的摘要写进各侧家目录的 <code>~/.fable-advisor/telemetry.jsonl</code>；复盘脚本把台账、打点与会话记录合在一起出报告。 <code class="src">session-start.py:61-82</code><code class="src">runner-common.mjs:387-409</code></p>
+  <div class="panel fw">
+    <div class="flow" style="--minw:900px; grid-template-columns: 1fr 1.1fr 1fr; column-gap: 60px; row-gap: 10px;"
+      data-edges="w1>tl:h@.5,.08; w2>tl:h@.5,.22; w3>tl:h@.5,.36; w4>tl:h@.5,.5; w5>tl:h@.5,.64; w6>tl:h@.5,.78; w7>tl:h@.5,.92; w8>fl:h; tl>au:h@.5,.25; fl>au:h@.5,.6; tr>au:h@.5,.9">
+      <div class="node hook left" data-k="w1" style="grid-area:1/1"><b>session-start.py</b><code>session_start</code></div>
+      <div class="node hook left" data-k="w2" style="grid-area:2/1"><b>route-gate.py</b><code>route_gate</code></div>
+      <div class="node hook left" data-k="w3" style="grid-area:3/1"><b>receipt-gate.py</b><code>receipt_gate</code></div>
+      <div class="node hook left" data-k="w4" style="grid-area:4/1"><b>edit-gate.py</b><code>edit_gate</code></div>
+      <div class="node gpt left" data-k="w5" style="grid-area:5/1"><b>run-codex.mjs</b><code>runner_receipt</code>，<code>lane: codex</code></div>
+      <div class="node gem left" data-k="w6" style="grid-area:6/1"><b>run-agy.mjs</b><code>runner_receipt</code>，<code>lane: agy</code>，另记 <code>producer</code></div>
+      <div class="node gpt left" data-k="w7" style="grid-area:7/1"><b>run-batch.mjs</b><code>batch_receipt</code></div>
+      <div class="node user left" data-k="w8" style="grid-area:8/1"><b>flag.py</b>用户用 <code>!</code> 前缀运行</div>
+      <div class="node" data-k="tl" style="grid-area:1/2/8/3; align-self:stretch; display:flex; flex-direction:column; justify-content:center"><b><code>~/.fable-advisor/telemetry.jsonl</code></b>WSL 与 Windows 各一份；一行一条，单行不超过 4,096 字节<br><code class="src">telemetry.py:8</code><code class="src">telemetry.mjs:5</code></div>
+      <div class="node" data-k="fl" style="grid-area:8/2"><b><code>~/.fable-advisor/flags.jsonl</code></b></div>
+      <div class="node" data-k="tr" style="grid-area:9/2"><b>Claude Code 会话记录</b></div>
+      <div class="node ok" data-k="au" style="grid-area:1/3/10/4; align-self:stretch; display:flex; flex-direction:column; justify-content:center"><b><code>audit-telemetry.py</code></b>只在本仓库，不随插件发布；只读<br><br>按套餐分组报告复盘条件的计数与证据位置；需人工判定的条件只列候选<br><code class="src">audit-telemetry.py:729-748</code></div>
+    </div>
+  </div>
+  <div class="grid g2">
+    <div class="panel">
+      <h3>关口与车道回执的台账字段</h3>
+      <table class="mx keys">
+        <tbody>
+          <tr><th><code>edit_gate</code></th><td><code>session_id</code> <code>cwd</code> <code>tool_name</code> <code>decision</code>（<code>deny</code> · <code>allow_after_deny</code>）<code>reason_code</code>；<code>allow_after_deny</code> 另记 <code>false_positive</code>。不记目标路径 <code class="src">edit-gate.py:226-244</code></td></tr>
+          <tr><th><code>runner_receipt</code></th><td><code>spec_hash</code> <code>cwd</code> <code>lane</code>（<code>codex</code> · <code>agy</code>）<code>lane_session_id</code> <code>resumed_from</code> <code>role</code> <code>tier</code> <code>basis</code>（只记种类）<code>model_used</code> <code>effort</code> <code>mode</code> <code>error_class</code> <code>started_at</code> <code>finished_at</code> <code>changed_files</code> <code>verification_passed</code>；<code>agy</code> 另记 <code>producer</code>；报告模式的 <code>advisor</code> 另记 <code>verdict</code> <code>blocking_count</code> <code>suggestion_count</code> <code class="src">runner-common.mjs:387-409</code></td></tr>
+        </tbody>
+      </table>
+      <p class="cap">台账与打点含客户项目路径，只留在家目录。写进仓库的复盘输出用 <code>--redact</code>；它只替换路径，提交前通读。 <code class="src">AGENTS.md:46</code></p>
+    </div>
+    <div class="panel">
+      <h3>复盘脚本报告什么</h3>
+      <ul class="plain small">
+        <li>ADR 0038 条件 1–8、ADR 0039 条件 1–4 <code class="src">audit-telemetry.py:730-741</code></li>
+        <li>ADR 0045 条件 2（被拒后仍未补判断行就再写）、4（agy 写入检测，即 <code>unexpected_diff</code>）、5（agy 账号风控）、7（主线程改了交付物却没有插件 <code>advisor</code>，列候选）、8（<code>edit_gate</code> 误拒） <code class="src">audit-telemetry.py:742-746</code><code class="src">audit-telemetry.py:816-822</code></li>
+        <li>经 <code>Bash</code> 改交付物的抽检候选 <code class="src">audit-telemetry.py:747</code><code class="src">audit-telemetry.py:627-653</code></li>
+        <li><code>edit_gate</code> 的 <code>deny</code> 与 <code>allow_after_deny</code> 次数、<code>reason_code</code> 分布、被拒后转化率 <code class="src">audit-telemetry.py:853-861</code></li>
+        <li><code>agy</code> 派发次数与 <code>error_class</code> 分布 <code class="src">audit-telemetry.py:862-864</code></li>
+        <li>路由门拒绝原因、运行器错误类、回执门拦截次数、打点清单 <code class="src">audit-telemetry.py:881-894</code></li>
+      </ul>
+      <p class="cap"><code>--since</code> 先从台账与打点收集该日前一天之后出现的会话编号；修改时间更早、编号又不在其中、<code>subagents</code> 目录里也没有近期文件的会话记录不打开。 <code class="src">audit-telemetry.py:470-483</code><code class="src">audit-telemetry.py:486-506</code></p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="s-limits">
+  <h2><span class="no">16</span>测试与已知限制</h2>
+  <p class="lede">19 个 <code>tests/test_*.py</code> 在 WSL 下跑；两份 <code>.cjs</code> 只在原生 Windows Node 上跑。下列是与泳道、车道和关口直接相关的测试文件。</p>
+  <div class="panel">
+    <div class="grid g4" style="gap:8px">
+      <div class="small"><code>test_edit_gate.py</code><br>豁免路径、拒一次、判断范围、获批方案、误拒标记、并行写入、标记过期、放行时的单行诊断</div>
+      <div class="small"><code>test_plan_gate.py</code><br>分工行与 <code>dial=</code>、四个标题、Gemini 哈希与本地回执、坏输入放行</div>
+      <div class="small"><code>test_agy_runner.py</code><br>规格与路由拒绝、写入事件、命令与未知工具、长提示词、环境与防递归、续用、冷却与 <code>--force</code></div>
+      <div class="small"><code>test_dispatch.py</code><br>五个场景的规格、模板校验、审查差异内联与落盘、冷却、轮次上限、规格重名、信号转发</div>
+      <div class="small"><code>test_runner_contract.py</code><br>codex 规格校验、回执字段、续用窗口</div>
+      <div class="small"><code>test_telemetry.py</code><br>台账事件与单行上限、中文分组的发现计数</div>
+      <div class="small"><code>test_audit_telemetry.py</code><br>复盘条件、<code>--since</code> 预过滤、脱敏</div>
+      <div class="small"><code>test_route_gate.py</code> · <code>test_receipt_gate.py</code><br>路由门规则与 <code>Bash</code> 检查；回执门按车道给出的提示</div>
+      <div class="small"><code>test_routing_profile_parity.py</code><br>两个档案解析器读出同一张候选表，含 agy 续用窗口</div>
+      <div class="small"><code>test_context_budget.py</code><br>七个运行时文件的字符上限</div>
+      <div class="small"><code>test_session_start.py</code> · <code>test_gate_list_parity.py</code><br>判断卡注入与 3,000 字符上限；决策门清单两处一致</div>
+      <div class="small"><code>test_zh_mirror.py</code> · <code>test_shipped_wording.py</code><br>中文孪生一一对应；发布文字的措辞与规范记法</div>
+    </div>
+  </div>
+  <div class="lim" style="margin-top:12px">
+    <div class="panel"><b>经 <code>Bash</code> 写交付物不过首次写入关口</b><p>关口只匹配四个写文件工具；内联脚本、<code>sed -i</code>、重定向写入不经过它。 <code class="src">hooks.json:52</code></p><p class="fix">复盘脚本列出 <code>Bash</code> 改码的抽检候选，由人判定。</p></div>
+    <div class="panel"><b>同一条消息里的判断行会被多拒一次</b><p>钩子触发时宿主还没把当前助手消息写进会话记录，钩子读不到同一条消息里先写的判断行。 <code class="src">edit-gate.py:36</code></p><p class="fix">判断行先单独发出；被拒后重试即放行，台账记为误拒。</p></div>
+    <div class="panel"><b>只读意图按关键词判断</b><p><code>basis</code> 含「诊断」「排查」等词或其英文词时，按只读意图拒绝，即使单元是编程工作。 <code class="src">edit-gate.py:15-17</code></p><p class="fix"><code>basis</code> 写编程意图本身，不用这些词。</p></div>
+    <div class="panel"><b>拒绝标记只在拒绝时清理</b><p>过期标记的删除挂在拒绝路径上；从不拒绝的环境里旧标记不会被删。 <code class="src">edit-gate.py:266-269</code></p><p class="fix">标记很小；需要时手工删 <code>~/.fable-advisor/edit-gate/</code>。</p></div>
+    <div class="panel"><b>对话式拍板没有机械检查</b><p>不进宿主计划模式、用提问拍板时，<code>plan-gate.py</code> 不触发。 <code class="src">plan-gate.md:17</code></p><p class="fix">方案照样写分工表；首次写入关口仍要求判断行。</p></div>
+    <div class="panel"><b>方案格式检查比文档宽</b><p>标题可以是 1–6 级；含「拍板」的标题算「分歧」，含「未采纳」的算「排除」；<code>dial=</code> 只查存在，不查取值。 <code class="src">plan-gate.py:10-11</code><code class="src">plan-gate.py:18-26</code></p><p class="fix">按 <code>plan-gate.md</code> 写四个 <code>##</code> 标题与格内拨盘。</p></div>
+    <div class="panel"><b>agy 的间接写入只靠事后核对</b><p><code>run_command</code> 只记命令行，不判失败；不发事件的写入、写到工作区以外的写入都发现不了；被覆盖的未提交文件无法由运行器恢复。 <code class="src">agy-lane.md:35-38</code></p><p class="fix"><code>commands</code> 非空时，先用 <code>git status</code> 与 <code>git diff</code> 检查工作区再信任它。</p></div>
+    <div class="panel"><b>两条外部车道都能读到机密变量</b><p><code>codex</code> 车道继承完整环境；<code>agy</code> 车道只去掉宿主前缀的变量。车道执行的命令能读到其余变量的值。 <code class="src">agy-lane.md:42</code></p><p class="fix">不在提示词里引导模型读取或打印环境变量。</p></div>
+    <div class="panel"><b>防递归只在两个入口</b><p><code>run-agy.mjs</code> 与 <code>dispatch.mjs</code> 检查 <code>FABLE_LANE_ACTIVE</code>；<code>run-codex.mjs</code> 与 <code>run-batch.mjs</code> 不检查，<code>codex</code> 子进程也拿不到这个标记。 <code class="src">run-agy.mjs:451</code><code class="src">dispatch.mjs:285</code></p><p class="fix"><code>codex</code> <code>worker</code> 的契约在 Constraints 里写明不得再派发。</p></div>
+    <div class="panel"><b><code>codex</code> 冷却只覆盖经 <code>dispatch.mjs</code> 的派发</b><p>直接调用 <code>run-codex.mjs</code> 既不查冷却，也不记冷却。 <code class="src">dispatch.mjs:167-173</code></p><p class="fix">失败后连续重试前，先读上一份回执的 <code>next_action</code>。</p></div>
+    <div class="panel"><b>部分复盘条件要人工统计</b><p>复盘脚本不计算 ADR 0045 条件 1（拍板后仍绕过 <code>codex</code> <code>worker</code>）、3（小改被误拦并标为干扰）、6（盲双轨被打断或「采纳」连续为空）。 <code class="src">audit-telemetry.py:729-748</code></p><p class="fix">复盘时由人按会话记录与打点判定。</p></div>
+    <div class="panel"><b>宿主自带 <code>advisor</code> 可能被当成验收</b><p>插件文字不提宿主工具；宿主工具自己的说明仍要求「认为完成时调用」。没有机械保障。 <code class="src">ADR 0045 决策 13</code></p><p class="fix">复盘条件 7 列出主线程改了交付物、既没有派发 Claude 插件 <code>advisor</code> 也没有 <code>advisor</code> 运行器回执的会话，作为候选。 <code class="src">audit-telemetry.py:627-636</code></p></div>
+    <div class="panel"><b>回执里的型号与强度是提交值</b><p>两个运行器都不读 CLI 实际执行的配置。 <code class="src">runners.md:71</code></p><p class="fix">引用时写「已提交，未观测」。</p></div>
+    <div class="panel"><b>路由与轮次的机械范围</b><p>路由检查只验证依据存在与格式；返工上限只在 <code>dispatch.mjs</code> 的续用轮次里计数，其他派发靠主代理记账。 <code class="src">SKILL.md:88</code><code class="src">dispatch.mjs:140-165</code></p><p class="fix">主代理在任务件或回复里记每份契约的返工次数与验收轮数。</p></div>
+  </div>
+</section>
+
+<div class="part"><b>02</b><h2>相对 7.0.0 的变化</h2><p>对照 7.0.0 的发布提交 <code>1e088e4</code></p></div>
+
+<section class="sec" id="c-map">
+  <h2><span class="no">17</span>行为对照</h2>
+  <p class="lede">左列是 7.0.0 的做法，右列是 7.1.0 的做法；每行后面的编号是第一部分讲这件事的那一节。依据是 <code>git diff 1e088e4</code> 的删除行与新增行。</p>
+  <div class="panel">
+    <div class="ba">
+      <div class="h">方面</div><div class="h">7.0.0</div><div class="h x"></div><div class="h">7.1.0</div>
+      <div class="k">方案拍板</div><div class="o">判断卡没有拍板关口；方案定稿后直接执行</div><div class="x">→</div><div class="n">新功能、跨两个以上模块、派 GPT 车道的工作先交带 <code>Unit:</code> 分工表的方案，批准后再改交付物；三档分级 <span class="chip">03</span></div>
+      <div class="k">委派默认 1</div><div class="o">修改、修审查发现、几十行改动与贴页面的功能都自己做</div><div class="x">→</div><div class="n">只留对已有逻辑的几十行修改、修审查发现与页面耦合界面；跨后端与界面的需求按层拆单元 <span class="chip">04</span></div>
+      <div class="k">委派默认 3</div><div class="o">无源工作自己做</div><div class="x">→</div><div class="n">无源工作自己做，并先落盘，再派由它衍生的代码与测试 <span class="chip">04</span></div>
+      <div class="k">决策类型门</div><div class="o">五项都到点咨询 <code>advisor</code>；咨询用宿主自带的 <code>advisor</code> 工具</div><div class="x">→</div><div class="n">前三项走复杂方案（盲双轨 + 拍板）；放宽验收交用户；失败两次派插件 <code>advisor</code> 的 <code>check</code> 场景 <span class="chip">04</span></div>
+      <div class="k">宿主自带 advisor</div><div class="o">判断卡写明决策咨询用它</div><div class="x">→</div><div class="n">插件文字不提它；它的调用不算过任何插件关口；第 3 层以插件 <code>advisor</code> 的回执为准 <span class="chip">04</span> <span class="chip">08</span></div>
+      <div class="k">判断行的执行</div><div class="o">没有机械检查；编辑前提醒钩子推迟</div><div class="x">→</div><div class="n">首次写入关口：判断范围内没有编程判断行也没有获批方案时，每条用户消息拒第一次写入 <span class="chip">14</span></div>
+      <div class="k">计划模式</div><div class="o">不检查</div><div class="x">→</div><div class="n"><code>plan-gate.py</code> 在 <code>ExitPlanMode</code> 前查分工行，复杂方案另查四栏标题与 Gemini 回执 <span class="chip">14</span></div>
+      <div class="k">车道</div><div class="o"><code>codex</code> · <code>claude</code> · 交接</div><div class="x">→</div><div class="n">另加只读 <code>agy</code> 车道：Gemini 只出方案与文案意见 <span class="chip">07</span> <span class="chip">11</span></div>
+      <div class="k">GPT 型号</div><div class="o">两个型号：<code>gpt-6.2-sol</code>（premium）与 <code>gpt-6.2-astra</code>（flagship），格内多个强度</div><div class="x">→</div><div class="n">只登记 <span class="dial gpt">gpt-6.3-astra</span>；<code>worker</code> 与 <code>advisor</code> 行每档一个强度：<code>medium</code>、<code>high</code>、<code>xhigh</code> <span class="chip">06</span></div>
+      <div class="k">价格顺序</div><div class="o"><code>gpt-6.2-sol</code> &lt; <code>sonnet-5-5</code> &lt; <code>opus-5-5</code> &lt; <code>gpt-6.2-astra</code> &lt; <code>fable-5-2</code></div><div class="x">→</div><div class="n"><code>gemini-4-neon</code> &lt; <code>gpt-6.3-astra</code> &lt; <code>sonnet-5-5</code> &lt; <code>opus-5-5</code> &lt; <code>fable-5-2</code> <span class="chip">06</span></div>
+      <div class="k">advisor 映射</div><div class="o">验收 <code>gpt-6.2-sol</code> 强度 <code>medium</code>；高风险 <code>crux</code> 强度 <code>xhigh</code>；决策形状取默认之后的一级 <code>high</code></div><div class="x">→</div><div class="n">验收与决策都是 <span class="dial gpt">gpt-6.3-astra[medium]</span>；高风险 <span class="dial gpt">gpt-6.3-astra[high]</span>；盲双轨与文案顾问走 <span class="dial gem">gemini-4-neon[high]</span> <span class="chip">06</span></div>
+      <div class="k">codex 运行器的型号</div><div class="o">默认 <code>gpt-6.2-astra</code>；旧型号按 <code>gpt-6.2-astra</code> 或 <code>gpt-6.2-sol</code> 校验</div><div class="x">→</div><div class="n">默认 <span class="dial gpt">gpt-6.3-astra</span>；五个旧型号照请求运行，路由检查都读作 <span class="dial gpt">gpt-6.3-astra</span> <span class="chip">10</span></div>
+      <div class="k">运行器代码</div><div class="o"><code>run-codex.mjs</code> 一个文件</div><div class="x">→</div><div class="n">共用部分搬进 <code>runner-common.mjs</code>，<code>run-codex.mjs</code> 行为不变 <span class="chip">09</span></div>
+      <div class="k">派发入口</div><div class="o">手写待处理规格，再跑运行器</div><div class="x">→</div><div class="n"><code>dispatch.mjs --scene</code> 一条命令；五份场景模板；手写规格照样可用 <span class="chip">12</span></div>
+      <div class="k">失败冷却</div><div class="o">没有</div><div class="x">→</div><div class="n"><code>agy</code> 车道与经 <code>dispatch.mjs</code> 的 <code>codex</code> 派发有 300 秒冷却 <span class="chip">09</span></div>
+      <div class="k">发现计数</div><div class="o">只认英文行首标记；中文分组标题下的条目记为 0</div><div class="x">→</div><div class="n">兼容「阻断」「建议」标签与分组标题，不重复计数 <span class="chip">09</span></div>
+      <div class="k">回执门提示</div><div class="o">一律给 <code>run-codex.mjs</code> 命令</div><div class="x">→</div><div class="n">按规格车道给命令；账号风控与未登录提示不要重试；冷却提示等待或 <code>--force</code> <span class="chip">13</span></div>
+      <div class="k">路由门</div><div class="o"><code>Bash</code> 条目只看 <code>run-codex.mjs</code> 与 <code>run-batch.mjs</code>；拒绝模板的候选只排除 <code>gpt-</code></div><div class="x">→</div><div class="n">另看 <code>run-agy.mjs</code> 与 <code>dispatch.mjs</code>；拒绝模板只推荐 Claude 候选，不推荐 Gemini <span class="chip">13</span></div>
+      <div class="k">台账</div><div class="o"><code>runner_receipt</code> 只有 <code>lane: codex</code></div><div class="x">→</div><div class="n">另有 <code>edit_gate</code> 事件与 <code>lane: agy</code> 的回执 <span class="chip">15</span></div>
+      <div class="k">复盘脚本</div><div class="o"><code>--since</code> 不预过滤，WSL 跨盘扫描超时；有宿主 <code>advisor</code> 一栏</div><div class="x">→</div><div class="n">按台账与修改时间预过滤；删去宿主 <code>advisor</code> 一栏；新增 ADR 0045 条件、<code>edit_gate</code> 与 <code>agy</code> 统计 <span class="chip">15</span></div>
+      <div class="k">字符上限</div><div class="o">五个运行时文件</div><div class="x">→</div><div class="n">七个：另加 <code>plan-gate.md</code> 5,000 与 <code>agy-lane.md</code> 6,000 <span class="chip">16</span> <span class="chip">21</span></div>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>没有变</h3>
+    <div class="chips">
+      <span class="chip">路由行格式与依据种类</span>
+      <span class="chip">十份代理文件的强度</span>
+      <span class="chip"><code>explorer</code> 行的候选</span>
+      <span class="chip"><code>codex</code> 运行器的错误类、回执字段与 <code>receipt_version</code></span>
+      <span class="chip">报告模式在脏基线下跳过 <code>unexpected_diff</code> 的逻辑</span>
+      <span class="chip">批次调度器只接受 <code>codex</code></span>
+      <span class="chip"><code>claude</code> 与 <code>codex</code> 车道 1 小时续用窗口</span>
+      <span class="chip">交接车道的流程</span>
+      <span class="chip">两轮审查封顶；车道交回后不重跑已通过的检查</span>
+    </div>
+    <p class="cap"><code class="src">ADR 0045 决策 2</code><code class="src">ADR 0045 未采纳</code><code class="src">run-codex.mjs:787</code><code class="src">run-batch.mjs:58</code></p>
+  </div>
+</section>
+
+<section class="sec" id="c-why">
+  <h2><span class="no">18</span>7.0.0 发布后的发现</h2>
+  <p class="lede">7.0.0 发布后的使用核查（统计到 2026-12-12T08:04Z，排除一个元分析会话）显示：开场注入与技能加载正常，核心分工与第 3 层验收链路没有跑通。 <code class="src">ADR 0045 背景 §1</code></p>
+  <div class="grid g4">
+    <div class="panel" style="border-top:3px solid var(--blk)"><h3>委派实现为 0</h3><p class="small" style="margin:0">34 个活跃交互会话（24 个改了交付物）里，经 <code>codex</code> 与 <code>claude</code> 车道派发的 <code>worker</code> 是 0 次，<code>run-batch.mjs</code> 调用 0 次。</p></div>
+    <div class="panel" style="border-top:3px solid var(--blk)"><h3>判断行全是 self</h3><p class="small" style="margin:0">全期 26 条 <code>Unit:</code> 判断行全部是 <code>who=self</code>。插件角色派发只出现在 3 个会话（8.8%）：1 次 <code>explorer</code>，2 次自改后补派的 <code>codex</code> <code>advisor</code>。</p></div>
+    <div class="panel" style="border-top:3px solid var(--hook)"><h3>两项复盘条件触发</h3><p class="small" style="margin:0"><code>0038-1</code>（改交付物却无判断行）达 11/24（45.8%），阈值是 3；<code>0038-2</code>（命中后端默认却自写且没写原因）达 3 例。另有 8 个会话在开场写了只读或澄清的判断行后，同一轮直接转入编码。</p></div>
+    <div class="panel" style="border-top:3px solid var(--hook)"><h3>两项工具缺陷</h3><p class="small" style="margin:0"><code>run-codex.mjs</code> 漏计中文分组标题下的 <code>blocking</code> 与 <code>suggestion</code>；<code>audit-telemetry.py</code> 忽略 <code>--since</code> 预过滤，在 WSL 跨盘扫描超时。</p></div>
+  </div>
+  <div class="panel">
+    <h3>推断的原因与本版的对应处理</h3>
+    <div class="tw">
+    <table class="mx">
+      <thead><tr><th style="width:36%">原因（推断）</th><th>7.1.0 的处理</th></tr></thead>
+      <tbody>
+        <tr><td>两侧全局 <code>CLAUDE.md</code> 仍是 6.x 的加载规则，写着「otherwise do not load it」与旧的任务件条件</td><td>第 24 节给出替换文本，由用户在两侧应用 <span class="chip">24</span> <code class="src">ADR 0045 决策 10</code></td></tr>
+        <tr><td>一个套餐的 <code>Agent</code> 工具说明带「不要派子代理」的文本，与「非阻塞直接行动」叠加</td><td>全局入口的替换文本之外，可另加一句常设授权，由用户决定是否加入 <span class="chip">24</span> <code class="src">ADR 0045 决策 10</code></td></tr>
+        <tr><td>澄清或方案定稿转入编码时没有执行期断点</td><td>方案拍板关口与首次写入关口 <span class="chip">03</span> <span class="chip">14</span> <code class="src">ADR 0045 决策 6、7</code></td></tr>
+        <tr><td>默认 1 的自做出口过宽，跨前后端的需求被整包自写；默认 3 缺「先立源，再派衍生」</td><td>收窄默认 1，按层拆单元；默认 3 补先落盘 <span class="chip">04</span> <code class="src">ADR 0045 决策 7</code></td></tr>
+        <tr><td>派 <code>codex</code> <code>worker</code> 的步骤远多于原地 <code>Edit</code></td><td><code>dispatch.mjs --scene work</code> 一条命令 <span class="chip">12</span> <code class="src">ADR 0045 决策 12</code></td></tr>
+        <tr><td>宿主自带 <code>advisor</code>（23/34 个会话用过）在完工时顺手替代了上下文干净的跨厂商插件 <code>advisor</code></td><td>插件规则与宿主工具解绑；第 3 层以插件 <code>advisor</code> 回执为准；复盘条件 7 跟踪 <span class="chip">04</span> <code class="src">ADR 0045 决策 13</code></td></tr>
+        <tr><td>两项工具缺陷</td><td>修复并补测试 <span class="chip">09</span> <span class="chip">15</span> <code class="src">ADR 0045 决策 9</code><code class="src">工单 04</code></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="cap">原始核查记录与三张反馈工单在 <code>.scratch/post-7-0-0-feedback/</code>：工单 01 判断行缺写与失真、后端默认被跳过、第 3 层覆盖缺口；工单 02 中文分组计数；工单 03 <code>--since</code> 预过滤。核查记录的索引另列一项「排查类请求在没有修改指示时直接改了源码或配置」，另案跟踪。核查记录本身统计到 2026-12-11，数字与上面不同；本页采用 ADR 0045 的数字。</p>
+  </div>
+</section>
+
+<section class="sec" id="c-cast">
+  <h2><span class="no">19</span>从 agent-cast 吸收的内容</h2>
+  <p class="lede"><code>agent-cast</code> 是一个 MIT 许可的本地开源参考。本版借鉴它的运行器工程设计与场景模板结构，不引入跨仓依赖；借用处在文件头注明出处与许可。 <code class="src">ADR 0045 决策 2、12</code><code class="src">run-agy.mjs:3</code><code class="src">runner-common.mjs:2</code></p>
+  <div class="panel">
+    <div class="tw">
+    <table class="mx">
+      <thead><tr><th style="width:28px">#</th><th style="width:170px">能力</th><th style="width:90px">状态</th><th>落地</th><th>原因</th></tr></thead>
+      <tbody>
+        <tr><td class="c">1</td><th>长提示词与 Windows <code>.cmd</code>/<code>.bat</code> 截断防线</th><td><span class="chip c-ok">采用</span></td><td>超阈值或经命令壳时走临时 UTF-8 文件；型号带强度后缀时不传 <code>--effort</code> <code class="src">run-agy.mjs:144-155</code></td><td>Windows 命令行有长度上限，命令壳会展开元字符。两侧实测 16,681 字符、39,789 字节的中文提示词经文件与直传都零乱码；按字节判断总不少于 UTF-16 单元数，所以总是安全</td></tr>
+        <tr><td class="c">2</td><th>账号风控与未登录硬停</th><td><span class="chip c-ok">采用</span></td><td><code>account_blocked</code> 与 <code>not_logged_in</code>，立即停 agy，回执写明不要重试 <code class="src">run-agy.mjs:28-29</code><code class="src">run-agy.mjs:312-313</code></td><td>重试或换候选循环会加重风控；登录只能由用户做</td></tr>
+        <tr><td class="c">3</td><th>子进程环境与防递归（只用于 <code>agy</code>）</th><td><span class="chip c-acc">修订后采用</span></td><td>去掉 <code>CLAUDE</code>、<code>CODEX_</code>、<code>ANTIGRAVITY_</code> 前缀变量；加 <code>FABLE_LANE_ACTIVE=1</code>；Windows 补 UTF-8 变量 <code class="src">run-agy.mjs:110-120</code></td><td>原先的 7 个变量清单漏掉多个宿主会话变量；按前缀去掉后两侧照常登录。机密变量不按名字剥离：名字黑名单会漏，而 <code>codex</code> 车道早已接受同样的暴露 <code class="src">工单 07</code></td></tr>
+        <tr><td class="c">4</td><th>工作区内容哈希快照</th><td><span class="chip c-blk">删去</span></td><td>运行器不取快照；<code>changed_files</code> 恒为空 <code class="src">agy-lane.md:38</code></td><td>提示词要求只评估时 agy 零写入（探针与两侧 6 次真实运行）；快照会把主代理与用户的并发写入误记到 agy 名下 <code class="src">工单 07</code></td></tr>
+        <tr><td class="c">5</td><th>失败冷却</th><td><span class="chip c-ok">采用</span></td><td>一条冷却原子写一个独立记录，读取取最新一条，不加锁；300 秒；codex 经 <code>dispatch.mjs</code> 只在 <code>codex_failed</code>、<code>idle_timeout</code> 时记，agy 在已启动且非 <code>complete</code>、非 <code>interrupted</code> 时记 <code class="src">dispatch.mjs:215-217</code><code class="src">run-agy.mjs:438-444</code> <code class="src">runner-common.mjs:541-627</code></td><td>防风控的连续重试。验收中发现加锁方案在持锁进程崩溃后要清理残留锁，清理与新锁之间有竞争，较早的记录会盖掉较新的</td></tr>
+        <tr><td class="c">6</td><th>审查场景自动附差异</th><td><span class="chip c-ok">采用</span></td><td>对 <code>HEAD</code> 或 <code>--diff</code> 基线的差异，含未跟踪新文件；60 KiB 内内联，超出写临时文件并在结束后删除 <code class="src">runner-common.mjs:644-663</code><code class="src">dispatch.mjs:252-261</code></td><td>审查方要看到新建文件；大差异不撑爆提示词</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="cap">第 1、2、3、5 项在 <code>agy</code> 车道生效；<code>run-codex.mjs</code> 的接口、行为、错误类与回执字段不变，<code>codex</code> 车道的冷却由 <code>dispatch.mjs</code> 在调用前检查、按回执记录。 <code class="src">ADR 0045 决策 2</code><code class="src">dispatch.mjs:167-173</code></p>
+  </div>
+  <div class="grid g2">
+    <div class="panel">
+      <h3>场景模板</h3>
+      <ul class="plain small">
+        <li><code>plan</code>、<code>check</code>、<code>review</code> 借鉴 <code>agent-cast</code> 的提示结构，正文首行注明出处与 MIT 许可 <code class="src">scenes/plan.md:12</code><code class="src">scenes/check.md:12</code><code class="src">scenes/review.md:12</code></li>
+        <li><code>ui-copy</code> 是本插件原创的提示词 <code class="src">ADR 0045 决策 12</code></li>
+        <li><code>work</code> 保留本仓库的底线：运行器跑验证并写回执，验收只读回执与限定路径差异，不重跑已通过的检查 <code class="src">scenes/work.md:10-12</code></li>
+        <li>二轮防发散条款：<code>review</code> 第二轮不重提已结案项、不翻旧代码、不报低风险 <code class="src">scenes/review.md:19</code></li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>没有吸收的部分</h3>
+      <ul class="plain small">
+        <li>ACP 通用协议适配器，或直接依赖 <code>cast.py</code>：会绕过回执门、路由门与台账</li>
+        <li>外部实践稿的「免确认直接合并发布」「主代理重跑车道测试」「固定顶配拨盘」</li>
+      </ul>
+      <p class="cap"><code class="src">ADR 0045 未采纳</code></p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="c-adr">
+  <h2><span class="no">20</span>决策与工单</h2>
+  <p class="lede">ADR 0045 定下本版的全部变化；五份旧 ADR 的状态行加了回指。工单目录是 <code>.scratch/swimlane-7-1/issues/</code>。括号里是 ADR 0045 的决策编号。</p>
+  <div class="grid g3">
+    <div class="panel">
+      <h3><span class="chip c-acc">流程</span> 泳道与拍板</h3>
+      <ul class="tight small">
+        <li>四阶段泳道；小改、方案、复杂方案三档；分工表复用判断行语法（1）</li>
+        <li>决策类型门按时点分 3 项与 2 项；盲双轨与四栏合并（3）</li>
+        <li>界面文案与交互顾问的保守触发（4）</li>
+        <li>判断卡收窄默认 1、补默认 3、加一行拍板触发句（7）</li>
+        <li>插件规则与宿主自带 <code>advisor</code> 解绑（13）</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3><span class="chip c-gem">车道</span> agy 与运行器</h3>
+      <ul class="tight small">
+        <li>只读 <code>agy</code> 车道，<code>run-agy.mjs</code> 与共用内核 <code>runner-common.mjs</code>；吸收 <code>agent-cast</code> 的工程设计（2）</li>
+        <li>路由档案加 <code>gemini-4-neon</code>；GPT 只登记 <code>gpt-6.3-astra</code>；价格顺序；<code>agy</code> 续用窗口；路由门与回执门同步（5）</li>
+        <li><code>dispatch.mjs</code> 与五份场景模板（12）</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3><span class="chip c-hook">关口</span> 钩子、文档与工具</h3>
+      <ul class="tight small">
+        <li>首次写入关口 <code>edit-gate.py</code>；<code>plan-gate.py</code> 只用 <code>PreToolUse</code>（6）</li>
+        <li>按需文档 <code>plan-gate.md</code>、<code>agy-lane.md</code> 与 <code>scenes/</code>，预设字符上限（8）</li>
+        <li>修复中文分组计数与 <code>--since</code> 预过滤；复盘脚本扩展（9）</li>
+        <li>全局 <code>CLAUDE.md</code> 更新指引（10）；版本 7.1.0（11）</li>
+      </ul>
+    </div>
+  </div>
+  <div class="grid g2">
+    <div class="panel">
+      <h3>旧 ADR 的回指</h3>
+      <div class="tw"><table class="mx">
+        <tbody>
+          <tr><th>0038</th><td>决策 16 的编辑前提醒升级为首次写入关口；决策 2 的自做出口收窄；决策 20 被 ADR 0045 决策 13 取代</td></tr>
+          <tr><th>0039</th><td>「未采纳」第 1 条里的大方案盲双轨被采纳；第 4 条（车道交回后不重跑测试）继续有效</td></tr>
+          <tr><th>0041</th><td>台账加 <code>edit_gate</code> 事件与 <code>lane: "agy"</code>；复盘脚本删去宿主 <code>advisor</code> 一栏；口径表加 0045 条件与 <code>Bash</code> 抽检</td></tr>
+          <tr><th>0042</th><td>路由档案加只读 <code>agy</code> 车道的 <code>gemini-4-neon</code> 候选</td></tr>
+          <tr><th>0044</th><td>按需文件与预设上限延续到 <code>plan-gate.md</code> 与 <code>agy-lane.md</code></td></tr>
+        </tbody>
+      </table></div>
+      <p class="cap">依据：<code>git diff 1e088e4 -- docs/adr/</code>，主要是各文件的 Status 行。</p>
+    </div>
+    <div class="panel">
+      <h3>工单</h3>
+      <div class="tw"><table class="mx">
+        <thead><tr><th>#</th><th>内容</th><th>状态</th></tr></thead>
+        <tbody>
+          <tr><th>01</th><td><code>agy</code> 命令行、隔离基准与钩子机制的前置探针</td><td><span class="chip c-ok">resolved</span></td></tr>
+          <tr><th>02</th><td>只读 <code>agy</code> 运行器、共用内核、<code>dispatch.mjs</code>，路由档案与门禁的车道扩展</td><td><span class="chip c-ok">resolved</span></td></tr>
+          <tr><th>03</th><td><code>edit-gate.py</code> 与 <code>plan-gate.py</code></td><td><span class="chip c-ok">resolved</span></td></tr>
+          <tr><th>04</th><td>中文分组计数与 <code>--since</code> 预过滤；复盘口径扩展</td><td><span class="chip c-ok">resolved</span></td></tr>
+          <tr><th>05</th><td>判断卡、<code>plan-gate.md</code>、<code>agy-lane.md</code>、场景模板、词表与中文孪生</td><td><span class="chip c-ok">resolved</span></td></tr>
+          <tr><th>06</th><td>全局 <code>CLAUDE.md</code> 指引、本说明书、版本号与发布</td><td><span class="chip c-hook">needs-triage</span></td></tr>
+          <tr><th>07</th><td>精简 <code>agy</code> 运行器：去掉临时副本隔离、超阈值降级备份、内容哈希快照与机密变量黑名单</td><td><span class="chip c-ok">resolved</span></td></tr>
+        </tbody>
+      </table></div>
+      <p class="cap">每张工单文件第 3 行的 <code>Status:</code>。</p>
+    </div>
+  </div>
+  <div class="grid g2">
+    <div class="panel">
+      <h3>工单 07：<code>agy</code> 运行器的精简</h3>
+      <p class="small" style="margin:0">工单 02 交付的运行器先把工作区复制到临时目录运行，大仓库降级为原目录并在开跑前备份，再对真实工作区取内容哈希快照，并按名字黑名单剥离机密变量。用户审视实测后改为精简方案：原工作区运行，只读前言加工具事件检测，按宿主前缀去变量。依据是只读探针与两侧 6 次真实运行都零写入；快照还会把并发写入误记到 agy 名下。剩余风险写进 ADR 0045「已知缺口」第 5 项，即第 16 节的 agy 两条。 <code class="src">工单 07</code><code class="src">ADR 0045 决策 2</code></p>
+    </div>
+    <div class="panel">
+      <h3>GPT 换成 <span class="dial gpt">gpt-6.3-astra</span></h3>
+      <p class="small" style="margin:0">路由档案删去 <code>gpt-6.2-sol</code> 与 <code>gpt-6.2-astra</code>。<code>worker</code> 与 <code>advisor</code> 两行的 GPT 候选按列固定一档：<code>mainstay</code> <span class="dial gpt">gpt-6.3-astra[medium]</span>、<code>crux</code> <span class="dial gpt">gpt-6.3-astra[high]</span>、<code>rescue</code> <span class="dial gpt">gpt-6.3-astra[xhigh]</span>，位置取原先第一个 GPT 候选的位置。价格顺序里它占原先 <code>gpt-6.2-sol</code> 的位置。<code>run-codex.mjs</code> 默认型号随之改为它；旧型号仍可请求。 <code class="src">ADR 0045 决策 5</code><code class="src">run-codex.mjs:19-35</code></p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="c-budget">
+  <h2><span class="no">21</span>字符预算</h2>
+  <p class="lede">运行时文件按解码后的字符计。上限在裁剪前预设，不按实测上调。实线是本版，红色虚线是 7.0.0。</p>
+  <div class="panel">
+    <div class="bar"><span><code>delegation-card.md</code></span><span class="track"><span class="fill" style="width:99.6%"></span><span class="old" style="left:96.2%"></span></span><span class="mono">2,989 / 3,000</span></div>
+    <div class="bar"><span><code>SKILL.md</code></span><span class="track"><span class="fill" style="width:99.99%"></span><span class="old" style="left:99.8%"></span></span><span class="mono">25,997 / 26,000</span></div>
+    <div class="bar"><span><code>runners.md</code></span><span class="track"><span class="fill" style="width:79.5%"></span><span class="old" style="left:73.6%"></span></span><span class="mono">11,923 / 15,000</span></div>
+    <div class="bar"><span><code>plan-gate.md</code></span><span class="track"><span class="fill" style="width:90.7%"></span></span><span class="mono">4,536 / 5,000</span></div>
+    <div class="bar"><span><code>agy-lane.md</code></span><span class="track"><span class="fill" style="width:90.0%"></span></span><span class="mono">5,399 / 6,000</span></div>
+    <div class="bar"><span><code>routing-profile.md</code></span><span class="track"><span class="fill" style="width:95.4%"></span><span class="old" style="left:96.0%"></span></span><span class="mono">4,961 / 5,200</span></div>
+    <div class="tw" style="margin-top:10px">
+    <table class="mx">
+      <thead><tr><th>文件</th><th>7.0.0</th><th>7.1.0</th><th>上限</th><th>余量</th></tr></thead>
+      <tbody>
+        <tr><th><code>delegation-card.md</code></th><td>2,886</td><td>2,989</td><td>3,000</td><td>11</td></tr>
+        <tr><th><code>SKILL.md</code></th><td>25,949</td><td>25,997</td><td>26,000</td><td>3</td></tr>
+        <tr><th><code>runners.md</code></th><td>11,047</td><td>11,923</td><td>15,000</td><td>3,077</td></tr>
+        <tr><th><code>plan-gate.md</code></th><td>—</td><td>4,536</td><td>5,000</td><td>464</td></tr>
+        <tr><th><code>agy-lane.md</code></th><td>—</td><td>5,399</td><td>6,000</td><td>601</td></tr>
+        <tr><th><code>routing-profile.md</code></th><td>4,992</td><td>4,961</td><td>5,200</td><td>239</td></tr>
+        <tr><th><code>batch-scheduler.md</code></th><td>5,188</td><td>5,188</td><td>5,200</td><td>12</td></tr>
+        <tr><th><code>lanes-claude-code.md</code></th><td>3,437</td><td>3,437</td><td>4,000</td><td>563</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="cap">测量于 2026-12-12：<code>python3 tests/test_context_budget.py</code>（七个文件，7/7 通过）；判断卡与 7.0.0 的值用 Python 读文件或 <code>git show 1e088e4:&lt;路径&gt;</code> 后取 <code>len()</code>。判断卡上限在 <code>tests/test_session_start.py:185-186</code>，其余在 <code>tests/test_context_budget.py:13-21</code>。注入时 <code>{plugin_root}</code> 换成插件目录的绝对路径，实际注入的字符数随安装路径变长，可能超过 3,000；上限测试量的是文件本身。</p>
+  </div>
+</section>
+
+<section class="sec" id="c-files">
+  <h2><span class="no">22</span>文件变化</h2>
+  <p class="lede">7.1.0 发布集合相对 <code>1e088e4</code>：33 个修改（1,293 行增、683 行删），25 个新增（含本说明书），共 58 个。不含 <code>.scratch/</code>、<code>outputs/</code> 与其他 <code>docs/*.md</code>。</p>
+  <div class="panel">
+    <div style="display:flex; height:22px; border-radius:6px; overflow:hidden; font:600 11.5px/22px var(--mono); text-align:center">
+      <div class="b-A" style="width:43.1%">A 25</div><div class="b-M" style="width:56.9%">M 33</div>
+    </div>
+    <p class="cap">命令：<code>git diff --numstat 1e088e4 -- &lt;发布集合&gt;</code> 与 <code>git status --porcelain --untracked-files=all -- &lt;发布集合&gt;</code>。按发布流程，两个版本字段在说明书写完后升到 7.1.0。</p>
+  </div>
+  <div class="files" style="margin-top:12px">
+    <div class="panel"><h3><code>plugin/skills/orchestration/</code></h3><ul>
+      <li><span class="badge b-A">A</span> plan-gate.md</li>
+      <li><span class="badge b-A">A</span> agy-lane.md</li>
+      <li><span class="badge b-A">A</span> scenes/plan.md · ui-copy.md</li>
+      <li><span class="badge b-A">A</span> scenes/check.md · review.md · work.md</li>
+      <li><span class="badge b-M">M</span> delegation-card.md（+8 −6）</li>
+      <li><span class="badge b-M">M</span> SKILL.md（+6 −4）</li>
+      <li><span class="badge b-M">M</span> routing-profile.md（+16 −17）</li>
+      <li><span class="badge b-M">M</span> runners.md（+9 −3）</li>
+    </ul></div>
+    <div class="panel"><h3><code>plugin/hooks/</code> · <code>plugin/scripts/</code></h3><ul>
+      <li><span class="badge b-A">A</span> hooks/edit-gate.py</li>
+      <li><span class="badge b-A">A</span> hooks/plan-gate.py</li>
+      <li><span class="badge b-A">A</span> scripts/runner-common.mjs</li>
+      <li><span class="badge b-A">A</span> scripts/run-agy.mjs</li>
+      <li><span class="badge b-A">A</span> scripts/dispatch.mjs</li>
+      <li><span class="badge b-M">M</span> hooks/hooks.json（+24 −2）</li>
+      <li><span class="badge b-M">M</span> hooks/receipt-gate.py（+32 −9）</li>
+      <li><span class="badge b-M">M</span> hooks/route-gate.py（+6 −4）</li>
+      <li><span class="badge b-M">M</span> scripts/run-codex.mjs（+35 −491）</li>
+      <li><span class="badge b-M">M</span> scripts/routing-profile.mjs（+24 −5）</li>
+      <li><span class="badge b-M">M</span> .claude-plugin/plugin.json（描述与版本）</li>
+    </ul></div>
+    <div class="panel"><h3><code>tests/</code>（12）</h3><ul>
+      <li><span class="badge b-A">A</span> test_agy_runner.py</li>
+      <li><span class="badge b-A">A</span> test_dispatch.py</li>
+      <li><span class="badge b-A">A</span> test_edit_gate.py</li>
+      <li><span class="badge b-A">A</span> test_plan_gate.py</li>
+      <li><span class="badge b-M">M</span> test_audit_telemetry.py</li>
+      <li><span class="badge b-M">M</span> test_telemetry.py</li>
+      <li><span class="badge b-M">M</span> test_route_gate.py</li>
+      <li><span class="badge b-M">M</span> test_receipt_gate.py</li>
+      <li><span class="badge b-M">M</span> test_routing_profile_parity.py</li>
+      <li><span class="badge b-M">M</span> test_runner_contract.py</li>
+      <li><span class="badge b-M">M</span> test_runner_lifecycle_windows.cjs</li>
+      <li><span class="badge b-M">M</span> test_context_budget.py</li>
+    </ul></div>
+    <div class="panel"><h3><code>docs/zh/</code>（11）</h3><ul>
+      <li><span class="badge b-A">A</span> skills/…/plan-gate.md · agy-lane.md</li>
+      <li><span class="badge b-A">A</span> skills/…/scenes/ 五份孪生</li>
+      <li><span class="badge b-M">M</span> skills/…/delegation-card.md · SKILL.md</li>
+      <li><span class="badge b-M">M</span> skills/…/routing-profile.md · runners.md</li>
+    </ul>
+    <h3 style="margin-top:10px"><code>docs/adr/</code>（6）</h3><ul>
+      <li><span class="badge b-A">A</span> 0045</li>
+      <li><span class="badge b-M">M</span> 0038 · 0039 · 0041 · 0042 · 0044</li>
+    </ul></div>
+    <div class="panel"><h3>其余</h3><ul>
+      <li><span class="badge b-M">M</span> scripts/audit-telemetry.py（+294 −22）</li>
+      <li><span class="badge b-M">M</span> README.md（+73 −17）</li>
+      <li><span class="badge b-M">M</span> CONTEXT.md（+17 −5）</li>
+      <li><span class="badge b-M">M</span> AGENTS.md（规范型号示例）</li>
+      <li><span class="badge b-M">M</span> .gitignore（加 <code>.agent-discuss/</code>）</li>
+      <li><span class="badge b-M">M</span> .claude-plugin/marketplace.json（版本）</li>
+      <li><span class="badge b-A">A</span> docs/manuals/7.1.0.html</li>
+    </ul></div>
+  </div>
+  <p class="cap"><code>run-codex.mjs</code> 的大量删除是共用部分搬进 <code>runner-common.mjs</code>。 <code class="src">ADR 0045 影响范围</code></p>
+</section>
+
+<section class="sec" id="c-not">
+  <h2><span class="no">23</span>没有做的事</h2>
+  <div class="lim">
+    <div class="panel"><b><span class="chip c-acc">0045</span> 没有采纳</b><ul class="tight small">
+      <li>把首次写入关口做成不拒绝的提醒：判断卡本身就是提醒，7.0.0 的缺写率已证明不够</li>
+      <li>让 <code>run-batch.mjs</code> 支持 <code>agy</code>：<code>agy</code> 只跑单票只读任务</li>
+      <li>靠 <code>agy</code> 的 <code>--mode plan</code>、<code>--sandbox</code> 或 <code>--settings</code> 严格模式保证只读：前两个照样写文件，严格模式连读文件也拒绝</li>
+      <li>临时副本隔离、超阈值降级备份、内容哈希快照（工单 07 删去）</li>
+      <li>用内容哈希替换 <code>codex</code> 报告模式的脏基线跳过逻辑：<code>codex</code> 报告模式有只读沙盒，替换后脏工作区里的并发写入会被误判</li>
+    </ul></div>
+    <div class="panel"><b><span class="chip c-acc">0045</span> 没有采纳（续）</b><ul class="tight small">
+      <li>只靠 <code>ExitPlanMode</code> 钩子充当拍板关口：不进计划模式就拦不住直接编辑</li>
+      <li>用 <code>PostToolUse</code> 写批准标记：批准框默认项「清上下文并批准」不触发它</li>
+      <li>为避免同一条消息的误拒，规定判断行先单独发出，或把关口降为只记录：前者占判断卡字符，后者推翻拒一次</li>
+      <li>按名字剥离机密变量：<code>codex</code> 车道剥了会断认证；名字黑名单会漏</li>
+      <li>用改码行数或文件数作拍板门槛</li>
+      <li>把 <code>agy</code> 开放为写代码的 <code>worker</code> 或代码验收的 <code>advisor</code></li>
+      <li>引入通用协议适配器或直接依赖 <code>agent-cast</code> 的脚本：插件保持自含，不绕过回执门、路由门与台账</li>
+      <li>照搬外部实践稿的免确认合并发布、主代理重跑车道测试与固定顶配拨盘</li>
+    </ul></div>
+    <div class="panel"><b>推迟或不做</b><ul class="tight small">
+      <li><code>agy</code> 运行前用 <code>git stash create</code> 留恢复点：近零成本，本版不做</li>
+      <li>给 <code>codex</code> 子进程加防递归标记：会改变 <code>run-codex.mjs</code> 的子进程环境</li>
+      <li>环境变量预检：用户接受机密变量可见的剩余风险</li>
+      <li>回执门对「改了交付物却没有插件 <code>advisor</code> 回执」加机械检查：先由复盘条件 7 统计</li>
+    </ul>
+    <p class="cap"><code class="src">ADR 0045 已知缺口 5</code><code class="src">ADR 0045 复盘条件 7</code></p></div>
+    <div class="panel"><b>仓外，由用户执行</b><ul class="tight small">
+      <li>两侧全局 <code>CLAUDE.md</code> 的入口更新（第 24 节）</li>
+      <li>两个版本字段升到 7.1.0、提交、推送与双侧更新，需要用户当次授权（工单 06）</li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="sec" id="c-upgrade">
+  <h2><span class="no">24</span>升级步骤</h2>
+  <div class="grid g2">
+    <div class="panel">
+      <h3>插件更新</h3>
+      <div class="rule"><i>1</i><b>WSL 一侧</b><p><code>claude plugin marketplace update fable-advisor</code>，然后 <code>claude plugin update fable-advisor@fable-advisor</code></p></div>
+      <div class="rule"><i>2</i><b>Windows 一侧</b><p>同样两条命令；从 WSL 发出时先切到 Windows 盘：<code>cd /mnt/c &amp;&amp; cmd.exe /c "claude plugin marketplace update fable-advisor &amp;&amp; claude plugin update fable-advisor@fable-advisor"</code> <code class="src">docs/agents/plugin-release.md:48</code></p></div>
+      <div class="rule"><i>3</i><b>重启会话</b><p>运行中的会话保留旧版本与旧路由档案，直到重启</p></div>
+      <div class="rule"><i>4</i><b>要用 <code>agy</code> 车道时</b><p>装好 <code>agy</code> 命令行，放在 <code>PATH</code> 上，并登录。没装时 <code>plan</code> 与 <code>ui-copy</code> 场景返回 <code>agy_unavailable</code>，没登录时返回 <code>not_logged_in</code></p></div>
+      <p class="cap"><code class="src">docs/agents/plugin-release.md:51-53</code><code class="src">run-agy.mjs:310-313</code></p>
+    </div>
+    <div class="panel">
+      <h3>旧的待处理规格</h3>
+      <p class="small" style="margin:0">写着第 10 节表里五个旧 GPT 型号的规格照常通过路由检查：运行器把它们读作 <span class="dial gpt">gpt-6.3-astra</span>。强度要落在该档的唯一强度上：<code>mainstay</code> <code>medium</code>，<code>crux</code> <code>high</code>，<code>rescue</code> <code>xhigh</code>。例如在 <code>mainstay</code> 档写一个默认强度为 <code>high</code> 的旧型号并省略 <code>effort</code>，判 <code>spec_invalid</code>，<code>reason</code> 写明合法拨盘。 <code class="src">run-codex.mjs:20-35</code><code class="src">run-codex.mjs:696-697</code><code class="src">routing-profile.md:58-59</code></p>
+      <h3 style="margin-top:12px">可选抽查</h3>
+      <p class="small" style="margin:0">版本目录存在不能证明内容已更新：在插件缓存的 <code>7.1.0</code> 目录里，对 <code>skills/orchestration/SKILL.md</code> 用 <code>grep -c</code> 查一句本版新增的文字。 <code class="src">docs/agents/plugin-release.md:55-60</code></p>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>全局 <code>CLAUDE.md</code> 的入口更新</h3>
+    <p class="small" style="margin:0 0 8px">在两侧每个配置目录的全局 <code>CLAUDE.md</code> 里，找到 <code>Platform Adapter</code> 下以 <code>- Orchestration:</code> 开头、含「otherwise do not load it」的五行条目，整条换成下面这一行。插件不改家目录里的文件，这一步由用户在每一侧自己应用，不会自动发生。 <code class="src">ADR 0045 决策 10</code></p>
+    <pre class="line">- Orchestration: the fable-advisor plugin injects its delegation card at session start. Judge each work unit by the card; at the plan-approval gate it names, present a plan with a `Unit:` assignment table and wait for approval. Load `fable-advisor:orchestration` before you dispatch, re-dispatch or accept a subagent or lane (a `mainstay` `explorer` excepted), and before you start a blind dual-track plan or a UI copy review.</pre>
+    <p class="cap">这是基础版替换文本。工单 06 另列一句可选的常设授权，是否加入由用户决定。</p>
+  </div>
+</section>
+
+<footer>
+  依据：<code>plugin/</code> 下的运行时文档、钩子与脚本；<code>scripts/audit-telemetry.py</code>；<code>tests/</code>；ADR 0045 及 ADR 0038、0039、0041、0042、0044 的状态行；<code>.scratch/swimlane-7-1/issues/</code> 的工单 01–07；<code>.scratch/post-7-0-0-feedback/</code> 的核查记录与反馈工单（只取摘要）；<code>git diff 1e088e4</code> 与未跟踪文件。字符数用 Python 按解码后的字符计。行号按 2026-12-12 的工作树。
+</footer>
+
+</main>
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  function box(el, base) {
+    var r = el.getBoundingClientRect();
+    var l = r.left - base.left, t = r.top - base.top;
+    return { l: l, t: t, r: l + r.width, b: t + r.height, w: r.width, h: r.height };
+  }
+  function at(B, side, f) {
+    if (side === 'top') return [B.l + B.w * f, B.t];
+    if (side === 'bottom') return [B.l + B.w * f, B.b];
+    if (side === 'left') return [B.l, B.t + B.h * f];
+    return [B.r, B.t + B.h * f];
+  }
+  function route(S, T, mode, off, f1, f2) {
+    var below = T.t >= S.b - 1, above = T.b <= S.t + 1;
+    var hov = Math.min(S.r, T.r) - Math.max(S.l, T.l) > 8;
+    var vov = Math.min(S.b, T.b) - Math.max(S.t, T.t) > 8;
+    if (!mode) mode = (below || above) && hov ? 'v' : vov ? 'h' : below ? 'hv' : 'l';
+    var s, t, p, x, y, m;
+    if (mode === 'v') {
+      s = at(S, below ? 'bottom' : 'top', f1); t = at(T, below ? 'top' : 'bottom', f2);
+      if (hov && f1 === .5 && f2 === .5) { x = (Math.max(S.l, T.l) + Math.min(S.r, T.r)) / 2; return [[x, s[1]], [x, t[1]]]; }
+      if (Math.abs(s[0] - t[0]) < 1) return [s, t];
+      m = (s[1] + t[1]) / 2; return [s, [s[0], m], [t[0], m], t];
+    }
+    if (mode === 'h') {
+      var right = T.l >= S.r - 1;
+      s = at(S, right ? 'right' : 'left', f1); t = at(T, right ? 'left' : 'right', f2);
+      if (Math.abs(s[1] - t[1]) < 1) return [s, t];
+      m = (s[0] + t[0]) / 2; return [s, [m, s[1]], [m, t[1]], t];
+    }
+    if (mode === 'hv') {
+      var tx = T.l + T.w * f2;
+      s = at(S, tx > S.l + S.w / 2 ? 'right' : 'left', f1);
+      y = T.t + T.h / 2 > s[1] ? T.t : T.b;
+      return [s, [tx, s[1]], [tx, y]];
+    }
+    if (mode === 'vh') {
+      var ty = T.t + T.h * f2;
+      s = at(S, ty > S.t + S.h / 2 ? 'bottom' : 'top', f1);
+      x = T.l + T.w / 2 > s[0] ? T.l : T.r;
+      return [s, [s[0], ty], [x, ty]];
+    }
+    if (mode === 'l') {
+      x = Math.min(S.l, T.l) - off; s = at(S, 'left', f1); t = at(T, 'left', f2);
+      return [s, [x, s[1]], [x, t[1]], t];
+    }
+    if (mode === 'r') {
+      x = Math.max(S.r, T.r) + off; s = at(S, 'right', f1); t = at(T, 'right', f2);
+      return [s, [x, s[1]], [x, t[1]], t];
+    }
+    if (mode === 'b') {
+      y = Math.max(S.b, T.b) + off; s = at(S, 'bottom', f1); t = at(T, 'bottom', f2);
+      return [s, [s[0], y], [t[0], y], t];
+    }
+    y = Math.min(S.t, T.t) - off; s = at(S, 'top', f1); t = at(T, 'top', f2);
+    return [s, [s[0], y], [t[0], y], t];
+  }
+  function draw(flow) {
+    var spec = (flow.getAttribute('data-edges') || '').split(';');
+    var base = flow.getBoundingClientRect();
+    var svg = flow.querySelector(':scope > svg.wires');
+    if (!svg) { svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'wires'); svg.setAttribute('aria-hidden', 'true'); flow.insertBefore(svg, flow.firstChild); }
+    svg.setAttribute('width', flow.scrollWidth); svg.setAttribute('height', flow.scrollHeight);
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    flow.querySelectorAll(':scope > .wl').forEach(function (n) { n.remove(); });
+    spec.forEach(function (raw) {
+      raw = raw.trim(); if (!raw) return;
+      var parts = raw.split('|'), head = parts[0].split(':'), ends = head[0].split('>');
+      var a = flow.querySelector('[data-k="' + ends[0].trim() + '"]'), b = flow.querySelector('[data-k="' + ends[1].trim() + '"]');
+      if (!a || !b) return;
+      var mm = /^([a-z]*)(\d*)(?:@([\d.]+)(?:,([\d.]+))?)?$/.exec((head[1] || '').trim()) || [];
+      var mode = mm[1] || '', off = mm[2] ? +mm[2] : 20, f1 = mm[3] ? +mm[3] : .5, f2 = mm[4] ? +mm[4] : .5;
+      var cls = (parts[2] || '').trim();
+      var pts = route(box(a, base), box(b, base), mode, off, f1, f2);
+      var path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', 'M' + pts.map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' L'));
+      var color = cls.indexOf('warn') >= 0 ? 'var(--blk)' : cls.indexOf('ok') >= 0 ? 'var(--ok)' : 'var(--wire)';
+      path.setAttribute('fill', 'none'); path.setAttribute('stroke', color); path.setAttribute('stroke-width', '1.6');
+      path.setAttribute('stroke-linejoin', 'round');
+      if (cls.indexOf('dash') >= 0) path.setAttribute('stroke-dasharray', '5 4');
+      svg.appendChild(path);
+      var e = pts[pts.length - 1], p = pts[pts.length - 2], dx = e[0] - p[0], dy = e[1] - p[1], len = Math.hypot(dx, dy) || 1;
+      dx /= len; dy /= len;
+      var head2 = document.createElementNS(NS, 'path'), k = 7, w = 4;
+      head2.setAttribute('d', 'M' + e[0] + ' ' + e[1] + ' L' + (e[0] - dx * k - dy * w) + ' ' + (e[1] - dy * k + dx * w) + ' L' + (e[0] - dx * k + dy * w) + ' ' + (e[1] - dy * k - dx * w) + ' Z');
+      head2.setAttribute('fill', color); svg.appendChild(head2);
+      var text = (parts[1] || '').trim();
+      if (!text) return;
+      var place = '';
+      if ('<>^_'.indexOf(text[0]) >= 0) { place = text[0]; text = text.slice(1); }
+      var best = 0, bi = 0;
+      for (var i = 1; i < pts.length; i++) { var d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (d > best) { best = d; bi = i; } }
+      var mx = (pts[bi][0] + pts[bi - 1][0]) / 2, my = (pts[bi][1] + pts[bi - 1][1]) / 2;
+      var vertical = Math.abs(pts[bi][0] - pts[bi - 1][0]) < 1;
+      if (!place) place = vertical ? '>' : '^';
+      var lab = document.createElement('span');
+      lab.className = 'wl' + (cls.indexOf('warn') >= 0 ? ' warn' : cls.indexOf('ok') >= 0 ? ' ok' : '');
+      lab.textContent = text;
+      flow.appendChild(lab);
+      var lw = lab.offsetWidth, lh = lab.offsetHeight;
+      var lx = place === '<' ? mx - lw - 6 : place === '>' ? mx + 6 : mx - lw / 2;
+      var ly = place === '^' ? my - lh - 2 : place === '_' ? my + 3 : my - lh / 2;
+      lab.style.left = lx + 'px'; lab.style.top = ly + 'px';
+    });
+  }
+  var flows = [].slice.call(document.querySelectorAll('.flow[data-edges]'));
+  var pending = false;
+  function all() { pending = false; flows.forEach(draw); }
+  function soon() { if (!pending) { pending = true; requestAnimationFrame(all); } }
+  window.addEventListener('resize', soon);
+  if (window.ResizeObserver) { var ro = new ResizeObserver(soon); flows.forEach(function (f) { ro.observe(f); }); }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(soon);
+  all();
+
+  var links = [].slice.call(document.querySelectorAll('.side nav a'));
+  var targets = links.map(function (a) { return document.querySelector(a.getAttribute('href')); });
+  var ticking = false;
+  function current() {
+    ticking = false; var idx = 0;
+    targets.forEach(function (t, i) { if (t && t.getBoundingClientRect().top <= 120) idx = i; });
+    links.forEach(function (a, i) { if (i === idx) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current'); });
+  }
+  document.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(current); } }, { passive: true });
+  current();
+})();
+</script>
+</body>
+</html>

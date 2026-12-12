@@ -4,25 +4,41 @@
 import argparse
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 import json
 import ntpath
+import os
 from pathlib import Path
 import posixpath
 import re
+import shlex
+from stat import S_ISREG
 
 
 UNLABELLED = "未标注"
 SKILL = "fable-advisor:orchestration"
 PLUGIN = "fable-advisor:"
 JUDGMENT = re.compile(r"^\s*Unit: .+ who=(self|explorer|worker|advisor) basis=(.*)$")
+READONLY = re.compile(
+    r"只读|不改动|不修改|排查|诊断|澄清|探查|read[- ]only|investigat|diagnos|clarif", re.I
+)
 VERDICT = re.compile(r"\b(?:ACCEPT-WITH-REWORK|REJECT|ACCEPT)\b")
 OMISSION = re.compile(r"漏|同类|也要改|其他入口|另一侧|另一端")
 WINDOWS_PATH = re.compile(r"^(?:[A-Za-z]:[/\\]|\\\\|//)")
+COORDINATION = {".scratch", ".memory", ".fable-advisor", ".trellis"}
+EXEMPT_PATH = re.compile(r"\\(?:\.claude[^\\]*\\(?:plans|projects\\[^\\]+\\memory)|temp|scratchpad)\\")
+EXTENDED_DRIVE = re.compile(r"^\\\\\?\\(?=[a-z]:\\)")
 ABSOLUTE_PATH = r"(?:[A-Za-z]:[/\\]|\\\\|/)"
 TEXT_PATH = re.compile(
     rf'''(?P<quote>["'`])(?P<quoted>{ABSOLUTE_PATH}[^\r\n]*?)(?P=quote)'''
     rf'''|(?<![A-Za-z0-9_./\\])(?P<bare>{ABSOLUTE_PATH}[^\s"'`<>|,，。；;（）()\]]*)'''
+)
+SHELL_WORD = r"""(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s'"\\<>|&;()])+"""
+SHELL_TOKEN = re.compile(rf"(?<!\S)\#[^\n]*|{SHELL_WORD}|<<<|<<-?|>>|>&|&&|\|\||[<>|&;()\n]")
+SCRIPT_WRITE = re.compile(
+    r"""\bopen\s*\(\s*(?P<open>[^,\n]+),\s*(?:mode\s*=\s*)?["'][wax][^"']*["']"""
+    r"""|\b(?P<path>Path\s*\([^\n]*?\))?\.?write_text\s*\("""
+    r"""|\bwriteFile(?:Sync)?\s*\(\s*(?P<node>[^,\n]+)"""
 )
 
 
@@ -46,7 +62,7 @@ def path_key(path):
 
 
 def project_path(cwd, path):
-    if not cwd:
+    if not cwd or not path:
         return None
     module = path_module(cwd)
     if path_module(path) is not module and path_module(path).isabs(path):
@@ -61,12 +77,30 @@ def project_path(cwd, path):
     return target if first not in {".", "..", ".fable-advisor"} else None
 
 
-def plugin_7(version):
+def deliverable_path(cwd, path):
+    if not cwd or not path:
+        return None
+    base = ntpath.normpath(EXTENDED_DRIVE.sub("", cwd.replace("/", "\\").casefold()))
+    if base.startswith("\\") and not base.startswith("\\\\") and path.startswith("//"):
+        path = "/" + path.lstrip("/")
+    root = base.rstrip("\\") + "\\"
+    normalized = EXTENDED_DRIVE.sub("", path.replace("/", "\\").casefold())
+    target = ntpath.normpath(ntpath.join(root, normalized))
+    if not target.startswith(root) or target.startswith("\\tmp\\") or EXEMPT_PATH.search(target):
+        return None
+    first, separator, _ = target[len(root):].partition("\\")
+    if separator and first in COORDINATION:
+        return None
+    module = path_module(cwd)
+    return module.normpath(module.join(cwd, path))
+
+
+def at_least_version(version, minimum):
     match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:-([^+]+))?(?:\+.+)?", version or "")
     if not match:
         return False
     numbers = tuple(int(part) for part in match.groups()[:3])
-    return numbers > (7, 0, 0) or (numbers == (7, 0, 0) and not match[4])
+    return numbers > minimum or (numbers == minimum and not match[4])
 
 
 class Output:
@@ -139,10 +173,11 @@ class Session:
     attachments: list = field(default_factory=list)
     loads: list = field(default_factory=list)
     dispatches: list = field(default_factory=list)
+    advisor_dispatched: bool = False
     workers: list = field(default_factory=list)
     verdicts: list = field(default_factory=list)
     prompts: list = field(default_factory=list)
-    host_advisors: list = field(default_factory=list)
+    bash_commands: list = field(default_factory=list)
     hook_denials: list = field(default_factory=list)
     hook_blocks: list = field(default_factory=list)
     last: Ref | None = None
@@ -205,6 +240,94 @@ def write_tool(block, ref, cwd):
     return Write(ref, path, cwd, sum(len(text.splitlines()) for text in texts))
 
 
+def shell_target(word):
+    if not word:
+        return None
+    if not re.fullmatch(r"'[^']*'", word) and re.search(r"[$\x60*?\[\]{}~]", word):
+        return None
+    words = shlex.split(word)
+    return words[0] if len(words) == 1 and words[0] else None
+
+
+def script_targets(script):
+    for match in SCRIPT_WRITE.finditer(script):
+        target = match["open"] or match["node"] or (match["path"][5:-1] if match["path"] else "")
+        literal = re.fullmatch(r"""(['"])([^'"\\]+)\1""", target.strip())
+        yield literal[2] if literal else None
+
+
+def command_targets(words, following):
+    if not words:
+        return
+    name = posixpath.basename(words[0])
+    args = words[1:]
+    if name == "tee" or (name in {"sed", "perl"} and any(re.match(r"^-[pn]*i", arg) for arg in args)):
+        operands = [arg for arg in args if not arg.startswith("-")]
+        if name != "tee" and not any(arg in {"-e", "-f"} for arg in args):
+            operands = operands[1:]
+        elif name != "tee":
+            operands = [arg for index, arg in enumerate(args)
+                        if not arg.startswith("-") and (not index or args[index - 1] not in {"-e", "-f"})]
+        yield from (shell_target(arg) for arg in operands or [None])
+    if not re.fullmatch(r"python(?:\d+(?:\.\d+)?)?|node(?:js)?", name):
+        return
+    for index, arg in enumerate(args[:-1]):
+        if arg in {"-c", "-e", "--eval"}:
+            script, = shlex.split(args[index + 1])
+            yield from script_targets(script)
+            return
+    for index, arg in enumerate(args[:-1]):
+        if arg in {"<<", "<<-"}:
+            delimiter = shell_target(args[index + 1])
+            lines = []
+            for line in following.splitlines():
+                if (line.lstrip("\t") if arg == "<<-" else line) == delimiter:
+                    break
+                lines.append(line)
+            yield from script_targets("\n".join(lines))
+            return
+
+
+def heredoc_length(words, following):
+    for index, arg in enumerate(words[:-1]):
+        if arg in {"<<", "<<-"}:
+            delimiter = shell_target(words[index + 1])
+            length = 0
+            for line in following.splitlines(keepends=True):
+                length += len(line)
+                text = line.rstrip("\r\n")
+                if (text.lstrip("\t") if arg == "<<-" else text) == delimiter:
+                    break
+            return length
+    return 0
+
+
+def bash_targets(command):
+    words = []
+    tokens = list(SHELL_TOKEN.finditer(command))
+    body_end = 0
+    for index, match in enumerate(tokens):
+        token = match[0]
+        if match.start() < body_end:
+            continue
+        if token.startswith("#"):
+            continue
+        next_token = tokens[index + 1] if index + 1 < len(tokens) else None
+        if token.isdecimal() and next_token and next_token[0].startswith((">", "<")) and match.end() == next_token.start():
+            continue
+        if token in {">", ">>"}:
+            following = next_token[0] if next_token else ""
+            yield shell_target(following) if re.fullmatch(SHELL_WORD, following) else None
+        if token[0] in "|&;()\n":
+            following = command[match.end():] if token.startswith("\n") else ""
+            yield from command_targets(words, following)
+            body_end = match.end() + heredoc_length(words, following)
+            words = []
+        elif not index or tokens[index - 1][0] not in {">", ">>", ">&", "<"}:
+            words.append(token)
+    yield from command_targets(words, "")
+
+
 def read_subagent(path, meta, session_id, session, descriptions, out):
     kind = meta.get("agentType", "")
     if not kind.startswith((PLUGIN + "worker-", PLUGIN + "advisor-")):
@@ -246,8 +369,6 @@ def read_assistant(row, content, record, session, agents, agent_types):
                 match = JUDGMENT.match(text)
                 if match:
                     session.judgments.append((ref, text.lstrip(), *match.groups()))
-        elif kind == "server_tool_use" and name == "advisor":
-            session.host_advisors.append(ref)
         elif kind == "tool_use":
             args = block.get("input", {})
             edit = write_tool(block, ref, row.get("cwd"))
@@ -259,10 +380,15 @@ def read_assistant(row, content, record, session, agents, agent_types):
                 agent_type = args["subagent_type"]
                 agents[block.get("id")] = agent_type, args.get("description")
                 session.dispatches.append((ref, plugin_role(agent_type), name))
+                if agent_type.startswith(PLUGIN + "advisor-"):
+                    session.advisor_dispatched = True
             elif name == "SendMessage" and args.get("to") in agent_types:
                 session.dispatches.append((ref, plugin_role(agent_types[args["to"]]), name))
-            elif name == "Bash" and any(runner in args.get("command", "") for runner in ("run-codex.mjs", "run-batch.mjs")):
-                session.dispatches.append((ref, None, name))
+            elif name == "Bash":
+                command = args.get("command", "")
+                session.bash_commands.append((ref, command, row.get("cwd")))
+                if any(runner in command for runner in ("run-codex.mjs", "run-batch.mjs")):
+                    session.dispatches.append((ref, None, name))
 
 
 def read_user(row, content, ref, session, agents, agent_types):
@@ -333,11 +459,53 @@ def configs(home):
             yield config
 
 
+def directory_entries(path):
+    try:
+        with os.scandir(path) as entries:
+            return list(entries)
+    except (FileNotFoundError, NotADirectoryError, PermissionError):
+        return []
+
+
+def transcript_is_recent(entry, session_dir, cutoff):
+    try:
+        info = entry.stat()
+        if S_ISREG(info.st_mode) and info.st_mtime >= cutoff:
+            return True
+        if session_dir is None or not session_dir.is_dir():
+            return False
+        for child in directory_entries(Path(session_dir.path) / "subagents"):
+            info = child.stat()
+            if S_ISREG(info.st_mode) and info.st_mtime >= cutoff:
+                return True
+    except OSError:
+        return True
+    return False
+
+
+def candidate_transcripts(projects, active, cutoff):
+    project_dirs = sorted(entry.path for entry in directory_entries(projects) if entry.is_dir())
+    for project in project_dirs:
+        entries = directory_entries(project)
+        names = {os.path.normcase(entry.name): entry for entry in entries}
+        for entry in sorted(entries, key=lambda entry: os.path.normcase(entry.name)):
+            if not os.path.normcase(entry.name).endswith(".jsonl"):
+                continue
+            path = Path(entry.path)
+            session_dir = names.get(os.path.normcase(path.stem))
+            if cutoff is None or path.stem in active or transcript_is_recent(entry, session_dir, cutoff):
+                yield path
+
+
 def read_homes(homes, since, out):
     sessions = defaultdict(Session)
     events = defaultdict(list)
-    seen_logs, seen_transcripts = set(), set()
+    homes = dict.fromkeys(homes)
+    seen_logs, seen_projects, seen_transcripts = set(), set(), set()
     days = (datetime.now(timezone.utc).date() - since.date()).days if since else 0
+    cutoff = since - timedelta(days=1) if since and since.date() > date.min else since
+    active = set()
+    cutoff_mtime = cutoff.timestamp() if cutoff else None
     for home in homes:
         for name in ("telemetry", "flags"):
             path = home / ".fable-advisor" / f"{name}.jsonl"
@@ -347,15 +515,21 @@ def read_homes(homes, since, out):
                         continue
                     session_id = event.get("session_id") or event.get("main_session_id")
                     ref = Ref(session_id, event.get("ts"), path, line)
+                    if cutoff and recent(ref, cutoff):
+                        active.update(event[key] for key in ("session_id", "main_session_id") if event.get(key))
                     out.remember(event.get("cwd"))
                     events[event.get("event")].append((ref, event))
                     if session_id and event.get("event") == "session_start":
                         sessions[session_id].starts.append((ref, event))
+    for home in homes:
         for config in configs(home):
             retain = json_object(config / "settings.json", out).get("cleanupPeriodDays", 30)
             if isinstance(retain, int) and retain < days:
                 out.line(f"警告：{out.path(str(config))} 的 cleanupPeriodDays 为 {retain} 天，复盘窗口为 {days} 天。")
-            for path in sorted((config / "projects").glob("*/*.jsonl")):
+            projects = config / "projects"
+            if not unseen(projects, seen_projects):
+                continue
+            for path in candidate_transcripts(projects, active, cutoff_mtime):
                 if unseen(path, seen_transcripts):
                     read_transcript(path, sessions[path.stem], seen_transcripts, out)
     if out.redact:
@@ -380,14 +554,15 @@ def recent(ref, since):
 def qualifying_starts(session, injected=False):
     return [
         (ref, event) for ref, event in session.starts
-        if plugin_7(event.get("plugin_version")) and (not injected or event.get("card") == "injected")
+        if at_least_version(event.get("plugin_version"), (7, 0, 0))
+        and (not injected or event.get("card") == "injected")
     ]
 
 
-def write_paths(writes, out, fallback_cwd=None):
+def write_paths(writes, out, fallback_cwd, resolve=project_path):
     paths = {}
     for edit in writes:
-        path = project_path(edit.cwd or fallback_cwd, edit.path) if fallback_cwd is not None else edit.path
+        path = resolve(edit.cwd or fallback_cwd, edit.path)
         if path:
             paths.setdefault(path_key(path), (edit.ref, out.path(path)))
     return [out.evidence(ref, path) for ref, path in paths.values()]
@@ -396,12 +571,11 @@ def write_paths(writes, out, fallback_cwd=None):
 def review_judgments(session, counts, since, out):
     if not qualifying_starts(session, injected=True):
         return
+    cwd = max(session.starts, key=time_order)[1].get("cwd")
     if not session.judgments:
-        cwd = max(session.starts, key=time_order)[1].get("cwd")
         edits = [edit for edit in session.writes if recent(edit.ref, since)]
-        edits = [edit for edit in edits if project_path(edit.cwd or cwd, edit.path)]
-        if edits:
-            evidence = write_paths(edits, out, cwd or "")
+        evidence = write_paths(edits, out, cwd)
+        if evidence:
             evidence.extend(out.evidence(ref, f"附件候选 {out.path(path)}")
                             for ref, path in session.attachments if recent(ref, since))
             counts["0038-1"].append(evidence)
@@ -411,7 +585,7 @@ def review_judgments(session, counts, since, out):
         following = session.judgments[index + 1][0] if index + 1 < len(session.judgments) else None
         edits = [edit for edit in session.writes if (edit.ref.line, edit.ref.part) > (ref.line, ref.part)
                  and (following is None or (edit.ref.line, edit.ref.part) < (following.line, following.part))]
-        counts["0038-2"].append([out.evidence(ref, f"{text}（依据原文 {basis}）"), *write_paths(edits, out)])
+        counts["0038-2"].append([out.evidence(ref, f"{text}（依据原文 {basis}）"), *write_paths(edits, out, cwd, resolve=lambda _, path: path)])
 
 
 def review_workers(session, counts, since, out):
@@ -448,6 +622,74 @@ def review_verdicts(session, counts, since, out):
     for ref, prompt in session.prompts:
         if recent(ref, since) and OMISSION.search(prompt):
             counts["0039-4"].append([out.evidence(ref, prompt)])
+
+
+def review_writes(session, counts, since, out):
+    cwd = max(session.starts, key=time_order)[1].get("cwd") if session.starts else None
+    eligible = any(at_least_version(event.get("plugin_version"), (7, 1, 0)) for _, event in session.starts)
+    advisor_receipt = any(role == "advisor" and source == "runner_receipt"
+                          for _, role, source in session.dispatches)
+    if eligible and not (session.advisor_dispatched or advisor_receipt):
+        edits = [edit for edit in session.writes if recent(edit.ref, since)]
+        paths = write_paths(edits, out, cwd, deliverable_path)
+        if paths:
+            counts["0045-7"].append(paths)
+    bash = []
+    for ref, command, command_cwd in session.bash_commands:
+        if not recent(ref, since):
+            continue
+        targets = dict.fromkeys(bash_targets(command))
+        details = []
+        for target in targets:
+            if target is None:
+                details.append("目标未解析")
+            elif target != "/dev/null":
+                path = deliverable_path(command_cwd or cwd, target)
+                if path:
+                    details.append(out.path(path))
+        if details:
+            bash.append(out.evidence(ref, "，".join(details)))
+    if bash:
+        counts["Bash"].append(bash)
+
+
+def review_edit_gates(sessions, rows, reviews, plans, out):
+    by_session = defaultdict(list)
+    for ref, event in rows:
+        counts = reviews[session_plan(sessions.get(ref.session), plans)]
+        if event.get("false_positive") is True:
+            counts["0045-8"].append([out.evidence(ref)])
+        if event.get("decision") == "allow_after_deny" and event.get("reason_code") is not None:
+            if event.get("false_positive") is not True:
+                counts["0045-2"].append([out.evidence(ref, event["reason_code"])])
+        if ref.session:
+            by_session[ref.session].append((ref, event))
+    for session_id, events in by_session.items():
+        session = sessions.get(session_id)
+        if session:
+            counts = reviews[session_plan(session, plans)]
+            counts["edit_gate 转化"].extend(converted_denials(events, session.judgments))
+
+
+def converted_denials(events, judgments):
+    timeline = [(ref, event.get("decision"), event.get("reason_code")) for ref, event in events if ref.when]
+    timeline.extend((ref, "judgment", None) for ref, _, _, basis in judgments
+                    if ref.when and not READONLY.search(basis))
+    denial, judgment, failed = None, False, False
+    for ref, decision, reason in sorted(timeline, key=lambda item: (
+        item[0].when, item[1] == "judgment", item[0].line, item[0].part
+    )):
+        if decision == "deny":
+            if judgment and not failed:
+                yield denial
+            denial, judgment, failed = ref, False, False
+        elif denial:
+            if decision == "judgment" and ref.when > denial.when:
+                judgment = True
+            elif decision == "allow_after_deny" and reason is not None:
+                failed = True
+    if judgment and not failed:
+        yield denial
 
 
 def flag_evidence(ref, flag, session, out):
@@ -497,6 +739,12 @@ CONDITIONS = {
     "0039-2": "需人工判定：建议项回执与打点",
     "0039-3": "需人工判定：未被检查拦下的文字规则违反（打点）",
     "0039-4": "需人工判定：同类遗漏输入与打点",
+    "0045-2": "被拒后仍未补判断行就再次写入",
+    "0045-4": "agy 触发写入检测",
+    "0045-5": "agy 账号风控",
+    "0045-7": "需人工判定：主线程改了交付物且无插件 advisor 派发或回执",
+    "0045-8": "edit_gate 误拒",
+    "Bash": "改码抽检（需人工判定）",
 }
 
 
@@ -540,6 +788,7 @@ def collect_reviews(sessions, events, plans, since, out):
         review_judgments(session, counts, since, out)
         review_workers(session, counts, since, out)
         review_verdicts(session, counts, since, out)
+        review_writes(session, counts, since, out)
         dispatch = dispatch_evidence(session, since, out)
         if dispatch:
             counts["0038-8"].append(dispatch)
@@ -564,6 +813,15 @@ def collect_reviews(sessions, events, plans, since, out):
             reviews[session_plan(sessions.get(ref.session), plans)]["0039-2"].append([
                 out.evidence(ref, f"契约 {event.get('spec_hash')}，建议 {event['suggestion_count']} 条")
             ])
+        if event.get("lane") == "agy":
+            counts = reviews[session_plan(sessions.get(ref.session), plans)]
+            error = event.get("error_class")
+            if error == "unexpected_diff":
+                counts["0045-4"].append([out.evidence(ref, f"契约 {event.get('spec_hash')}，error_class={error}")])
+            if error == "account_blocked":
+                counts["0045-5"].append([out.evidence(ref, f"契约 {event.get('spec_hash')}")])
+    review_edit_gates(sessions, ((ref, event) for ref, event in events["edit_gate"] if recent(ref, since)),
+                      reviews, plans, out)
     return reviews
 
 
@@ -575,8 +833,7 @@ def events_by_plan(sessions, events, plans, since):
                 grouped[session_plan(sessions.get(ref.session), plans)][kind].append((ref, event))
     for session in sessions.values():
         scoped = grouped[session_plan(session, plans)]
-        for label, refs in (("宿主 advisor 调用", session.host_advisors),
-                            ("会话记录中的钩子拒绝", session.hook_denials),
+        for label, refs in (("会话记录中的钩子拒绝", session.hook_denials),
                             ("会话记录中的回执门拦截", session.hook_blocks)):
             scoped[label].extend((ref, {}) for ref in refs if recent(ref, since))
     return grouped
@@ -591,6 +848,20 @@ def distribution(out, title, rows, field):
         out.line(f"  {value if value is not None else 'null'}：{len(refs)}")
         for ref in refs:
             out.line(f"    {out.evidence(ref)}")
+
+
+def print_lane_summary(counts, events, out):
+    denials = [(ref, event) for ref, event in events["edit_gate"] if event.get("decision") == "deny"]
+    allowed = sum(event.get("decision") == "allow_after_deny" for _, event in events["edit_gate"])
+    out.line(f"edit_gate deny 次数：{len(denials)}")
+    out.line(f"edit_gate allow_after_deny 次数：{allowed}")
+    distribution(out, "edit_gate deny reason_code 分布", denials, "reason_code")
+    converted = len(counts["edit_gate 转化"])
+    rate = f"{converted / len(denials):.1%}（{converted}/{len(denials)}）" if denials else "无拒绝记录"
+    out.line(f"edit_gate 被拒后转化率：{rate}")
+    agy = [(ref, event) for ref, event in events["runner_receipt"] if event.get("lane") == "agy"]
+    out.line(f"agy 派发次数：{len(agy)}")
+    distribution(out, "agy error_class 分布", agy, "error_class")
 
 
 def print_review(plan, counts, events, out):
@@ -609,11 +880,12 @@ def print_review(plan, counts, events, out):
     denials = [(ref, event) for ref, event in events["route_gate"] if event.get("decision") == "deny"]
     distribution(out, "route_gate 拒绝原因分布", denials, "reason")
     distribution(out, "runner_receipt error_class 分布", events["runner_receipt"], "error_class")
+    print_lane_summary(counts, events, out)
     blocks = [ref for ref, event in events["receipt_gate"] if event.get("decision") == "block"]
     out.line(f"receipt_gate 拦截次数：{len(blocks)}")
     for ref in blocks:
         out.line(f"  {out.evidence(ref)}")
-    for title in ("宿主 advisor 调用", "会话记录中的钩子拒绝", "会话记录中的回执门拦截"):
+    for title in ("会话记录中的钩子拒绝", "会话记录中的回执门拦截"):
         out.line(f"{title}：{len(events[title])}")
         for ref, _ in events[title]:
             out.line(f"  {out.evidence(ref)}")

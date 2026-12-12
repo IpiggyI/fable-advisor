@@ -40,7 +40,7 @@ def base_spec(**overrides):
 
 
 def fixture_profile():
-    cell = "gpt-6.2-astra[low*, medium, high, xhigh] › gpt-6.2-sol[medium, high*, xhigh, max]"
+    cell = "gpt-6.3-astra[low*, medium, high, xhigh]"
     table = "| Role | `mainstay` | `crux` | `rescue` |\n|---|---|---|---|\n"
     table += "".join("| %s | %s | %s | %s |\n" % (role, cell, cell, cell)
                      for role in ("explorer", "worker", "advisor"))
@@ -53,6 +53,7 @@ def copy_runner(tmp, name, *, preamble=True, report_preamble=True):
     scripts.mkdir(parents=True, exist_ok=True)
     shutil.copy2(REPO_ROOT / "plugin" / "scripts" / name, scripts / name)
     shutil.copy2(REPO_ROOT / "plugin" / "scripts" / "routing-profile.mjs", scripts / "routing-profile.mjs")
+    shutil.copy2(REPO_ROOT / "plugin" / "scripts" / "runner-common.mjs", scripts / "runner-common.mjs")
     orch = plugin / "skills" / "orchestration"
     orch.mkdir(parents=True, exist_ok=True)
     (orch / "routing-profile.md").write_text(fixture_profile(), encoding="utf-8")
@@ -193,8 +194,8 @@ def case_routing_profile_parser():
     module = REPO_ROOT / "plugin" / "scripts" / "routing-profile.mjs"
     with tempfile.TemporaryDirectory() as tmp:
         profile = Path(tmp) / "profile.md"
-        text = fixture_profile().replace("gpt-6.2-sol[medium, high*, xhigh, max]",
-                                         "bare-model › gpt-6.2-sol[high*, low, high]")
+        text = fixture_profile().replace("gpt-6.3-astra[low*, medium, high, xhigh]",
+                                         "bare-model › gpt-6.3-astra[high*, low, high]")
         profile.write_text(text)
         result = subprocess.run([NODE, str(module), "--dump", str(profile)], capture_output=True, text=True)
         assert result.returncode == 0, result.stderr
@@ -206,7 +207,7 @@ def case_routing_profile_parser():
             assert set(tiers) == {"mainstay", "crux", "rescue"}
             for dials in tiers.values():
                 assert dials == sorted(set(dials))
-                assert {"bare-model", "gpt-6.2-sol[high]", "gpt-6.2-sol[low]"} <= set(dials)
+                assert {"bare-model", "gpt-6.3-astra[high]", "gpt-6.3-astra[low]"} <= set(dials)
                 assert all("*" not in dial for dial in dials)
         for malformed, message in (
             ("invalid", "## Claude Code candidates"),
@@ -279,7 +280,7 @@ def case_route_validation():
         profile.write_text(fixture_profile().replace("low*, medium, high, xhigh", "low*, high, xhigh"))
         result, receipt = run_runner(runner, cwd, spec, bin_dir, env)
         assert result.returncode != 0 and receipt["error_class"] == "spec_invalid", (result.stderr, receipt)
-        assert "dial gpt-6.2-astra[medium] is outside worker/mainstay" in result.stderr, result.stderr
+        assert "dial gpt-6.3-astra[medium] is outside worker/mainstay" in result.stderr, result.stderr
         assert "set model and effort to a GPT dial" in receipt["reason"], receipt
         assert receipt["next_action"] == SPEC_FIX_NEXT_ACTION, receipt
         assert not call_log.exists() and receipt["lane_finished_at"] is None
@@ -406,8 +407,8 @@ def case_report_and_implement_modes():
             attempts = calls[1:]
             assert len(attempts) == 1, calls
             if failed_before_session:
-                assert receipt["model_requested"] == "gpt-6.2-astra"
-                assert receipt["model_used"] == "gpt-6.2-astra"
+                assert receipt["model_requested"] == "gpt-6.3-astra"
+                assert receipt["model_used"] == "gpt-6.3-astra"
                 assert receipt["fallback_reason"] is None
                 assert not prompt_log.exists()
                 continue
@@ -583,6 +584,28 @@ def case_empty_report():
     print("ASSERT empty_report: absent/empty/whitespace rejected; dirty_baseline skips unexpected_diff; text preserved; implement unchanged")
 
 
+def case_legacy_model_on_real_route():
+    with tempfile.TemporaryDirectory() as tmp:
+        cwd = Path(tmp) / "work"
+        cwd.mkdir()
+        bin_dir = Path(tmp) / "bin"
+        bin_dir.mkdir()
+        fake_git(bin_dir)
+        fake_report_cli(bin_dir)
+        call_log = Path(tmp) / "calls"
+        env = {"CALL_LOG": str(call_log), "PROMPT_LOG": str(Path(tmp) / "prompt")}
+        runner = REPO_ROOT / "plugin" / "scripts" / "run-codex.mjs"
+        result, receipt = run_runner(runner, cwd, base_spec(model="gpt-6.2-sol", effort="medium"), bin_dir, env)
+        assert result.returncode == 0 and receipt["error_class"] == "complete", (result.stderr, receipt)
+        assert (receipt["model_requested"], receipt["model_used"], receipt["effort"]) == (
+            "gpt-6.2-sol", "gpt-6.2-sol", "medium",
+        )
+        calls = [json.loads(line) for line in call_log.read_text().splitlines()]
+        [args] = [args for args in calls if args != ["--version"]]
+        assert args[args.index("--model") + 1] == "gpt-6.2-sol", args
+        assert "model_reasoning_effort=medium" in args, args
+
+
 def case_schema_defaults_and_validation():
     with tempfile.TemporaryDirectory() as tmp:
         bin_dir = Path(tmp) / "bin"
@@ -594,7 +617,7 @@ def case_schema_defaults_and_validation():
         _, astra = run_runner(codex, cwd, base_spec(), bin_dir)
         assert astra["error_class"] == "codex_unavailable"
         assert (astra["model_requested"], astra["model_used"], astra["effort"]) == (
-            "gpt-6.2-astra", "gpt-6.2-astra", "medium",
+            "gpt-6.3-astra", "gpt-6.3-astra", "medium",
         )
 
         _, sol = run_runner(codex, cwd, base_spec(model="gpt-6.2-sol"), bin_dir)
@@ -603,16 +626,21 @@ def case_schema_defaults_and_validation():
         )
         assert sol["fallback_reason"] is None
 
-        for legacy, effort in (("gpt-6-astra", "medium"), ("gpt-6.1-sol", "high"), ("gpt-6.1-terra", "high")):
+        for legacy, effort in (
+            ("gpt-6.2-astra", "medium"), ("gpt-6-astra", "medium"),
+            ("gpt-6.1-sol", "high"), ("gpt-6.1-terra", "high"),
+        ):
             _, receipt = run_runner(codex, cwd, base_spec(model=legacy), bin_dir)
             assert (receipt["error_class"], receipt["model_requested"], receipt["model_used"], receipt["effort"]) == (
                 "codex_unavailable", legacy, legacy, effort,
             ), receipt
-        # The fixture cell lists gpt-6.2-astra[low] but no gpt-6.2-sol[low], so [low] separates the two stand-ins.
+        _, terra_low = run_runner(codex, cwd, base_spec(model="gpt-6.1-terra", effort="low"), bin_dir)
+        assert terra_low["error_class"] == "codex_unavailable", terra_low
         _, astra_low = run_runner(codex, cwd, base_spec(model="gpt-6-astra", effort="low"), bin_dir)
         assert astra_low["error_class"] == "codex_unavailable", astra_low
-        _, terra_low = run_runner(codex, cwd, base_spec(model="gpt-6.1-terra", effort="low"), bin_dir)
-        assert terra_low["error_class"] == "spec_invalid", terra_low
+        _, terra_max = run_runner(codex, cwd, base_spec(model="gpt-6.1-terra", effort="max"), bin_dir)
+        assert terra_max["error_class"] == "spec_invalid", terra_max
+        assert "dial gpt-6.3-astra[max] is outside worker/mainstay" in terra_max["reason"], terra_max
 
         fake_codex(bin_dir)
         fake_git(bin_dir)
@@ -638,7 +666,7 @@ def case_schema_defaults_and_validation():
 
         for key, value, legal in (
             ("effort", "extreme", "low, medium, high, xhigh, max"),
-            ("model", 7, "gpt-6.2-astra, gpt-6.2-sol"),
+            ("model", 7, "gpt-6.3-astra, gpt-6.2-astra, gpt-6.2-sol, gpt-6-astra, gpt-6.1-sol, gpt-6.1-terra"),
             ("service_tier", "slow", "fast"),
         ):
             _, invalid = run_runner(codex, cwd, base_spec(**{key: value}), bin_dir)
@@ -742,7 +770,7 @@ def case_unavailable_receipt_fields():
         cwd.mkdir()
         _, receipt = run_runner(runner, cwd, base_spec(), bin_dir)
         assert receipt["error_class"] == "codex_unavailable"
-        expected_model = "gpt-6.2-astra"
+        expected_model = "gpt-6.3-astra"
         assert receipt["model_requested"] == expected_model
         assert receipt["model_used"] == expected_model
         assert receipt["fallback_reason"] is None
@@ -952,15 +980,15 @@ def case_codex_no_model_switch():
         calls = [json.loads(line) for line in call_log.read_text().splitlines()]
         attempts = [args for args in calls if args != ["--version"]]
         assert len(attempts) == 1
-        assert receipt["model_requested"] == "gpt-6.2-astra"
-        assert receipt["model_used"] == "gpt-6.2-astra"
-        assert receipt["model"] == "gpt-6.2-astra"
+        assert receipt["model_requested"] == "gpt-6.3-astra"
+        assert receipt["model_used"] == "gpt-6.3-astra"
+        assert receipt["model"] == "gpt-6.3-astra"
         assert receipt["effort"] == "medium"
         assert receipt["fallback_reason"] is None
         assert receipt["error_class"] == "codex_failed"
         assert "model_reasoning_effort=medium" in attempts[0]
         print(
-            "ASSERT no fallback: error=codex_failed model_used=gpt-6.2-astra "
+            "ASSERT no fallback: error=codex_failed model_used=gpt-6.3-astra "
             "fallback_reason=null attempts=1"
         )
 
@@ -1021,8 +1049,8 @@ def case_codex_no_model_switch_boundaries():
             "no_events",
         )
         assert len(attempts) == 1
-        assert receipt["model_requested"] == "gpt-6.2-astra"
-        assert receipt["model_used"] == "gpt-6.2-astra"
+        assert receipt["model_requested"] == "gpt-6.3-astra"
+        assert receipt["model_used"] == "gpt-6.3-astra"
         assert receipt["fallback_reason"] is None
         assert receipt["error_class"] == "preparation_stalled"
         print(
@@ -1857,6 +1885,7 @@ CASES = [
     ("exit not observed guidance", case_exit_not_observed_guidance),
     ("batch pid not inherited", case_batch_pid_not_inherited),
     ("real preamble files", case_real_preamble_files),
+    ("legacy model on real route", case_legacy_model_on_real_route),
     ("schema defaults and validation", case_schema_defaults_and_validation),
     ("missing preamble is spawn-free", case_preamble_missing_is_spawn_free),
     ("unavailable receipt fields", case_unavailable_receipt_fields),

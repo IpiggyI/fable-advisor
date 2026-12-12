@@ -17,14 +17,14 @@ runner 把其 `mode` 所点名的前言（`implement` 用 `lane-preamble.md`，`
   "objective": "…", "files": ["…"], "interfaces": "…", "constraints": "…",
   "verification": ["…shell command…"],
   "role": "worker", "tier": "crux", "basis": {"kind": "key-difficulty", "ref": "…"},
-  "model": "gpt-6.2-astra", "effort": "medium", "service_tier": "fast", "idle_timeout_sec": 600
+  "model": "gpt-6.3-astra", "effort": "high", "service_tier": "fast", "idle_timeout_sec": 600
 }
 ```
 
 路由键必填（在 `mainstay`，`basis` 可省略）。runner 连同有效拨盘，对照 Claude Code 表里该角色、该档位的格检查它们，未通过的 spec 在 CLI 启动之前被拒绝为 `spec_invalid`；`reason` 写明改法。其他键可选，且失败即响：越界值或未知键是 `spec_invalid`，从不被静默强制转换。
 
-- `model` — `gpt-6.2-astra`（默认）或 `gpt-6.2-sol`，或较旧的 `gpt-6-astra`、`gpt-6.1-sol`、`gpt-6.1-terra` 之一。
-- `effort` — `model_reasoning_effort`。省略时，runner 提交它自己的默认值（`gpt-6.2-astra` 与 `gpt-6-astra` 为 `medium`，其余为 `high`）；一个任务用哪个拨盘，由填充表决定。
+- `model` — `gpt-6.3-astra`（默认），或较旧的 `gpt-6.2-astra`、`gpt-6.2-sol`、`gpt-6-astra`、`gpt-6.1-sol`、`gpt-6.1-terra` 之一；路由检查把较旧的型号读作 `gpt-6.3-astra`。
+- `effort` — `model_reasoning_effort`。省略时，runner 提交它自己的默认值（`gpt-6.3-astra`、`gpt-6.2-astra` 与 `gpt-6-astra` 为 `medium`，其余为 `high`）；一个任务用哪个拨盘，由填充表决定。
 - `title` — 可选；CLI 的会话列表在 runner 的 `[车道] ` 标识之后显示的会话名，省略时用 slug（spec 文件的基名）。它的读者是用户：用用户的语言写一个描述会话目标的名词短语，例如「令牌续期接口」；其余信息都写进五个部分。runner 拒绝含数字、标点或符号的标题，也拒绝超过 6 个词的标题（含 CJK 字符时，超过 12 个非空白字符），并在 `reason` 里写明改法。
 - `service_tier` — 省略则用 Codex 自己的默认；`"fast"` 是 Codex 的速度模式：大约快 1.5 倍，ChatGPT credit 消耗大约为 2.5 倍，智力不损失。不适用于 API-key 计费。
 - `profile` — 只在用户明确要求使用某个 Codex profile 时填写；新会话与续接会话，runner 都传入 `--profile <name>`。
@@ -89,6 +89,12 @@ runner 拒绝超出 `codex lane` 续用窗口的续接（路由档案的「会�
 ## 报告模式
 
 `mode: "report"` 把 `advisor` 角色派到 GPT 家族，且不期望 diff；runner 拒绝其他任何角色。CLI 以只读工具集和报告前言运行；`files` 是读取范围，`verification` 可为空。receipt 增加 `mode` 与 `report`，后者是车道的答案。报告模式的运行弄脏了原本干净的树（`unexpected_diff`）或返回空答案（`empty_report`）时，绝不是 `complete`。pending spec、receipt gate、等待和 `resume_session_id` 与 implement 模式相同。
+
+advisor 报告的台账记录写下第一个裁决词（`ACCEPT-WITH-REWORK`、`REJECT` 或 `ACCEPT`），以及 `blocking` 与 `suggestion` 发现各自的条数。一条发现按它自己的标签计数（`blocking` 或 `suggestion`，或以「阻断」或「建议」开头的加粗或方括号标签）；没有标签时，按它上方的分组标题计数；分组标题点名这两个词之一，或以「阻断」或「建议」开头。给每条发现加标签，计数才准确。
+
+## agy runner
+
+`run-agy.mjs` 经 `agy` 在 `--cwd` 工作区里以只读的 `advisor` 报告模式运行 Gemini，并从它的工具事件检测写入。它经 `runner-common.mjs` 与本 runner 共用 spec 检查、运行中标记、失败冷却与台账代码。第一次运行它之前，先读 [agy-lane.md](agy-lane.md)。
 
 ## 批次调度器
 

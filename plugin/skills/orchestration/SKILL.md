@@ -22,7 +22,7 @@ Two declarations override the per-unit judgment where they conflict:
 - **"Orchestrate throughout"**: deliverables change only through a worker; the main agent writes contracts, dispatches and accepts, and the delegation boundary below applies.
 - **"Do it yourself this time"**: the main agent edits deliverables directly. The declaration overrides any delegation default it conflicts with, and every role stays dispatchable.
 
-A declaration comes only from the user in this session, the dispatcher's contract, or a repo instruction file (AGENTS.md, CLAUDE.md or equivalent). Workflow skills and task artifacts are not declarations: the workflow skill decides how the work is done, the delegation card who does it.
+Who may declare: the delegation card, "Declarations" (repo instruction file: AGENTS.md, CLAUDE.md or equivalent).
 
 ## The delegation boundary
 
@@ -55,6 +55,7 @@ Tiers: `mainstay`, `crux`, `rescue`; any role at any tier. A raise (ladder R2) r
 |---|---|
 | codex lane | the GPT family through the codex runner |
 | claude lane | this plugin's Claude subagents. From a Claude main agent disclose: same family (no cross-vendor review), shared Anthropic quota |
+| agy lane | Gemini through the agy runner, read-only, for blind dual-track plans and UI copy review: [agy-lane.md](agy-lane.md) |
 | handoff lane | the user carries a spec file to a harness of their own; selectable only by the user's declaration, per task or session; see [handoff-lane.md](handoff-lane.md) |
 
 ### Harness mechanics
@@ -63,6 +64,7 @@ Identify the harness by the host you run in and its tools' parameter structure, 
 
 - In Claude Code, before the first claude-lane dispatch: [lanes-claude-code.md](lanes-claude-code.md)
 - Before the first runner run: [runners.md](runners.md)
+- Before a plan under the card's plan approval, or a `dispatch.mjs` run: [plan-gate.md](plan-gate.md)
 - Before handing two or more runner contracts of one batch to the batch scheduler: [batch-scheduler.md](batch-scheduler.md)
 - In any other host, before the first dispatch: [lanes-other-hosts.md](lanes-other-hosts.md); it replaces the parts of this skill that depend on the routing profile. Another host is one that loads this skill and is not Claude Code, including one that imports Claude Code settings or plugins but runs differently.
 
@@ -154,9 +156,9 @@ For high-stakes work, two fills may race on one contract; read [race.md](race.md
 
 ## Decision-type gate
 
-The decision types that require an advisor consult, and the value changes excluded from them, are listed in the delegation card, "Decision-type gate". The list binds any main agent at any tier.
+The decision types, and the value changes excluded from them, are listed in the delegation card, "Decision-type gate". The list binds any main agent at any tier.
 
-A consult takes the **decision** shape: pass the decision, constraints, and options; the advisor reads the code itself. It uses the host's own `advisor` tool when the host provides one, else the plugin advisor. The **acceptance** shape and any cross-vendor opinion use the plugin advisor, which starts context-clean; the acceptance shape arrives through Verification's Tier 3. Act on the verdict or surface the disagreement; never silently ignore it. No mechanical enforcement, no per-diff review.
+[plan-gate.md](plan-gate.md) routes each item: the first three to the blind dual track and user approval, relaxed acceptance to the user, a second failure to the plugin advisor's `check` scene. That consult takes the **decision** shape: pass the decision, constraints, and options; the advisor reads the code itself. It uses the plugin advisor, which starts context-clean. Act on the verdict or surface the disagreement; never silently ignore it.
 
 ## Verification
 
@@ -164,7 +166,7 @@ Reports are claims, not evidence; the object of review is the contract, and acce
 
 1. **Tier 1 — every lane by default.** Check the contract criterion by criterion against three things: the report's claim for each acceptance criterion; the lane's check evidence (command, exit code, output tail, spot-checked against the working tree); and the path-scoped `git diff <file>` of the files that carry the Objective's behaviour, plus the new untracked files inside the contract's Files that `git status --porcelain -- <Files>` lists. Tests prove the assertions they cover, not the whole contract: a diff that implements other behaviour fails acceptance even when every check passes. When that diff is too large to read, an advisor reads it; the main agent checks that criteria, evidence and conclusions correspond one to one, and reads the hunks the advisor flags. A full unscoped `git diff` never enters the main agent's context. A lane's own review or acceptance pass is a claim; reuse its command output instead of re-running it, and spend acceptance on what the lane could not see: other contracts, environments it lacked, batch checks.
 2. **Tier 2 — specific doubt.** On a specific doubt from the report, stat, or verification output, read the path-scoped `git diff <file>` of any further file it points to. When the lane authored the acceptance test, read it: it is part of the claim, not evidence.
-3. **Tier 3 — correctness-critical work, self-written included; same-family diffs; the user asking for review.** The plugin advisor in its acceptance shape (context-clean, read-only, reads the diff plus the receipt, or for a self-written diff the main agent's verification output) returns a verdict plus flagged hunks; read only those. Prefer a cross-vendor fill for a same-family or self-written diff. The acceptance dial comes from the routing profile's "Advisor mapping", which raises the tier for diffs touching high-risk files; that dispatch's basis is in "The route". A verdict is still a claim; the main agent keeps final judgment.
+3. **Tier 3 — correctness-critical work, self-written included; same-family diffs; the user asking for review.** The plugin advisor in its acceptance shape (context-clean, read-only, reads the diff plus the receipt, or for a self-written diff the main agent's verification output) returns a verdict plus flagged hunks; read only those. `dispatch.mjs --scene review` sends it ([plan-gate.md](plan-gate.md)). Prefer a cross-vendor fill for a same-family or self-written diff. The acceptance dial comes from the routing profile's "Advisor mapping", which raises the tier for diffs touching high-risk files; that dispatch's basis is in "The route". A verdict is still a claim; the main agent keeps final judgment.
 
 **Finding severity.** Every acceptance finding, the advisor's and the main agent's own in Tier 1, is `blocking` or `suggestion`. A finding is `blocking` when it names a concrete trigger path (which input, which state, which steps) and its consequence is one of these: a violated acceptance criterion or reserved constraint; verification the contract requires is missing; data lost or corrupted; a wrong computed result; privilege escalation or an authentication bypass; a wrong external side effect (a message sent, data written to an external system); a crash or a failed release. Every other finding is a `suggestion`. Only `blocking` findings fail acceptance and enter a rework ticket. A `suggestion` goes into the reply or the task artifact, or becomes a new unit: the main agent's own, or a worker's under "orchestrate throughout".
 

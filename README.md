@@ -2,15 +2,17 @@
 
 **A role pool with per-unit delegation judgment. Any model can run the main agent.**
 
-Claude Code lets the session and its subagents run on different models. This plugin is a **role pool**: three roles (`explorer` / `worker` / `advisor`) at three tiers (`mainstay` / `crux` / `rescue`), reached through three lanes named by mechanism. The main agent — whichever model is running the session — owns requirements, decomposition, delivery contracts, routing, and acceptance.
+Claude Code lets the session and its subagents run on different models. This plugin is a **role pool**: three roles (`explorer` / `worker` / `advisor`) at three tiers (`mainstay` / `crux` / `rescue`), reached through four lanes named by mechanism. The main agent — whichever model is running the session — owns requirements, decomposition, delivery contracts, routing, and acceptance.
 
 For each work unit (a ticket, a change within one module, a wide read, a repair after a lane hands back) the main agent judges who does it: itself, or a role through a lane. Units may mix in one session. The **delegation card** is the one rule source; the plugin injects it at session start through a SessionStart hook, which skips sessions whose `CLAUDE_CODE_ENTRYPOINT` starts with `sdk-`. It sets three delegation defaults:
 
-- A self-contained module with a fixed interface, unrelated to pages or UI (backend, algorithms, data processing, performance): a `worker` on the `codex` lane, with the main agent setting interface and acceptance.
+- A self-contained module with a fixed interface, unrelated to UI (backend, algorithms, data, performance): a `worker` on the `codex` lane, with the main agent setting interface and acceptance. Work that spans backend and UI is split by layer.
 - Reading that is wide, can run independently in parallel, or whose conclusion alone belongs in the main thread: an `explorer`.
-- Two or more independent parallelizable parts: delegate.
+- Two or more independent parallelizable parts: delegate. Work with no on-disk reference (new rules, prompts, unsettled contracts) stays with the main agent, which saves it before delegating the code and tests derived from it.
 
-Edits, review fixes, few-dozen-line changes and page-coupled features stay with the main agent. At the start of each unit it writes a **judgment line** in its reply, `Unit: <name> who=<self|explorer|worker|advisor> basis=<basis>`, and re-judges when a new unit or ticket starts, scope reaches another module or repo, a plan or interview is settled, plan mode ends, a wide read is about to start, or a lane hands back.
+Few-dozen-line edits to existing logic, review fixes and page-coupled UI stay with the main agent. At the start of each unit it writes a **judgment line** in its reply, `Unit: <name> who=<self|explorer|worker|advisor> basis=<basis>`, and re-judges when a new unit or ticket starts, scope reaches another module or repo, a plan or interview is settled, plan mode ends, a wide read is about to start, or a lane hands back.
+
+New features, changes across two or more modules and work that dispatches the GPT lane also pass **plan approval**: the main agent presents a plan with a `Unit:` assignment table and edits deliverables only after the user approves it (see "Plan approval" below).
 
 Two **declarations** override that judgment where they conflict, and only three sources make one: the user in this session, the dispatcher's contract, or a repo instruction file. "Orchestrate throughout" means deliverables change only through a worker; "do it yourself this time" lets the main agent edit deliverables directly. Workflow skills and task artifacts are not declarations.
 
@@ -26,13 +28,14 @@ A **lane** answers how a vendor is reached; roles and tiers answer what is dispa
 
 | Lane | Mechanism | Invocation |
 |---|---|---|
-| codex lane | GPT family, via the codex runner (`gpt-6.2-astra`, default with omitted effort `medium`; `gpt-6.2-sol`, omitted effort `high`; older `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra` also accepted) | `scripts/run-codex.mjs` |
+| codex lane | GPT family, via the codex runner (`gpt-6.3-astra`, default with omitted effort `medium`; older `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra` also accepted and routed as `gpt-6.3-astra`) | `scripts/run-codex.mjs` |
 | claude lane | Claude subagents: one agent file per (role, effort) — `explorer-md`, `explorer-h`, `explorer-xh`, `worker-md`, `worker-h`, `worker-xh`, `advisor-l`, `advisor-md`, `advisor-h`, `advisor-xh`; no external CLI | the file fixes the effort, the per-dispatch `model` picks the fill |
+| agy lane | Gemini family, via the agy runner (`gemini-4-neon`), in read-only `advisor` report mode only: the Gemini side of a blind dual-track plan and UI copy and interaction review; code acceptance and cross-vendor deliverable review stay on the codex lane, and no `worker` runs on the agy lane | `scripts/run-agy.mjs` |
 | handoff lane | Any harness you pick | `.fable-advisor/handoff/<slug>.md`, run by hand — never routed here unless you declare it |
 
 **Spend judgment where it is scarce. Keep volume out of the main agent's context. Every correctness-critical deliverable change has a reader other than its author.** For high-stakes work, race two fills on the same spec and pick the stronger diff.
 
-The plugin ships the **orchestration skill** — the delegation card and its two declarations, the role × tier × lane pool, two-stage routing (pick (role, tier), then choose inside that cell of the fill table), the five-part delivery contract, the **decision-type gate**, the escalation ladder (next tier on a capability failure), and the verification rules that keep lanes honest. The batch scheduler `scripts/run-batch.mjs` runs several pending contracts in dependency order and wakes the main session once — see [batch-scheduler.md](plugin/skills/orchestration/batch-scheduler.md).
+The plugin ships the **orchestration skill** — the delegation card and its two declarations, the role × tier × lane pool, two-stage routing (pick (role, tier), then choose inside that cell of the fill table), the five-part delivery contract, **plan approval**, the **decision-type gate**, the escalation ladder (next tier on a capability failure), and the verification rules that keep lanes honest. The batch scheduler `scripts/run-batch.mjs` runs several pending contracts in dependency order and wakes the main session once — see [batch-scheduler.md](plugin/skills/orchestration/batch-scheduler.md). The single-command entry `scripts/dispatch.mjs` dispatches one of five scenes to the codex or agy lane — see "Scene dispatch" below.
 
 ## Install
 
@@ -50,14 +53,15 @@ claude plugin marketplace update fable-advisor
 claude plugin update fable-advisor@fable-advisor
 ```
 
-**Lite mode — one file, 30 seconds.** Don't want the full pattern? Copy [`plugin/agents/advisor-h.md`](plugin/agents/advisor-h.md) into `~/.claude/agents/`. You get advisor consults at the decision-type gate without the orchestration layer (see "When the main agent does the work itself" below).
+**Lite mode — one file, 30 seconds.** Don't want the full pattern? Copy [`plugin/agents/advisor-h.md`](plugin/agents/advisor-h.md) into `~/.claude/agents/`. You get a read-only advisor as a second reader before committing to a decision or for acceptance review after it, without the orchestration layer, the delegation card or its hooks.
 
 ## Requirements
 
 - **Claude Code ≥ 2.1.170.** Before v2.1.251, an exported `CLAUDE_CODE_SUBAGENT_MODEL` overrides the per-dispatch `model` — leave it unset on those versions (see the resolution order below).
 - **No Fable access** (e.g. API-key billing)? Change `model: fable` → `model: opus` in the advisor files if you want the claude-lane advisor to resolve — there are four of them (`advisor-l`, `advisor-md`, `advisor-h`, `advisor-xh`), so edit whichever dials you actually dispatch, or all four to be safe. Session and advisor may then share a model; the advisor's remaining value is **context isolation** — it reads the code from scratch, without the session's accumulated assumptions — not a stronger-model second opinion.
-- **Codex lane (optional):** `scripts/run-codex.mjs` (Node ≥ 18) needs the [OpenAI Codex CLI](https://github.com/openai/codex) installed and authenticated (`npm i -g @openai/codex`, then `codex login`) and invokes the GPT family among `gpt-6.2-astra` (default) and `gpt-6.2-sol` (older `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra` also accepted), with `model_reasoning_effort` `low | medium | high | xhigh | max` (defaults: `gpt-6.2-astra` → `medium`, `gpt-6.2-sol` → `high`) and optional `service_tier=fast` (~1.5× faster at ~2.5× ChatGPT credit consumption, no intelligence loss) and optional `profile` (passed as `codex exec --profile <name>`, only when the user asks for one); its spec requires `role` and `tier`, plus `basis` above `mainstay`. A failure before a session exists (`codex_unavailable`, `preparation_stalled`, or `codex_failed` with no session id yet) is reported without a retry on another model, and the main agent re-routes the contract as the receipt's `next_action` says; a receipt that is not `complete` carries `reason` (the cause) and `next_action` (the handling for its error class). Every run writes a structured receipt (`.fable-advisor/receipts/<spec_hash>.json`); in Claude Code a plugin Stop hook blocks claiming completion while a queued spec has no complete receipt, and without CLI/model access the runner reports `codex_unavailable` — see [runners.md](plugin/skills/orchestration/runners.md). In Claude Code the plugin's route gate, a `PreToolUse` hook, also denies a Bash command that runs `run-codex.mjs` or `run-batch.mjs` together with `sleep`, `while`, `until` or `pgrep` polling: run the runner in the foreground, or alone as a background call. The runner rejects a spec `title` with digits, punctuation or symbols, a line break, more than 12 non-whitespace characters when it contains CJK text, or more than 6 words otherwise.
+- **Codex lane (optional):** `scripts/run-codex.mjs` (Node ≥ 18) needs the [OpenAI Codex CLI](https://github.com/openai/codex) installed and authenticated (`npm i -g @openai/codex`, then `codex login`) and invokes the GPT family with `gpt-6.3-astra` (default; older `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra` also accepted), with `model_reasoning_effort` `low | medium | high | xhigh | max` (defaults: `gpt-6.3-astra` → `medium`, `gpt-6.2-sol` → `high`) and optional `service_tier=fast` (~1.5× faster at ~2.5× ChatGPT credit consumption, no intelligence loss) and optional `profile` (passed as `codex exec --profile <name>`, only when the user asks for one); its spec requires `role` and `tier`, plus `basis` above `mainstay`. A failure before a session exists (`codex_unavailable`, `preparation_stalled`, or `codex_failed` with no session id yet) is reported without a retry on another model, and the main agent re-routes the contract as the receipt's `next_action` says; a receipt that is not `complete` carries `reason` (the cause) and `next_action` (the handling for its error class). Every run writes a structured receipt (`.fable-advisor/receipts/<spec_hash>.json`); in Claude Code a plugin Stop hook blocks claiming completion while a queued spec has no complete receipt, and without CLI/model access the runner reports `codex_unavailable` — see [runners.md](plugin/skills/orchestration/runners.md). In Claude Code the plugin's route gate, a `PreToolUse` hook, also denies a Bash command that runs `run-codex.mjs`, `run-agy.mjs`, `dispatch.mjs` or `run-batch.mjs` together with `sleep`, `while`, `until` or `pgrep` polling: run the runner in the foreground, or alone as a background call. The runner rejects a spec `title` with digits, punctuation or symbols, a line break, more than 12 non-whitespace characters when it contains CJK text, or more than 6 words otherwise.
 - **Report mode:** the read-only advisor role reaches the GPT family through spec key `mode: "report"`, with `role` set to `advisor` (the routing profile's explorer row has no GPT candidate), and is briefed by `lane-preamble-report.md`; an unchanged tree is the normal outcome, not `no_diff`, a tree the lane dirtied is `unexpected_diff`, and a tree that was already dirty at start (`dirty_baseline: true`) disables that check; precedence is `unexpected_diff`, then `verification_failed`, then `empty_report`, then `complete`. A failed `git status` is not `git_status_failed` in this mode — `empty_report` and `complete` are decided as usual, so a tree with no git repo can still finish. Remaining details: [runners.md](plugin/skills/orchestration/runners.md).
+- **Agy lane (optional):** `scripts/run-agy.mjs` needs the `agy` command line (Antigravity) on `PATH` and signed in. It runs the Gemini family in read-only `advisor` report mode only: the spec carries `role: "advisor"`, `mode: "report"` and `lane: "agy"`, and its dial sits in the routing profile's advisor cell (`gemini-4-neon[high]` at `mainstay`, `gemini-4-neon[xhigh]` at `crux`). The runner reads `agy`'s stream-json tool events: a `write_file` or `edit_file` call ends the run as `unexpected_diff`, a `run_command` line goes into the receipt's `commands`, and any other non-read tool goes into `unknown_tools`. It takes no workspace snapshot, so a write that emits no event goes undetected; check `git status` and `git diff` when `commands` is not empty. `account_blocked` and `not_logged_in` are hard stops: no retry, no other candidate, and the user is told at once. A started run that ends in any class other than `complete` or `interrupted` opens a 300-second cooldown for the lane under `~/.fable-advisor/cooldown/`, which `--force` overrides. The child process gets the parent environment without variables whose names start with `CLAUDE`, `CODEX_` or `ANTIGRAVITY_`, plus `FABLE_LANE_ACTIVE=1`; other variables, secrets included, stay visible to commands `agy` runs. The agy session reuse window is 1 hour. See [agy-lane.md](plugin/skills/orchestration/agy-lane.md).
 - **Claude lane (no CLI required):** a `worker-*` agent runs the work on Claude (the file's `effort:` is the dial; a per-dispatch `model` picks the fill, since `worker-*` and `explorer-*` pin no model), so the plugin stays self-contained when the codex CLI is not installed; from a Claude main agent the standing disclosures are same family (no cross-vendor review) and shared Anthropic quota. Same-model dispatch pins this lane to the session model instead of the alias the fill table names (a `worker-*` agent with per-dispatch `model` set to the session model) — see [lanes-claude-code.md](plugin/skills/orchestration/lanes-claude-code.md). The plugin's `SubagentStart` hook injects the executor-side preamble into every role-pool subagent — `lane-preamble.md` for `worker-*`, `lane-preamble-report.md` for `explorer-*` and `advisor-*` — so a claude-lane dispatch prompt does not point at it; without Python the hook fails open.
 - If a pinned Claude model isn't available on your account, the dispatch can fail (for example, Fable without usage credits enabled) or run on another model; `message.model` in the subagent transcript shows what ran.
 
@@ -84,33 +88,85 @@ To make the doctrine always-on, add to your project's `CLAUDE.md`:
 Spend judgment where it is scarce; keep volume out of this context.
 Judge each work unit by the delegation card; for a unit you delegate, dispatch
 explorer / worker / advisor at a tier from the fill table.
-At the decision-type gate, consult an advisor and act on its verdict.
+Present a plan for approval where plan-gate.md requires one, and route
+each decision-type gate item as plan-gate.md says.
 ```
+
+## Plan approval
+
+[`plan-gate.md`](plugin/skills/orchestration/plan-gate.md) sorts work into three classes:
+
+- **Small change:** a local edit of a few dozen lines to existing logic in one module, with one clear outcome and no decision-type gate item. The main agent writes the `Unit:` line and does it; no plan.
+- **Plan:** a new feature, a change across two or more modules, or work that dispatches the GPT lane. The main agent presents the plan with its assignment table and waits for the user's approval before it changes deliverables.
+- **Complex plan:** one of the first three decision-type gate items (architecture, data migration, API shape or refactor strategy; overturning an established plan; changing a public interface or a cross-module dependency), or a user request for a Gemini plan. The main agent runs the **blind dual track**, then presents the merged plan and waits.
+
+The assignment table has one line per unit in the judgment-line form, `Unit: <name> who=<self|explorer|worker|advisor> basis=<basis>`, plus `dial=<model>[<effort>]` when `who` is not `self`; a unit that skips a delegation default says why in `basis`. When scope grows during execution so that the assignment changes, the main agent re-judges and presents the change for approval again.
+
+In the blind dual track the main agent first starts a Gemini plan in the background (`dispatch.mjs --scene plan`), whose contract carries only the user's words, the requirement, the hard constraints and the code read scope, never the main agent's draft or leaning. It drafts its own plan while that runs, checks each Gemini item marked `[inferred]` and each key claim against the code and environment, and merges both under four headings: `## 一致` (both agree), `## 采纳` (taken from Gemini, with the reason), `## 排除` (refuted by code or environment, with the evidence) and `## 分歧` (open choices for the user).
+
+UI copy and interaction review runs only for a new page, a change to a core interaction flow, or paragraph-length empty-state, guidance or error copy; trivial status words and pure styling skip it unless the user asks. The main agent writes the first draft, dispatches `--scene ui-copy` with who the page serves, the task it helps them finish and the current copy and flow, and checks each suggestion against the real behaviour before adopting it.
+
+In Claude Code two `PreToolUse` hooks check this mechanically:
+
+- **Plan gate** ([`plan-gate.py`](plugin/hooks/plan-gate.py)), at `ExitPlanMode`: it denies a plan with no `Unit:` assignment line, or with an agent line that lacks `dial=`. A plan with a line `Plan: complex` also needs the four headings above and a line `Gemini: <spec_hash>` naming a receipt under `.fable-advisor/receipts/` with `error_class: complete` from the agy lane. A plan approved in conversation, outside host plan mode, gets no mechanical check.
+- **Edit gate** ([`edit-gate.py`](plugin/hooks/edit-gate.py)), at `Edit`, `Write`, `MultiEdit` and `NotebookEdit`: it denies a main-agent write to a deliverable when the scope since the latest user message holds neither an approved plan-mode plan nor a `Unit:` judgment line whose basis is not read-only work (such as investigation, diagnosis or clarification); after an `AskUserQuestion` answer or a plan-mode result that is not an approval, only a newer judgment line counts. The deny reason names the fix. It denies at most once per user message, and later writes in that message pass. It cannot see a judgment line in the same message as the write, so that write is denied once and the retry passes. It skips subagent writes, sessions whose `CLAUDE_CODE_ENTRYPOINT` starts with `sdk-`, paths outside the working directory, the `.scratch/`, `.memory/`, `.fable-advisor/` and `.trellis/` directories, Claude Code plan and memory files, and temporary and scratchpad directories.
+
+Both hooks fail open when Python is missing or the hook input cannot be evaluated. They check the plan format and the presence of a judgment line; whether the work needed a plan stays the main agent's call.
 
 ## Decision-type gate
 
-The decision types at which the main agent consults the advisor, and the value changes excluded from them, are listed in the delegation card ([`delegation-card.md`](plugin/skills/orchestration/delegation-card.md), "Decision-type gate"). The list binds any main agent at any tier, with or without a declaration; no mechanical enforcement, no per-diff review.
+The decision types, and the value changes excluded from them, are listed in the delegation card ([`delegation-card.md`](plugin/skills/orchestration/delegation-card.md), "Decision-type gate"). The list binds any main agent at any tier, with or without a declaration. [`plan-gate.md`](plugin/skills/orchestration/plan-gate.md) routes each item:
 
-Where the host has a built-in `advisor` tool, a consult uses it; the acceptance shape and any cross-vendor opinion go to the plugin `advisor`, and so do consults on a host without the built-in tool.
+- Committing to an architecture, data migration, API shape or refactor strategy; overturning an established plan; changing a public interface or a cross-module dependency: a complex plan, that is, the blind dual track and the user's approval.
+- Relaxing acceptance criteria: the user decides, because the user approved them.
+- The same problem failing twice: the plugin `advisor` through `dispatch.mjs --scene check`, which starts context-clean.
 
-A consult takes the **decision** shape: pass the decision, the constraints, and the options considered. The advisor's **acceptance** shape is reached through the orchestration skill's **Tier 3**. Every plugin `advisor-*` agent is a read-only skeptic: it reads your actual code and returns a verdict in under 300 words. The four `advisor-*` files carry one effort each (`low`, `medium`, `high`, `xhigh`); which advisor dial answers is the routing profile's decision. It never implements. Act on the verdict or surface the disagreement; never silently ignore it. Running it from any session still pays: it sees the code fresh, without your conversation's accumulated assumptions.
+Tier 3 acceptance is the plugin `advisor`'s receipt, usually through `--scene review`.
+
+A consult takes the **decision** shape: pass the decision, the constraints, and the options considered; the advisor reads the code itself. The advisor's **acceptance** shape is reached through the orchestration skill's **Tier 3**. Both use the plugin `advisor`. Every plugin `advisor-*` agent is a read-only skeptic: it reads your actual code and returns a verdict in under 300 words. The four `advisor-*` files carry one effort each (`low`, `medium`, `high`, `xhigh`); which advisor dial answers is the routing profile's decision. It never implements. Act on the verdict or surface the disagreement; never silently ignore it. Running it from any session still pays: it sees the code fresh, without your conversation's accumulated assumptions.
+
+## Scene dispatch
+
+`scripts/dispatch.mjs` is the single-command entry to the codex and agy runners. `--scene` picks one of five templates under [`scenes/`](plugin/skills/orchestration/scenes), and the scene sets the lane, role, mode and default dial:
+
+| Scene | Lane | Role, mode | Default dial | Use |
+|---|---|---|---|---|
+| `plan` | agy | `advisor`, report | `gemini-4-neon[high]` | the Gemini side of a blind dual-track plan |
+| `ui-copy` | agy | `advisor`, report | `gemini-4-neon[high]` | UI copy and interaction review |
+| `check` | codex | `advisor`, report | `gpt-6.3-astra[medium]` | a context-clean check of a plan or diagnosis; the consult after the same problem fails twice |
+| `review` | codex | `advisor`, report | `gpt-6.3-astra[medium]` | Tier 3 acceptance review, with the diff attached |
+| `work` | codex | `worker`, implement | `gpt-6.3-astra[medium]` | a `worker` unit from an approved assignment table |
+
+```
+node "<plugin root>/scripts/dispatch.mjs" --scene review --cwd <repo> --objective-file <path>
+```
+
+Run it alone in a background Bash call; the full option list is in [`plan-gate.md`](plugin/skills/orchestration/plan-gate.md), "Dispatch command". It checks the dial, including any `--tier`, `--model` or `--effort` override, against the routing profile's cell (above `mainstay`, pass `--basis-kind` and `--basis-ref`), appends the scene's prompt to the objective, writes `.fable-advisor/pending/<slug>.json` and runs `run-agy.mjs` or `run-codex.mjs`. It then prints the receipt's `error_class`, `reason`, `next_action`, session id and receipt path, and ends with a `[Next]` line that tells the main agent what to do with the result.
+
+- `work` requires at least one `--verification` command; the runner runs it and records the result in the receipt, and acceptance reads the receipt and the path-scoped diff without rerunning passing checks.
+- `review` attaches the diff against `HEAD`, or against `--diff <base>`, with untracked files included: inline up to 60 KiB, otherwise in a temporary file.
+- `--resume <id>` continues a lane session inside its reuse window and prefixes the objective with `=== Round N ===`; once the session reaches the scene's `max_rounds` (2, or 3 for `work`), the dispatch refuses and the user decides.
+- A codex run through `dispatch.mjs` that ends in `codex_failed` or `idle_timeout` opens a 300-second codex cooldown, which blocks the next codex dispatch through `dispatch.mjs` unless `--force` is passed. A direct `run-codex.mjs` run neither checks nor records it.
+- `dispatch.mjs` refuses to run inside a lane (`FABLE_LANE_ACTIVE=1`).
+
+Writing the pending JSON by hand and running `run-codex.mjs`, `run-agy.mjs` or `run-batch.mjs` works the same way.
 
 ## When the main agent does the work itself
 
-With no declaration, the main agent edits what the delegation card leaves with it, and still dispatches explorer, worker, or advisor where a default applies, and still consults the advisor at the decision-type gate. A correctness-critical self-written change gets Tier 3 acceptance by a context-clean plugin `advisor`.
+With no declaration, the main agent edits what the delegation card leaves with it, and still dispatches explorer, worker, or advisor where a default applies, and still follows plan approval and the decision-type gate. A correctness-critical self-written change gets Tier 3 acceptance by a context-clean plugin `advisor`.
 
 ```
 Migrate our checkout sessions from Postgres to Redis — plan it,
-consult your advisor before committing, then implement.
+wait for my approval, then implement.
 ```
 
-Here the main agent fixes the plan and the interface first; a self-contained backend module under that fixed interface is then a `worker` on the `codex` lane by default. Declare "orchestrate throughout" to send every deliverable change through a worker, or "do it yourself this time" to override the delegation defaults.
+A data migration is a decision-type gate item, so this is a complex plan: the main agent runs the blind dual track and presents the merged plan with its assignment table. After the user approves it, a self-contained backend module under the fixed interface is a `worker` on the `codex` lane by default. Declare "orchestrate throughout" to send every deliverable change through a worker, or "do it yourself this time" to override the delegation defaults.
 
 **Prose with no on-disk reference.** A lane reads only its contract and the disk. Work whose truth lives only in the main thread (new rules, prompts, agent definitions, unsettled contracts and interfaces, decision records) stays with the main agent, even when it comes in one batch with code that is delegated; under a declared "orchestrate throughout" it goes through same-model dispatch or a worker at `crux` or above, never `mainstay`. When a task both settles a rule or interface and derives from it (a mirror, a manual, a module), the main agent saves the source first and then delegates the derived part. Long prose synthesised from many sources, such as a version manual, goes to `crux` or same-model dispatch, with a source anchor on every behavioural statement. The rules are default 3 of the delegation card and, in [`SKILL.md`](plugin/skills/orchestration/SKILL.md), "The delegation boundary", "Routing" and "Parallelism".
 
 ## Telemetry and flags
 
-The SessionStart hook, the route gate, the receipt gate, the codex runner and the batch scheduler append one JSON line per event to `~/.fable-advisor/telemetry.jsonl`, in the home directory of the side they run on: the delegation card's injection result at session start, route gate and receipt gate decisions, and a summary of every runner and batch receipt. A runner or batch record carries `main_session_id`, the `CLAUDE_CODE_SESSION_ID` of the Claude Code session whose Bash call started it (`null` when the variable is absent), so the summary survives after a project deletes its `.fable-advisor/receipts/`. A telemetry error never changes a hook's decision, output or exit code, or a runner's or the scheduler's receipt; it writes at most one line to stderr.
+The SessionStart hook, the route gate, the receipt gate, the edit gate, the codex and agy runners and the batch scheduler append one JSON line per event to `~/.fable-advisor/telemetry.jsonl`, in the home directory of the side they run on: the delegation card's injection result at session start, route gate and receipt gate decisions, edit gate denials and the write that follows a denial when it still lacks a judgment or the denial was a false positive, and a summary of every runner and batch receipt. A runner or batch record carries `main_session_id`, the `CLAUDE_CODE_SESSION_ID` of the Claude Code session whose Bash call started it (`null` when the variable is absent), so the summary survives after a project deletes its `.fable-advisor/receipts/`. A telemetry error never changes a hook's decision, output or exit code, or a runner's or the scheduler's receipt; it writes at most one line to stderr.
 
 To flag something that went wrong, on the spot, run the flag script with Claude Code's `!` prefix so it picks up the session id (on Windows, `py` instead of `python3`):
 
@@ -132,7 +188,7 @@ python3 scripts/audit-telemetry.py --home ~ --home /mnt/c/Users/<you> --since 20
 
 ## FAQ
 
-**Is this Anthropic's "advisor tool"?** No — that's a server-side API feature. These are plain Claude Code subagents plus a skill: readable, editable, no beta flags. At the decision-type gate, a consult uses the host's built-in `advisor` tool where the host has one; the plugin `advisor` agents take acceptance and cross-vendor opinions.
+**Is this Anthropic's "advisor tool"?** No — that's a server-side API feature. These are plain Claude Code subagents plus a skill: readable, editable, no beta flags.
 
 **Does this work on claude.ai?** No — claude.ai has no subagent model routing. Claude Code (CLI, desktop, VS Code, web) is the primary host. Another host that loads the skill reads [lanes-other-hosts.md](plugin/skills/orchestration/lanes-other-hosts.md), not the routing profile's fill table: it dispatches only through its own entrances, uses no runner, receipt gate or model pin from another host, sets the tier by the entrance's effort, and states the route as unchecked text.
 

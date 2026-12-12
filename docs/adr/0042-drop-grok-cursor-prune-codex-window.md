@@ -1,6 +1,6 @@
 # 0042 — 移除 grok 车道与 Cursor 支持；SessionStart 清理 `.fable-advisor/` 过期文件；codex 车道续用窗口改为 1 小时
 
-- **Status**: accepted（2026-12-06 椰椰提出；未发布，并入 7.0.0；遗留在 `advisor-*.md` 的 `readonly: true` 由 [ADR 0043](./0043-posture-retirement-and-code-over-prose.md) 决策 12 删除）
+- **Status**: accepted（2026-12-06 椰椰提出；未发布，并入 7.0.0；遗留在 `advisor-*.md` 的 `readonly: true` 由 [ADR 0043](./0043-posture-retirement-and-code-over-prose.md) 决策 12 删除；路由档案新增只读 `agy` 车道的 `gemini-4-neon` 候选，见 [ADR 0045](./0045-swimlane-workflow-agy-lane-and-edit-gate.md) 决策 5）
 - **Date**: 2026-12-06
 - **影响范围**:
   - 删除：`plugin/scripts/run-grok.mjs`、`plugin/skills/orchestration/lanes-cursor.md` 及其 `docs/zh/` 孪生、`cursor-hooks/`、`scripts/install-user-level.py`、`tests/test_install_user_level.py`、`tests/test_lane_family_gate.py`、`tests/test_user_level_archive.py`、`docs/agents/cursor-lane-gate.md`。
