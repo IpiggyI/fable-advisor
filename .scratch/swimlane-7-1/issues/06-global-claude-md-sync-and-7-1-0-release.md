@@ -79,3 +79,4 @@ Status: ready-for-human
 - 2026-12-12 版本字段：`plugin/.claude-plugin/plugin.json` 与 `.claude-plugin/marketplace.json` `plugins[0].version` 升至 `7.1.0`，两份 JSON 可解析。
 - 下一步（需椰椰授权）：按文件名暂存与提交、`git push origin main`、两侧 `claude plugin` 更新；全局 `CLAUDE.md` 两份实体文件的替换（基础版，是否加增强句）。
 - 2026-12-12 椰椰授权「只提交」：按文件名暂存 71 个文件（含反馈工单 01–03，`problem-report.md` 不提交；反馈工单 03 的家目录路径改为占位符），`git diff --cached --check` 干净，本地提交 `fed33f0`。未推送、未做两侧更新；全局 `CLAUDE.md` 按椰椰选择用基础版，由主代理在两侧插件更新到 7.1.0 之后替换，现在没有改。
+- 2026-12-12 推送与两侧更新已随 7.2.0 完成：7.1.0 提交在推送前改写为 `dccd4c6`（撤出不入库的审阅指引，见 `.scratch/simplify-7-2/issues/08-swimlane-7-1-review-fixes.md`），与 7.2.0 发布提交 `0ea9170` 一起推送；两侧从 7.0.0 直接更新到 7.2.0。本工单只剩全局 `CLAUDE.md` 两份实体文件的替换，由椰椰手动做。批次检查第 4 项（复盘脚本实测）因 ADR 0047 删除脚本而无法再跑。

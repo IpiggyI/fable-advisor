@@ -171,7 +171,7 @@ Unit: 第 3 层验收 who=advisor basis=自写规则散文与车道代码，跨�
 | B3 | 预算与判断卡：`tests/test_context_budget.py`、`tests/test_session_start.py`；记录 `SKILL.md`、`delegation-card.md`、`routing-profile.md` 的最终字符数 | 02–04 | 同 B1 | 通过（2026-12-12，同 B1 的内容）：`test_context_budget` 7/7、`test_session_start` 11/11；`SKILL.md` 25,996、`delegation-card.md` 2,977、`routing-profile.md` 3,927 字符；`plan-gate.md` 4,847（工单 08 加一句轮次口径） |
 | B4 | 全仓检索：运行工单 02 Verification 第 3 项的命令，除该项列出的允许命中外没有其他命中；此时工单 01 已合入，代码与档案里不应再有 `rescue` | 01–03 | 同 B1 | 通过（2026-12-12，同 B1 的内容）：8 处命中，与上次相同，都属允许的四类（`runners.md` 与孪生的 speed mode、`AGENTS.md` 示例句、`CONTEXT.md` 两行 `_Avoid_`、README 的 at most once、not a ranking 与升级说明）；输出 `.fable-advisor/batch-7-2/b4-grep.log` |
 | B5 | 说明书自检：`docs/manuals/7.2.0.html` 覆盖 7.2.0 全貌与相对 7.1.0 的每项变更，每条行为陈述有源文件锚点 | 05 | 说明书写成后 | 通过（2026-12-12）：主代理对照锚点核对第 06、08、10、12、15、16 节与第二部分；517 个行号锚点都解析到唯一文件且不越界；必写内容 38 项（工单 05 的 34 项加工单 08 的 4 项）都在；HTML 可解析；第 3 层事实核查两轮，见工单 05 `## Comments` |
-| B6 | 发布后抽检：两侧缓存出现 7.2.0 目录，且新版 `SKILL.md` 含工单 03 新增的一句原文 | 05 | 椰椰授权推送并更新两侧后 | 待跑 |
+| B6 | 发布后抽检：两侧缓存出现 7.2.0 目录，且新版 `SKILL.md` 含工单 03 新增的一句原文 | 05 | 椰椰授权推送并更新两侧后 | 通过（2026-12-12，发布提交 `0ea9170`）：WSL 与 Windows 两侧缓存都有 `7.2.0` 目录，`SKILL.md` 含工单 03 新增的「a round with no unfixed」各 1 处，`scripts/dispatch.mjs` 含工单 08 的 `CODEX_ROUTE_MODELS`，`plugin.json` 为 `7.2.0`；输出 `.fable-advisor/batch-7-2/b6-spotcheck.log` |
 
 ## Comments
 

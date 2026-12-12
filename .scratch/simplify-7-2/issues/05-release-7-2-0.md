@@ -1,6 +1,6 @@
 # 05 — 7.2.0 说明书、版本字段、批次检查与发布
 
-Status: ready-for-agent
+Status: resolved
 
 依据：[ADR 0046](../../../docs/adr/0046-two-tiers-review-triage-worktree-slots.md) 决策 17；`docs/agents/plugin-release.md`；`AGENTS.md`「Plugin release & local update」。前置依赖：工单 [01](01-two-tier-routing-code-and-profile.md)、[02](02-two-tier-doctrine-prose.md)、[03](03-review-findings-three-levels.md)、[04](04-worktree-on-demand-and-slots.md)、[06](06-runner-backports.md)、[07](07-remove-telemetry.md) 都是 `resolved`；椰椰列出的 7.2.0 其余改动已落地并验收（2026-12-12 椰椰：「7.2.0还有改动要做」，见 `## Comments`）。
 
@@ -113,3 +113,5 @@ Status: ready-for-agent
   - 第 2 轮（续用同一会话）：`ACCEPT-WITH-REWORK`，回执 `.fable-advisor/receipts/ac26a092e82fc80af5eb52f761d0bf099ed1cb91b1ba14fe4c6b857c1357f1cf.json`。4 处阻断经主代理核实：第 1239 行漏了获批方案直接放行、第 22 节图上 `M 62`、`shortstat` 命令缺基线、7.1.0 说明书文件计数仍含已撤出的 `.gitignore`。按两轮上限交椰椰裁决，椰椰选「我修并用命令核对，不再审」；已修，逐处用 `grep` 与 `git diff --shortstat` 核对。
   - B1 至 B5 通过，结果写进 spec；版本字段两处为 `7.2.0`，`test_shipped_wording` 75/75。
   - 椰椰当次授权：本地提交、推送 `origin main`、更新两侧、B6 抽检；ADR 0046、0047 的发布日期写 2026-12-12。
+- 2026-12-12 发布完成：提交 `0ea9170`（按文件名暂存 19 个文件，`.gitignore` 与 `tiers-and-routing-6-0` 下两张无关工单不提交，`review-handoff-agy.md` 不提交）；第 22 节的命令在发布提交上实测与说明书一致（63 个修改、10 个删除、3 个新增；不算说明书 75 个文件、+581 −3,019）；`git push origin main` 为 `fed0a97..0ea9170`，7.1.0（`dccd4c6`）与 7.2.0 一起推送；WSL 与 Windows 两侧 `claude plugin` 都从 7.0.0 更新到 7.2.0；B6 通过。两侧运行中的会话重启后生效。本地备份分支 `backup/pre-b1-rewrite` 已删除。
+  - 留给椰椰：两侧全局 `CLAUDE.md` 的 `- Orchestration:` 条目替换（7.1.0 升级步骤，swimlane-7-1 工单 06）；两侧家目录里旧的 `~/.fable-advisor/telemetry.jsonl` 可手动删除。

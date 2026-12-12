@@ -1,6 +1,6 @@
 # 7.1.0 开发产出评审验收记录
 
-Status: ready-for-human
+Status: resolved
 
 - 评审日期：`2026-12-12`
 - 评审范围：`fed0a97..fed33f0`（本地 `main` 的 `HEAD`，71 个变更文件，含工作区未暂存的 `issues/06` 第 81 行）
@@ -151,3 +151,9 @@ Status: ready-for-human
 2. **WSL 跨盘双家目录复盘计时实测**：`audit-telemetry.py` 带 Windows 家目录的 15.6 秒双侧实测（本轮仅实测了 WSL 单侧 `0.70` 秒，Windows 侧依赖 [工单 06](issues/06-global-claude-md-sync-and-7-1-0-release.md) 既有记录）。
 3. **真实在线 `agy` CLI 脏仓运行与交互式 Claude Code 钩子会话实测**：[工单 01](issues/01-agy-cli-and-pretooluse-probes.md) 探针 1–4、[工单 03](issues/03-edit-gate-and-plan-gate-hooks.md) 两项计划模式交互核对与 [工单 07](issues/07-simplify-agy-runner.md) 双侧真实脏仓 `run-agy.mjs` 运行（依赖既有工单记录，本轮未发起真实在线模型调用或修改外部会话状态）。
 4. **双端插件发布后抽检与全局 `CLAUDE.md` 替换**：尚未推送与执行双端更新，仍按 [工单 06](issues/06-global-claude-md-sync-and-7-1-0-release.md) 等待椰椰授权与发版后核验（已核实插件代码未擅自修改用户家目录的全局 `CLAUDE.md`）。
+
+---
+
+## 处理结果
+
+2026-12-12 由 `.scratch/simplify-7-2/issues/08-swimlane-7-1-review-fixes.md` 收口，随 7.2.0 发布（提交 `0ea9170`）：B1 改写本地历史（7.1.0 提交现为 `dccd4c6`）；B2、B3、B4、S4 修正；B7、S5 原地修正 7.1.0 说明书；S6 删去 ADR 0041 表内空行、`spec.md` 改 `ready-for-human`；B5、B6、S1、S2、S3 随台账删除（ADR 0047）失效。

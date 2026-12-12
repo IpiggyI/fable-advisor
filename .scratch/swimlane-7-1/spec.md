@@ -1,6 +1,6 @@
 # 四阶段泳道协同、只读 `agy` 车道、首次写入关口与 7.0.0 复盘修补（7.1.0）
 
-Status: needs-triage
+Status: ready-for-human
 
 依据：[ADR 0045](../../docs/adr/0045-swimlane-workflow-agy-lane-and-edit-gate.md)（`Status: accepted`，2026-12-12 椰椰审定）。相关复盘证据：[7.0.0 使用核查与问题汇总](../post-7-0-0-feedback/problem-report.md)及其工单 [01](../post-7-0-0-feedback/issues/01-judgment-line-missing-and-delegation-drift.md)、[02](../post-7-0-0-feedback/issues/02-codex-advisor-chinese-finding-count.md)、[03](../post-7-0-0-feedback/issues/03-audit-telemetry-since-prefilter.md)。外部参考：`docs/多模型协助.md`（未入库）、[分享一个我自己的Agent调度Skill.md](../../docs/分享一个我自己的Agent调度Skill.md) 及本地 MIT 开源参考 `agent-cast`。
 
