@@ -500,19 +500,6 @@ async function main() {
     await mkdir(directory, { recursive: true });
     if (processes.interrupted) receipt.status = "interrupted";
     writeFileSync(path.join(directory, `${batchName}.receipt.json`), `${JSON.stringify(receipt, null, 2)}\n`);
-    try {
-      const { appendEvent } = await import("./telemetry.mjs");
-      await appendEvent("batch_receipt", {
-        batch: batchName,
-        status: receipt.status,
-        contracts: receipt.contracts.map(({ id, error_class }) => ({ id, error_class })),
-        wide_checks: receipt.wide_checks.map(({ name, status }) => ({
-          name: typeof name === "string" ? name : null, status,
-        })),
-      });
-    } catch {
-      diagnostic("telemetry append failed");
-    }
     return receipt.status === "complete" ? 0 : 1;
   } finally {
     process.off("SIGINT", processes.interrupt);

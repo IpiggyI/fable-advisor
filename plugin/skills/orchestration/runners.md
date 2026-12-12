@@ -74,7 +74,7 @@ The runner runs the contract's `verification` list itself after the CLI exits; t
 
 CLI-lane acceptance = `error_class: complete`, a non-null session id, verification output you can spot-check against the working tree, **and** the diff passing the tiered acceptance in [SKILL.md](SKILL.md). A missing or non-complete receipt is not done.
 
-The SessionStart hook deletes receipts, logs, batch files and markers under `.fable-advisor/` older than 7 days, except the receipt and verification logs of a spec still pending; copy a receipt elsewhere to keep it longer. Add `.fable-advisor/` to the target repo's `.gitignore`: receipts embed command output. Distinct pending file names are not isolation (SKILL.md "Parallelism"). An isolated contract runs with `--cwd` in a slot: a `git worktree add` directory named `wt-1`, `wt-2` …, one per concurrent writer, never named after a ticket or date. Within a task, reuse a slot with nothing left to merge: save its receipts and logs, delete leftover pending specs, then `git reset --hard <base>` and `git clean -fd` (no `-x`: ignored build caches stay); never re-create it. At the task's end, save them and remove the slot. Every isolation worktree takes a slot name, the main agent's trial merge included; the batch scheduler's keep `.fable-advisor/worktrees/<id>` (batch-scheduler.md).
+The SessionStart hook deletes receipts, logs, batch files and markers under `.fable-advisor/` older than 30 days, except the receipt and verification logs of a spec still pending; copy a receipt elsewhere to keep it longer. Add `.fable-advisor/` to the target repo's `.gitignore`: receipts embed command output. Distinct pending file names are not isolation (SKILL.md "Parallelism"). An isolated contract runs with `--cwd` in a slot: a `git worktree add` directory named `wt-1`, `wt-2` …, one per concurrent writer, never named after a ticket or date. Within a task, reuse a slot with nothing left to merge: save its receipts and logs, delete leftover pending specs, then `git reset --hard <base>` and `git clean -fd` (no `-x`: ignored build caches stay); never re-create it. At the task's end, save them and remove the slot. Every isolation worktree takes a slot name, the main agent's trial merge included; the batch scheduler's keep `.fable-advisor/worktrees/<id>` (batch-scheduler.md).
 
 ### The receipt gate
 
@@ -90,11 +90,9 @@ The runner rejects a resume past the codex lane's reuse window (the routing prof
 
 `mode: "report"` dispatches the advisor role to the GPT family without expecting a diff; the runner rejects any other role. The CLI runs with a read-only tool set and the report preamble; `files` is the read scope and `verification` may be empty. The receipt adds `mode` and `report`, the lane's answer. A report-mode run is never `complete` when it dirtied a clean tree (`unexpected_diff`) or returned an empty answer (`empty_report`). The pending spec, receipt gate, waiting and `resume_session_id` work as in implement mode.
 
-The ledger entry of an advisor report records the first verdict word (`ACCEPT-WITH-REWORK`, `REJECT` or `ACCEPT`) and the numbers of `blocking` and `suggestion` findings. A finding counts by its own label (`blocking` or `suggestion`, or a bold or bracketed label starting with 阻断 or 建议) or, without one, by the group heading above it; a heading names one of the two words, or starts with 阻断 or 建议. Label each finding to keep the counts exact. `rare` findings are not counted: label one exactly `rare` or `罕见`, under a heading `Rare` or `罕见`, because a label containing blocking or suggestion, or starting with 阻断 or 建议, counts its finding as that kind, and such a heading counts the unlabelled findings under it.
-
 ## The agy runner
 
-`run-agy.mjs` runs Gemini through `agy` in read-only `advisor` report mode in the `--cwd` workspace and detects writes from its tool events. It shares spec checks, the running marker, the failure cooldown and the ledger code with this runner through `runner-common.mjs`. Read [agy-lane.md](agy-lane.md) before its first run.
+`run-agy.mjs` runs Gemini through `agy` in read-only `advisor` report mode in the `--cwd` workspace and detects writes from its tool events. It shares spec checks, the running marker and the failure cooldown with this runner through `runner-common.mjs`. Read [agy-lane.md](agy-lane.md) before its first run.
 
 ## The batch scheduler
 

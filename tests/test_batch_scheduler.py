@@ -398,7 +398,6 @@ def case_marker_handoff():
 def case_real_marker_handoff():
     with batch() as fixture:
         runner = copy_runner(fixture.root, "run-codex.mjs")
-        shutil.copy2(SCHEDULER.with_name("telemetry.mjs"), runner.parent)
         fixture.scheduler = Path(shutil.copy2(fixture.scheduler, runner.parent))
         bin_dir = fixture.root / "bin"
         bin_dir.mkdir()

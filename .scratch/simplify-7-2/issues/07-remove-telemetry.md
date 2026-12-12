@@ -1,6 +1,6 @@
 # 07 — 删除自动台账：遥测、打点与复盘脚本；复盘改为需要时用提示词当场挖掘会话记录与回执
 
-Status: ready-for-agent
+Status: resolved
 
 依据：椰椰 2026-12-12 的原话：
 
@@ -81,3 +81,12 @@ Unit: 07c ADR 0047，ADR 0041、0038、0039 状态行，CONTEXT.md，AGENTS.md�
   - 方案与分工表：「批准，并入 7.2.0」。
   - 回执保留期：「改为 30 天」。理由：复盘每 1 至 2 周一次，7 天的保留期会让大部分回执在复盘前被删掉。
   - 开工前：「先本地提交，不推送」。提交工单 06 的改动与本批协调件后，07a 在主目录里做。
+- 2026-12-12 07b 与 07c 由主代理完成：
+  - 07b：README 删去「Telemetry and flags」整节，v7.0.0 升级说明去掉指向它的「(see "Telemetry and flags")」，v7.2.0 升级说明加台账删除与 30 天保留期一句；`runners.md` 删去台账计数一段与「and the ledger code」，第 4 节改为 30 天，孪生同步。检查：`test_zh_mirror` 28/28、`test_shipped_wording` 78/78、`test_context_budget` 7/7；`runners.md` 12,178 / 15,000 字符。
+  - 07c：新建 ADR 0047；状态行除 0041、0038、0039 外，另改了 0042（决策 5 的 7 天保留期）与 0045（决策 6、9 的台账部分），因为这两份 ADR 定过被本次改动的内容；`CONTEXT.md`「追溯」的「台账」「打点」合并为新条目「当场复盘」，旧名进 `_Avoid_`；`AGENTS.md`「Telemetry audit」改为「Usage review」；工单 05 的清单已更新。
+- 2026-12-12 07a 由 codex 车道 `worker` 完成，主代理验收通过：
+  - 路由 `Route: role=worker tier=mainstay dial=gpt-6.3-astra[medium]`；回执 `29838f1d…`，`error_class: complete`，会话 `01a26bca-b111-7551-84c0-331d42527ae1`。契约的 11 条验证命令全部退出码 0：grep 无命中（派发前为 96 行），`hooks.json` 可解析，`test_session_start` 11/11，`test_route_gate` 53/53，`test_receipt_gate` 17/17，`test_runner_contract` 28/28，`test_edit_gate`、`test_agy_runner`、`test_dispatch` OK，`test_runner_lifecycle` 与 `test_batch_scheduler` 通过。
+  - 第 1 层（主代理读路径范围 diff）：改动都在 07a 的 Files 内；删掉的只有台账写入与只供台账的代码（`route-gate.py` 的 `target` 收集、`edit-gate.py` 的 `writes`/`coding_messages`/`false_positive`/`allow_after_deny`、`runner-common.mjs` 的 `recordReceipt` 与计数解析、`emitReceipt` 的 `laneSessionId` 参数、`run-agy.mjs` 的 `includeProducer`）；判定、输出与回执的代码路径没有变。测试只删了台账断言，判定与回执断言都在；`test_session_start` 的边界用例改为 30 天加减 60 秒，保留期不是 30 天时会失败。
+  - 补充检查：`emitReceipt`/`emitReceiptWithStatus` 的调用方都已不传第三个参数；钩子 `py_compile` 与脚本 `node --check` 通过，没有多余的 import；其余测试 `test_context_budget` 7/7、`test_zh_mirror` 28/28、`test_shipped_wording` 75/75（被检查的随包文件少了三个）、`test_gate_list_parity` 10/10、`test_plan_gate` OK、`test_routing_profile_parity` 17/17、`test_subagent_start` 4/4。
+  - `edit-gate.py` 的 `expire_markers` 仍清理 `.seen` 后缀：升级前留下的 `.seen` 标记照样过期删除，保留。删除样例后留下的空目录 `tests/fixtures/` 已移除。
+  - 没有派第 3 层：07a 是车道交回的 diff，已由主代理（另一厂商）逐行读过；07b 只删文字。

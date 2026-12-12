@@ -126,8 +126,6 @@ class TranscriptScope:
         self.unit = None
         self.gate = None
         self.pending_results = {}
-        self.writes = {}
-        self.coding_messages = set()
 
     def read(self, path):
         for index, record in enumerate(reverse_records(path)):
@@ -141,7 +139,7 @@ class TranscriptScope:
             if kind == "assistant":
                 message_id = message.get("id")
                 if isinstance(message_id, str) and message_id:
-                    self.assistant(index, message_id, blocks)
+                    self.assistant(index, blocks)
             elif isinstance(record.get("uuid"), str) and user_boundary(record, content, blocks):
                 self.outer = record
                 break
@@ -149,20 +147,16 @@ class TranscriptScope:
                 self.results(index, record, blocks)
         return self
 
-    def assistant(self, index, message_id, blocks):
+    def assistant(self, index, blocks):
         for block in reversed(blocks):
             if block.get("type") == "text":
                 for readonly in judgments(block):
                     if self.unit is None:
                         self.unit = index, readonly
-                    if not readonly:
-                        self.coding_messages.add(message_id)
             elif block.get("type") == "tool_use":
                 name, call_id = block.get("name"), block.get("id")
                 if not isinstance(name, str) or not isinstance(call_id, str) or not call_id:
                     continue
-                if name in WRITE_FIELDS:
-                    self.writes[call_id] = message_id
                 if name in GATE_TOOLS and call_id in self.pending_results:
                     result_index, error, approval = self.pending_results.pop(call_id)
                     if name == "AskUserQuestion" and error:
@@ -192,10 +186,6 @@ class TranscriptScope:
             return "readonly_unit" if self.unit[1] else None
         return "unrejudged_after_gate" if self.gate else "missing_unit"
 
-    def false_positive(self, call_id):
-        message_id = self.writes.get(call_id)
-        return bool(message_id) and message_id in self.coding_messages
-
 
 def marker_path(session_id, user_id):
     identity = json.dumps([session_id, user_id]).encode("ascii")
@@ -204,7 +194,7 @@ def marker_path(session_id, user_id):
     return Path.home() / ".fable-advisor" / "edit-gate" / f"{pair}-{digest}.deny"
 
 
-def create_once(path, content=b""):
+def create_once(path, content):
     try:
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     except FileExistsError:
@@ -221,27 +211,6 @@ def expire_markers(directory):
             with suppress(FileNotFoundError):
                 if entry.is_file() and entry.stat().st_mtime < cutoff:
                     entry.unlink()
-
-
-def ledger(payload, decision, reason, **fields):
-    try:
-        from telemetry import append_event
-
-        append_event("edit_gate", {
-            **{key: payload[key] for key in ("session_id", "cwd", "tool_name")},
-            "decision": decision, "reason_code": reason, **fields,
-        })
-    except (Exception, SystemExit):
-        print("fable-advisor telemetry append failed", file=sys.stderr)
-
-
-def allow_after_deny(payload, scope, marker, reason):
-    # Claim the first follow-up even when a new judgment makes it silent.
-    if not create_once(marker.with_suffix(".seen")):
-        return
-    false_positive = reason is None and scope.false_positive(marker.read_text(encoding="utf-8"))
-    if reason is not None or false_positive:
-        ledger(payload, "allow_after_deny", reason, false_positive=false_positive)
 
 
 def evaluate(payload):
@@ -262,7 +231,6 @@ def evaluate(payload):
     if reason is not None:
         marker.parent.mkdir(parents=True, exist_ok=True)
         if create_once(marker, payload["tool_use_id"].encode("utf-8")):
-            ledger(payload, "deny", reason)
             try:
                 expire_markers(marker.parent)
             except Exception:
@@ -271,8 +239,6 @@ def evaluate(payload):
                 "hookEventName": "PreToolUse", "permissionDecision": "deny",
                 "permissionDecisionReason": "fable-advisor edit gate: " + REASONS[reason] + REMEDY,
             }}
-    if marker.is_file():
-        allow_after_deny(payload, scope, marker, reason)
     return {}
 
 

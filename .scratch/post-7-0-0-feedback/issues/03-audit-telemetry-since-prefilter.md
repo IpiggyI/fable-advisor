@@ -1,6 +1,6 @@
 # 03 — audit-telemetry.py 忽略 --since 预过滤导致 WSL 跨盘复盘扫描超时
 
-Status: needs-triage
+Status: resolved
 
 关联：[7.0.0 使用核查与问题汇总](../problem-report.md)、[ADR 0041](../../../docs/adr/0041-telemetry-and-audit.md)、[audit-telemetry.py](../../../scripts/audit-telemetry.py)、[test_audit_telemetry.py](../../../tests/test_audit_telemetry.py)。
 
@@ -44,3 +44,5 @@ python3 scripts/audit-telemetry.py --home <wsl-home> --home <win-home> --since 2
 2. **评估与 `tests/test_audit_telemetry.py` 的兼容性：** 测试用例可能构造包含过去时间记录但 `mtime` 为当前时间的临时文件（会命中新时间，不会被跳过），也需补充专门的预过滤边界测试：旧 `mtime` 且未入台账的记录被跳过；旧 `mtime` 但台账已有 `since` 之后事件的会话仍被读取。
 
 ## Comments
+
+- 2026-12-12 主代理（椰椰选定标为 `resolved`）：缺陷已在 7.1.0 由 [swimlane-7-1 工单 04](../../swimlane-7-1/issues/04-codex-finding-count-and-audit-prefilter.md) 修复；7.2.0 的 [ADR 0047](../../../docs/adr/0047-remove-telemetry-on-demand-review.md) 又删除了台账与复盘脚本 `scripts/audit-telemetry.py`，本工单不再有待办。

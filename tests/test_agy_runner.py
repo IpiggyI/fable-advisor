@@ -279,12 +279,8 @@ class AgyRunner(unittest.TestCase):
                 self.assertIsNotNone(receipt["next_action"])
         self.assertEqual(self.calls(), [])
         self.assertFalse(self.cooldown.exists())
-        rows = list(map(json.loads, (self.home / ".fable-advisor/telemetry.jsonl").read_text().splitlines()))
-        self.assertTrue(rows)
-        for row in rows:
-            self.assertFalse({"isolation_mode", "real_tree_overlap"} & row.keys())
 
-    def test_original_workspace_stream_arguments_and_telemetry(self):
+    def test_original_workspace_stream_arguments(self):
         receipt = self.run_job(overrides=dict(verification=[], lane="agy"))
         call, = self.calls()
         self.assertEqual(call["args"], ["--model", MODEL, "--effort", "high", "--output-format", "stream-json", "--print-timeout", "0s"])
@@ -296,9 +292,6 @@ class AgyRunner(unittest.TestCase):
         self.assertEqual(receipt["changed_files"], [])
         self.assertEqual(receipt["agy_conversation_id"], "first-session")
         self.assertFalse({"isolation_mode", "backup_dir", "copy_writes", "real_tree_changed"} & receipt.keys())
-        row = json.loads((self.home / ".fable-advisor/telemetry.jsonl").read_text())
-        self.assertEqual((row["event"], row["producer"], row["lane"], row["lane_session_id"]),
-                         ("runner_receipt", "agy", "agy", "first-session"))
 
     def test_write_events_report_the_tool_and_target(self):
         for mode, reason in (

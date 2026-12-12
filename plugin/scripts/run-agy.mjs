@@ -31,7 +31,7 @@ const READ_TOOLS = new Set(["read_file", "list_dir", "grep_search", "find_by_nam
 const WRITE_TOOLS = new Set(["write_file", "edit_file"]);
 const interrupted = new AbortController();
 const runtime = {
-  runner: "agy", diagnostic, batchPid: null, heartbeatMs: 60_000, forcedCleanup: false, includeProducer: true,
+  runner: "agy", diagnostic, batchPid: null, heartbeatMs: 60_000, forcedCleanup: false,
 };
 
 function diagnostic(message) {
@@ -317,7 +317,7 @@ const GUIDANCE = {
 async function finish(receipt, kind, detail, options) {
   const [reason, nextAction] = GUIDANCE[kind];
   Object.assign(receipt, { error_class: kind, reason: detail ?? reason, next_action: nextAction, finished_at: new Date().toISOString() });
-  const { exitCode, written } = await emitReceiptWithStatus(runtime, receipt, receipt.agy_conversation_id);
+  const { exitCode, written } = await emitReceiptWithStatus(runtime, receipt);
   if (kind !== "complete") return exitCode;
   if (!written) {
     diagnostic("Retaining the pending spec because the receipt could not be written.");

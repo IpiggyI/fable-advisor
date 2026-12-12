@@ -8,7 +8,6 @@ session model. A tier above mainstay requires a basis of an allowed kind.
 Unreadable or unparseable stdin, profile, or agent file is a deny. Print a
 deny decision, or print nothing to allow.
 """
-from contextlib import suppress
 import json
 import os
 import re
@@ -574,14 +573,13 @@ def role_of_name(agent_name):
     return agent_name.split("-", 1)[0]
 
 
-def check_agent(data, env, target):
+def check_agent(data, env):
     tool_input = data.get("tool_input")
     if not isinstance(tool_input, dict):
         return "tool_input is missing; send tool_input as a JSON object"
     agent_name = role_pool_name(tool_input.get("subagent_type"))
     if agent_name is None:
         return None
-    target["subagent_type"] = tool_input["subagent_type"]
     prompt = tool_input.get("prompt")
     parsed, route_err = classify_route(prompt)
     tier = suggested_tier(parsed, prompt)
@@ -687,7 +685,7 @@ def target_reason(reason, dial):
     return "%s; target dial is %s" % (reason, dial)
 
 
-def check_send(data, env, target):
+def check_send(data, env):
     tool_input = data.get("tool_input")
     if not isinstance(tool_input, dict):
         return "tool_input is missing; send tool_input as a JSON object"
@@ -699,18 +697,14 @@ def check_send(data, env, target):
     meta_path = meta_path_for(data.get("transcript_path"), to)
     if meta_path is None or not os.path.isfile(meta_path):
         if AGENT_ID_RE.fullmatch(to):
-            target["subagent_type"] = None
             return "target record agent-%s.meta.json is missing; use an active agent id in to or dispatch a fresh agent" % to
         return None
-    target["subagent_type"] = None
     meta, err = read_meta(meta_path)
     if err:
         return err
     agent_name = role_pool_name(meta.get("agentType"))
     if agent_name is None:
-        target.clear()
         return None
-    target["subagent_type"] = meta["agentType"]
     root = plugin_root(env)
     table, err = load_profile(root)
     if err:
@@ -819,7 +813,7 @@ def node_script(arguments):
     return None
 
 
-def check_bash(data, env, target):
+def check_bash(data, env):
     tool_input = data.get("tool_input")
     command = tool_input.get("command") if isinstance(tool_input, dict) else None
     if not isinstance(command, str):
@@ -834,7 +828,6 @@ def check_bash(data, env, target):
             if script in RUNNER_SCRIPTS:
                 runner = script
     if runner and polling:
-        target["subagent_type"] = None
         root = plugin_root(env).replace("\\", "/")
         return (
             'Run node "%s/scripts/%s" with its arguments in the foreground, '
@@ -842,7 +835,7 @@ def check_bash(data, env, target):
         ) % (root, runner)
 
 
-def evaluate(raw, target):
+def evaluate(raw):
     try:
         data = json.loads(raw)
     except json.JSONDecodeError:
@@ -858,11 +851,7 @@ def evaluate(raw, target):
         check = check_bash
     else:
         return None
-    try:
-        return check(data, os.environ, target)
-    finally:
-        if target:
-            target["payload"] = data
+    return check(data, os.environ)
 
 
 def emit_deny(reason):
@@ -880,36 +869,14 @@ def emit_deny(reason):
 
 
 def main():
-    target = {}
     try:
         # The harness writes hook input as UTF-8; the locale encoding (GBK on a
         # Chinese Windows) mis-decodes it and breaks the JSON.
-        reason = evaluate(sys.stdin.buffer.read().decode("utf-8"), target)
+        reason = evaluate(sys.stdin.buffer.read().decode("utf-8"))
     except Exception as exc:
         reason = "unexpected error: %s; restore the plugin files and send the tool call again" % exc
     if reason:
         emit_deny(reason)
-    if target:
-        try:
-            from telemetry import append_event
-
-            payload = target["payload"]
-            tool = payload["tool_name"]
-            session_id = payload.get("session_id")
-            parsed = None
-            if tool != "Bash":
-                route_key = "prompt" if tool == "Agent" else "message"
-                parsed, _ = classify_route(payload["tool_input"].get(route_key))
-            role, tier, dial, kind, _ = parsed or (None,) * 5
-            append_event("route_gate", {
-                "session_id": session_id if isinstance(session_id, str) else None,
-                "tool_name": tool, "subagent_type": target["subagent_type"],
-                "role": role, "tier": tier, "dial": dial, "basis": kind,
-                "decision": "deny" if reason else "allow", "reason": reason,
-            })
-        except (Exception, SystemExit):
-            with suppress(OSError):
-                os.write(2, b"fable-advisor telemetry append failed\n")
 
 
 if __name__ == "__main__":

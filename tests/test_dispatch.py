@@ -403,7 +403,7 @@ class Dispatch(unittest.TestCase):
         orchestration = plugin / "skills/orchestration"
         scripts.mkdir(parents=True)
         orchestration.mkdir(parents=True)
-        for name in ("dispatch.mjs", "run-codex.mjs", "runner-common.mjs", "routing-profile.mjs", "telemetry.mjs"):
+        for name in ("dispatch.mjs", "run-codex.mjs", "runner-common.mjs", "routing-profile.mjs"):
             shutil.copyfile(SCRIPT.with_name(name), scripts / name)
         for name in ("lane-preamble-report.md", "routing-profile.md"):
             shutil.copyfile(SCRIPT.parents[1] / "skills/orchestration" / name, orchestration / name)

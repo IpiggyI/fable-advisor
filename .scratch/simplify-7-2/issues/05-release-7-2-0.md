@@ -2,7 +2,7 @@
 
 Status: needs-info
 
-依据：[ADR 0046](../../../docs/adr/0046-two-tiers-review-triage-worktree-slots.md) 决策 17；`docs/agents/plugin-release.md`；`AGENTS.md`「Plugin release & local update」。前置依赖：工单 [01](01-two-tier-routing-code-and-profile.md)、[02](02-two-tier-doctrine-prose.md)、[03](03-review-findings-three-levels.md)、[04](04-worktree-on-demand-and-slots.md)、[06](06-runner-backports.md) 都是 `resolved`；椰椰列出的 7.2.0 其余改动已落地并验收（2026-12-12 椰椰：「7.2.0还有改动要做」，见 `## Comments`）。
+依据：[ADR 0046](../../../docs/adr/0046-two-tiers-review-triage-worktree-slots.md) 决策 17；`docs/agents/plugin-release.md`；`AGENTS.md`「Plugin release & local update」。前置依赖：工单 [01](01-two-tier-routing-code-and-profile.md)、[02](02-two-tier-doctrine-prose.md)、[03](03-review-findings-three-levels.md)、[04](04-worktree-on-demand-and-slots.md)、[06](06-runner-backports.md)、[07](07-remove-telemetry.md) 都是 `resolved`；椰椰列出的 7.2.0 其余改动已落地并验收（2026-12-12 椰椰：「7.2.0还有改动要做」，见 `## Comments`）。
 
 ## Objective
 
@@ -42,10 +42,11 @@ Status: needs-info
 - 必须写到的内容，每项都以改后的随包文件为源：
   - 两档与填充表；`tier=rescue` 被拒；升级梯 R1 至 R3；`crux` 内 `xhigh` 是非默认强度，用 `crux` 的依据；其他宿主按强度分两档；
   - 路由档案不再声明价格、速度、段位与假设，擅长点表只有家族与擅长两列；
-  - 三级发现、频率检验、五项红线、契约点名的场景按常见处理、已列验证命令未执行即阻断；审查者的标签只是主张；只有阻断项驱动返工、再审与「同一处两轮」；没有未修好的阻断项即通过，此前定过级的发现保持原级别（ADR 0046 决策 9 末尾的裁定）；同一处两轮的三选一；不派 `--scene check`；适用于所有审查者；advisor 每条发现的格式；账本不计 `rare`；
+  - 三级发现、频率检验、五项红线、契约点名的场景按常见处理、已列验证命令未执行即阻断；审查者的标签只是主张；只有阻断项驱动返工、再审与「同一处两轮」；没有未修好的阻断项即通过，此前定过级的发现保持原级别（ADR 0046 决策 9 末尾的裁定）；同一处两轮的三选一；不派 `--scene check`；适用于所有审查者；advisor 每条发现的格式；
   - 不建树的三种情形；固定槽位与任务内复位；干净工作区前提已删，以及脏工作区下 `no_diff` 与 `changed_files` 的含义；
   - runner 反哺三项（工单 06）：`dispatch.mjs` 新增 `--title`，按现行标题规则校验；codex runner 不再写临时提示词文件，送进 CLI 的字节不变；规格校验失败时，回执的 `mode` 记规格里写的 `report` 或 `implement`；
-  - 已知缺口：`run-batch.mjs` 的工作树命名；账本解析的未查明缺陷；脏工作区下 `no_diff` 不可信；`dispatch.mjs --scene review` 的自动差异在脏工作区收进整个工作区（ADR 0046「已知缺口」）。
+  - 删除自动台账（工单 07，ADR 0047）：插件不再写 `~/.fable-advisor/telemetry.jsonl` 与 `flags.jsonl`，`flag.py` 与复盘脚本删除，复盘改为椰椰需要时用提示词触发、主代理当场读会话记录、codex 会话记录与回执；两侧已有的 `telemetry.jsonl` 可手动删除；`.fable-advisor/` 下的文件保留 30 天（原为 7 天）；
+  - 已知缺口：`run-batch.mjs` 的工作树命名；脏工作区下 `no_diff` 不可信；`dispatch.mjs --scene review` 的自动差异在脏工作区收进整个工作区（ADR 0046「已知缺口」）。
 - 不得写成本版功能：spec「不做清单」里的任何一项。
 
 ### 2. 版本字段
@@ -87,3 +88,4 @@ Status: needs-info
   - 检查：`test_shipped_wording` 78/78、`test_zh_mirror` 28/28，`marketplace.json` 可解析。没有派第 3 层：这三处是文档事实，每条已对照代码核实；说明书第 3 层事实核查时可一并读 README 这一段。
   - 另见：`CONTEXT.md`「拨盘」的 `_Avoid_` 仍有「sol → `high`」的松散写法，指的是旧型号 `gpt-6.2-sol` 等的 runner 默认强度；不在本次范围内，没有改。
 - 2026-12-12 工单 06（runner 反哺三项）已 `resolved`，加入前置依赖与「必须写到的内容」。椰椰另提出删除插件的自动台账（遥测），改为需要时用提示词当场挖掘会话记录与回执；方案待椰椰批准。若采纳，「必须写到的内容」里的「账本不计 `rare`」与已知缺口「账本解析的未查明缺陷」随之改写，由那张工单更新本清单。
+- 2026-12-12 工单 07（删除自动台账）经椰椰批准并入 7.2.0，加入前置依赖与「必须写到的内容」；「账本不计 `rare`」与已知缺口「账本解析的未查明缺陷」随台账删除而去掉。

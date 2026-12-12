@@ -1,6 +1,6 @@
 # 0041 — 制度化追溯：家目录台账、命令行打点与入库的复盘脚本
 
-- **Status**: accepted（2026-12-06 椰椰确认；未发布，并入 7.0.0；台账新增 `edit_gate` 事件与 `runner_receipt.lane` 值 `"agy"`，复盘脚本删去宿主 `advisor` 一栏，见 [ADR 0045](./0045-swimlane-workflow-agy-lane-and-edit-gate.md) 决策 6、9、13）
+- **Status**: accepted（2026-12-06 椰椰确认；未发布，并入 7.0.0；台账新增 `edit_gate` 事件与 `runner_receipt.lane` 值 `"agy"`，复盘脚本删去宿主 `advisor` 一栏，见 [ADR 0045](./0045-swimlane-workflow-agy-lane-and-edit-gate.md) 决策 6、9、13；整篇已被 [ADR 0047](./0047-remove-telemetry-on-demand-review.md) 取代：台账、打点与复盘脚本删除，复盘改为当场挖掘会话记录、codex 会话记录与回执；「会话记录的读法」与「复盘口径表」作为当场复盘的参考保留）
 - **Date**: 2026-12-06
 - **影响范围**:
   - 写台账：`plugin/hooks/session-start.py`、`route-gate.py`、`receipt-gate.py`，`plugin/scripts/run-codex.mjs`、`run-batch.mjs`，各加一个共用写入模块；`plugin/hooks/hooks.json` 的 `description`。

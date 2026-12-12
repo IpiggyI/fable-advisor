@@ -107,12 +107,6 @@ class EditGate(unittest.TestCase):
         self.assertNotIn("retry", reason.lower())
         return reason
 
-    def events(self):
-        raw = (self.state / "telemetry.jsonl").read_bytes()
-        self.assertNotIn(PRIVATE.encode(), raw)
-        self.assertNotIn(b"src/file.py", raw)
-        return [json.loads(line) for line in raw.splitlines()]
-
     def test_exempt_entries_and_paths(self):
         self.allowed(env=dict(self.env, CLAUDE_CODE_ENTRYPOINT="sdk-cli"))
         self.allowed(agent_id=None)
@@ -142,11 +136,6 @@ class EditGate(unittest.TestCase):
         self.allowed(tool_use_id="write-3")
         self.write(user(), user("user-2", origin=None))
         self.denied(tool_use_id="write-4")
-        rows = self.events()
-        self.assertEqual([(row["decision"], row["reason_code"]) for row in rows], [
-            ("deny", "missing_unit"), ("allow_after_deny", "missing_unit"), ("deny", "missing_unit"),
-        ])
-        self.assertIs(rows[1]["false_positive"], False)
         self.assertEqual({mark.read_text() for mark in (self.state / "edit-gate").glob("*.deny")},
                          {"write-1", "write-4"})
 
@@ -164,10 +153,8 @@ class EditGate(unittest.TestCase):
     def test_latest_judgment_wins_and_basis_controls_readonly(self):
         self.write(user(), judgment(CODING), judgment(READONLY, "message-2"))
         self.assertIn("read-only work", self.denied())
-        self.assertEqual(self.events()[0]["reason_code"], "readonly_unit")
         self.write(user(), judgment(READONLY + "\nUnit: 诊断 who=self basis=implement"))
         self.allowed(session_id="new-session")
-        self.assertEqual(len(self.events()), 1)
 
     def test_known_non_user_rows_do_not_reset_scope_or_count(self):
         ignored = [
@@ -189,7 +176,6 @@ class EditGate(unittest.TestCase):
         self.denied()
         self.write(user(), *ignored)
         self.allowed()
-        self.assertEqual([row["decision"] for row in self.events()], ["deny", "allow_after_deny"])
 
     def test_gate_resets_scope_without_resetting_deny_count(self):
         for name, gate_result, call_id in (
@@ -201,16 +187,13 @@ class EditGate(unittest.TestCase):
                 self.write(user(), judgment(CODING), call(name, call_id),
                            gate_result, call("AskUserQuestion", "later"), answer("later"))
                 self.allowed(session_id=name)
-        self.assertEqual([row["reason_code"] for row in self.events()], ["unrejudged_after_gate"] * 4)
         self.write(user(), call("AskUserQuestion", "ask"), answer(), judgment(CODING))
         self.allowed(session_id="judged-after-answer")
-        self.assertEqual(len(self.events()), 4)
 
     def test_out_of_order_tool_results_use_latest_result(self):
         self.write(user(), call("AskUserQuestion", "ask"), call("ExitPlanMode", "plan"),
                    result("plan", "Approved", response={"plan": CODING}), answer())
         self.denied()
-        self.assertEqual(self.events()[0]["reason_code"], "unrejudged_after_gate")
 
     def test_rejected_exit_plan_mode_preserves_existing_deny_marker(self):
         self.denied()
@@ -221,9 +204,6 @@ class EditGate(unittest.TestCase):
         self.allowed(tool_use_id="write-2")
         self.assertEqual(list(directory.glob("*.deny")), [marker])
         self.assertEqual(marker.read_text(encoding="utf-8"), "write-1")
-        self.assertEqual([(row["decision"], row["reason_code"]) for row in self.events()], [
-            ("deny", "missing_unit"), ("allow_after_deny", "unrejudged_after_gate"),
-        ])
 
     def test_approved_plan_paths_and_latest_real_user(self):
         approved = result("plan", "Alternate approval wording", response={"plan": CODING})
@@ -237,11 +217,9 @@ class EditGate(unittest.TestCase):
         self.assertFalse(self.state.exists())
         self.write(user("clear", origin=None, planContent=CODING), user("follow-up"))
         self.denied()
-        self.assertEqual(self.events()[0]["reason_code"], "missing_unit")
 
-    def test_false_positive_uses_split_message_id(self):
-        for session, text_id, should_log in (("split", "rejected-write", True),
-                                              ("unrelated", "correction", False)):
+    def test_split_and_unrelated_judgments_preserve_deny_count(self):
+        for session, text_id in (("split", "rejected-write"), ("unrelated", "correction")):
             with self.subTest(session=session):
                 self.write(user())
                 self.denied(session_id=session)
@@ -252,12 +230,6 @@ class EditGate(unittest.TestCase):
                 self.allowed(session_id=session, tool_use_id="write-3")
                 self.write(user(), call("AskUserQuestion", "ask"), answer())
                 self.allowed(session_id=session, tool_use_id="write-4")
-                rows = [row for row in self.events() if row["session_id"] == session]
-                self.assertEqual([row["decision"] for row in rows],
-                                 ["deny", "allow_after_deny"] if should_log else ["deny"])
-                if should_log:
-                    self.assertIs(rows[1]["false_positive"], True)
-                    self.assertIsNone(rows[1]["reason_code"])
 
     def test_parallel_first_writes_deny_once(self):
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -266,7 +238,6 @@ class EditGate(unittest.TestCase):
         self.assertEqual(sum(not output for output, _ in results), 1)
         self.assertEqual(sum(output.get("hookSpecificOutput", {}).get("permissionDecision") == "deny"
                              for output, _ in results), 1)
-        self.assertCountEqual([row["decision"] for row in self.events()], ["deny", "allow_after_deny"])
 
     def test_expiry_and_safe_marker_names(self):
         directory = self.state / "edit-gate"
@@ -330,12 +301,11 @@ class EditGate(unittest.TestCase):
         self.assertEqual(scope.outer["uuid"], "user-1")
         self.assertIsNone(scope.reason())
 
-    def test_ledger_error_preserves_deny(self):
+    def test_existing_state_directory_preserves_deny(self):
         self.state.mkdir()
-        (self.state / "telemetry.jsonl").mkdir()
         output, error = self.run_hook()
         self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
-        self.assertEqual(error.splitlines(), [b"fable-advisor telemetry append failed"])
+        self.assertEqual(error, b"")
 
     def test_marker_expiry_error_preserves_deny(self):
         directory = self.state / "edit-gate"
@@ -359,8 +329,6 @@ with patch.object(Path, "unlink", side_effect=PermissionError("fixture")) as unl
         output, error = self.run_hook(command=[sys.executable, "-c", program, str(HOOK)])
         self.assertEqual(output.get("hookSpecificOutput", {}).get("permissionDecision"), "deny")
         self.assertEqual(error.splitlines(), [b"fable-advisor edit gate marker cleanup failed"])
-        self.assertEqual([(row["decision"], row["reason_code"]) for row in self.events()],
-                         [("deny", "missing_unit")])
         self.allowed(tool_use_id="write-2")
         self.assertEqual({mark.read_text() for mark in directory.glob("*.deny")}, {"", "write-1"})
 

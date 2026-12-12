@@ -102,8 +102,8 @@ def write_file(path, mtime, content=b""):
 
 def case_prunes_payload_cwd():
     now = time.time()
-    old = now - 7 * 86400 - 60
-    fresh = now - 7 * 86400 + 60
+    old = now - 30 * 86400 - 60
+    fresh = now - 30 * 86400 + 60
     spec = b'{ "title": "pending" }\n'
     digest = hashlib.sha256(spec).hexdigest()
     with tempfile.TemporaryDirectory() as tmp:
@@ -145,7 +145,7 @@ def case_prunes_payload_cwd():
 def case_prunes_sdk_with_process_cwd():
     with tempfile.TemporaryDirectory() as tmp:
         marker = write_file(Path(tmp) / ".fable-advisor/running/expired.json",
-                            time.time() - 8 * 86400)
+                            time.time() - 31 * 86400)
         result = run_hook(entrypoint="sdk-ts", cwd=tmp)
         assert result.returncode == 0, (result.returncode, result.stderr)
         assert json.loads(result.stdout) == {}, result.stdout
@@ -165,7 +165,7 @@ def case_prune_failure_keeps_card():
 
 
 def case_prune_does_not_follow_cleanup_links():
-    old = time.time() - 8 * 86400
+    old = time.time() - 31 * 86400
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp) / ".fable-advisor"
         kept = write_file(root / "handoff/expired.json", old)

@@ -1,2 +1,0 @@
-{"v": 1, "event": "flag", "ts": "2026-12-06T01:02:00.500Z", "plugin_version": "7.0.0", "main_session_id": "example-clear", "cwd": "/home/example/proj-a", "note": "查看 /home/example/proj-a 及 \"C:\\Example Projects\\project-b\"，也查看 C:\\Example Projects\\project-b", "last_spec_hash": "spec-1"}
-{"v": 1, "event": "flag", "ts": "2026-12-06T01:00:00.000Z", "plugin_version": "7.0.0", "main_session_id": null, "cwd": "/home/example/proj-a", "note": "独立打点", "last_spec_hash": null}

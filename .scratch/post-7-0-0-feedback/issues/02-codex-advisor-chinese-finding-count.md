@@ -1,6 +1,6 @@
 # 02 — run-codex.mjs 台账解析漏计中文分组格式的 advisor 发现数量
 
-Status: needs-triage
+Status: resolved
 
 关联：[7.0.0 使用核查与问题汇总](../problem-report.md)、[ADR 0039](../../../docs/adr/0039-review-severity-and-mechanical-checks.md)、[ADR 0041](../../../docs/adr/0041-telemetry-and-audit.md)、[run-codex.mjs](../../../plugin/scripts/run-codex.mjs)、[lane-preamble-report.md](../../../plugin/skills/orchestration/lane-preamble-report.md)。
 
@@ -41,3 +41,5 @@ ADR 0041 的复盘条件 `0039-2`（「被标为 `suggestion` 的问题之后造
 2. **随包散文侧（可选）：** 评估是否在 `plugin/skills/orchestration/lane-preamble-report.md` 第 5 节补充格式约束要求每条发现行自带 `blocking` 或 `suggestion` 标记（注意该文件属交付物散文，修改需同步 `docs/zh/` 孪生）。
 
 ## Comments
+
+- 2026-12-12 主代理（椰椰选定标为 `resolved`）：缺陷已在 7.1.0 由 [swimlane-7-1 工单 04](../../swimlane-7-1/issues/04-codex-finding-count-and-audit-prefilter.md) 修复；7.2.0 的 [ADR 0047](../../../docs/adr/0047-remove-telemetry-on-demand-review.md) 又删除了台账与发现计数解析，本工单不再有待办。

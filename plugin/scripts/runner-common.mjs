@@ -318,12 +318,12 @@ export async function runVerification(runtime, commands, cwd, specHash) {
   return results;
 }
 
-export async function emitReceipt(runtime, receipt, laneSessionId) {
-  const { exitCode } = await emitReceiptWithStatus(runtime, receipt, laneSessionId);
+export async function emitReceipt(runtime, receipt) {
+  const { exitCode } = await emitReceiptWithStatus(runtime, receipt);
   return exitCode;
 }
 
-export async function emitReceiptWithStatus(runtime, receipt, laneSessionId) {
+export async function emitReceiptWithStatus(runtime, receipt) {
   const json = `${JSON.stringify(receipt, null, 2)}\n`;
   let written = false;
 
@@ -340,72 +340,7 @@ export async function emitReceiptWithStatus(runtime, receipt, laneSessionId) {
   }
 
   process.stdout.write(json);
-  await recordReceipt(runtime, receipt, laneSessionId);
   return { exitCode: receipt.error_class === "complete" ? 0 : 1, written };
-}
-
-function findingLabel(text) {
-  if (text.startsWith("阻断")) return "blocking";
-  if (text.startsWith("建议")) return "suggestion";
-  return text.match(/\b(blocking|suggestion)s?\b/i)?.[1].toLowerCase();
-}
-
-function findingCounts(report) {
-  const counts = { blocking_count: 0, suggestion_count: 0 };
-  let group;
-  let groupIndent;
-  let listIndent;
-  for (const raw of report.split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line) continue;
-    const indent = raw.match(/^\s*/)[0].replace(/\t/g, "    ").length;
-    if (listIndent !== undefined && indent > listIndent) continue;
-    const heading = line.match(/^(?:#{1,6}\s+(.+)|\*\*((?:(?!\*\*).)+)\*\*)$/);
-    if (heading) {
-      group = findingLabel((heading[1] ?? heading[2]).trim().replace(/^\*\*(.+)\*\*$/, "$1").trim());
-      groupIndent = indent;
-      listIndent = undefined;
-      continue;
-    }
-    const item = line.match(/^(?:[-*+]|\d+[.)])\s+(.+)/);
-    listIndent = item ? indent : undefined;
-    if (!item && indent <= groupIndent) group = undefined;
-    const body = item?.[1] ?? line;
-    if (/^无[。.]?$/.test(body)) {
-      group = undefined;
-      continue;
-    }
-    const label = body.match(/^(?:\*\*([^*]+)\*\*|\[([^\]]+)\])/);
-    const english = body.match(/^(?:(blocking|suggestion)\b|`(blocking|suggestion)`)/i);
-    const kind = label ? findingLabel((label[1] ?? label[2]).trim()) : (english?.[1] ?? english?.[2])?.toLowerCase();
-    const finding = kind ?? (item ? group : undefined);
-    if (finding) counts[`${finding}_count`] += 1;
-  }
-  return counts;
-}
-
-export async function recordReceipt({ runner, diagnostic, includeProducer }, receipt, laneSessionId) {
-  try {
-    const { appendEvent } = await import("./telemetry.mjs");
-    const {
-      spec_hash, cwd, resumed_from, role, tier, basis, model_used,
-      effort, mode, error_class, started_at, finished_at, changed_files, verification, report,
-    } = receipt;
-    const fields = {
-      spec_hash, cwd, lane: runner, lane_session_id: laneSessionId, resumed_from,
-      role, tier, basis: typeof basis?.kind === "string" ? basis.kind : null,
-      model_used, effort, mode, error_class, started_at, finished_at, changed_files,
-      verification_passed: verification.length ? verification.every(({ exit_code }) => exit_code === 0) : null,
-    };
-    if (includeProducer) fields.producer = receipt.producer;
-    if (mode === "report" && role === "advisor") {
-      fields.verdict = report.match(/\b(?:ACCEPT-WITH-REWORK|REJECT|ACCEPT)\b/)?.[0] ?? null;
-      Object.assign(fields, findingCounts(report));
-    }
-    await appendEvent("runner_receipt", fields);
-  } catch {
-    diagnostic("telemetry append failed");
-  }
 }
 
 export async function latestLaneActivity(cwd, sessionId, sessionIdKey) {

@@ -604,7 +604,7 @@ function buildReceipt(state) {
 }
 
 function emitCodexReceipt(state) {
-  return emitReceipt(runtime, buildReceipt(state), state.codexSessionId);
+  return emitReceipt(runtime, buildReceipt(state));
 }
 
 async function loadSpec(specPath, state) {

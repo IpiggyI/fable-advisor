@@ -39,11 +39,11 @@ This repo's instruction files make no declaration, so the main agent judges each
 
 Whenever the doctrine prose under `plugin/skills/**` (except `routing-profile.md`) and `plugin/agents/**`, `README.md`, `docs/manuals/**` or `docs/zh/**` (except the `routing-profile.md` twin) is delegated, it goes through same-model dispatch. The artifact class triggers it, not how central the text feels, and in this repo it overrides the usual tier [ADR 0040](docs/adr/0040-prose-delegation-by-on-disk-reference.md) decision 4 gives a one-to-one sourced sync. The routing profile records the user's declared values, so a profile edit and its twin go through an ordinary `worker`. Prose with no on-disk reference stays with the main agent unless "orchestrate throughout" is declared (ADR 0040 decision 2).
 
-### Telemetry audit
+### Usage review
 
-`scripts/audit-telemetry.py` reports the review conditions of ADR 0038 and ADR 0039 from both sides' `~/.fable-advisor/telemetry.jsonl`, `~/.fable-advisor/flags.jsonl` and Claude Code transcripts, by the criteria table in [ADR 0041](docs/adr/0041-telemetry-and-audit.md). Pass every side's home with a repeated `--home`, and map config directories to plans with `--plan`.
+The plugin keeps no telemetry ledger ([ADR 0047](docs/adr/0047-remove-telemetry-on-demand-review.md)). When the user asks for a usage review, the main agent reads the raw data on the spot: Claude Code transcripts under each side's config directories, codex session records under `$CODEX_HOME/sessions/`, and receipts under each target repo's `.fable-advisor/receipts/` (kept 30 days). [ADR 0041](docs/adr/0041-telemetry-and-audit.md) "会话记录的读法" describes the transcript format, and its "复盘口径表" can serve as a checklist; its rows that read the ledger have no data.
 
-The telemetry and flag files hold working directories and changed file paths from client projects: they stay in each home directory and never enter this repo. Audit output written into the repo uses `--redact`. Redaction replaces paths, not prose: user prompts, flag notes and judgment lines print verbatim, so read the redacted output before committing it.
+These sources hold client project paths and code, so they stay where they are. A review written into this repo replaces client paths with aliases and quotes no client code; read it through before committing.
 
 ### Chinese mirror of runtime docs
 

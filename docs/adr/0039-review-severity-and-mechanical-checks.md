@@ -1,6 +1,6 @@
 # 0039 — 审查发现分阻断与建议两级、两轮封顶、按风险选验收强度；机械检查守住的规则从散文删减；契约写明要一起改的同类
 
-- **Status**: accepted（2026-12-05 椰椰选定；未发布，与 [ADR 0038](./0038-per-unit-delegation-judgment.md) 同版随 7.0.0 发布；复盘条件 1–4 的数据来源与判定规则见 [ADR 0041](./0041-telemetry-and-audit.md)「复盘口径表」；「未采纳」第 1 条中的大方案盲双轨由 [ADR 0045](./0045-swimlane-workflow-agy-lane-and-edit-gate.md) 决策 3 采纳，第 4 条（车道交回后主代理不重跑测试）继续有效；决策 1 的两级划分已被 [ADR 0046](./0046-two-tiers-review-triage-worktree-slots.md) 决策 7、8 修订为三级并按真实频率由主代理定级，决策 3 的两轮封顶由其决策 9、10 补充停止条件与「同一处连续两轮」）
+- **Status**: accepted（2026-12-05 椰椰选定；未发布，与 [ADR 0038](./0038-per-unit-delegation-judgment.md) 同版随 7.0.0 发布；复盘条件 1–4 的数据来源与判定规则见 [ADR 0041](./0041-telemetry-and-audit.md)「复盘口径表」，台账与复盘脚本已由 [ADR 0047](./0047-remove-telemetry-on-demand-review.md) 删除，改为当场复盘；「未采纳」第 1 条中的大方案盲双轨由 [ADR 0045](./0045-swimlane-workflow-agy-lane-and-edit-gate.md) 决策 3 采纳，第 4 条（车道交回后主代理不重跑测试）继续有效；决策 1 的两级划分已被 [ADR 0046](./0046-two-tiers-review-triage-worktree-slots.md) 决策 7、8 修订为三级并按真实频率由主代理定级，决策 3 的两轮封顶由其决策 9、10 补充停止条件与「同一处连续两轮」）
 - **Date**: 2026-12-05
 - **影响范围**:
   - `plugin/skills/orchestration/SKILL.md`：「Verification」（Tier 3、审查轮数）、「Rework tickets」、交付契约的 Objective / Files / Constraints 写法；以及删减清单列出的段落。

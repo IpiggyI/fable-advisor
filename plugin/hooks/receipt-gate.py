@@ -10,7 +10,6 @@ nor a fresh marker means the work was neither finished nor consciously
 abandoned, so the stop is blocked. Deliberately fail-open on malformed input:
 this gate only backstops the main session itself.
 """
-from contextlib import suppress
 import glob
 import hashlib
 import json
@@ -80,7 +79,6 @@ def main():
         return
     specs = sorted(glob.glob(os.path.join(pending_dir, "*.json")))
     unmatched = []
-    blocked_specs = []
     for spec_path in specs:
         name = os.path.basename(spec_path)
         try:
@@ -99,12 +97,10 @@ def main():
                 raise ValueError("receipt must be an object")
         except (OSError, ValueError):
             unmatched.append((name, name + " (no receipt)", None))
-            blocked_specs.append(digest)
             continue
         error_class = receipt.get("error_class")
         if error_class != "complete":
             unmatched.append((name, "%s (receipt: %s)" % (name, error_class), error_class))
-            blocked_specs.append(digest)
     if unmatched:
         sys.stderr.write(
             "RECEIPT GATE: pending spec(s) without a complete receipt and with no runner in flight: "
@@ -117,23 +113,6 @@ def main():
         )
     else:
         print("{}")
-    if specs:
-        try:
-            from telemetry import append_event
-
-            session_id = data.get("session_id")
-            append_event("receipt_gate", {
-                "session_id": session_id if isinstance(session_id, str) else None,
-                "cwd": cwd,
-                "decision": "block" if unmatched else "allow",
-                "blocked_specs": blocked_specs,
-            })
-        except (Exception, SystemExit):
-            with suppress(OSError):
-                if unmatched:
-                    sys.stderr.flush()
-                separator = b"\n" if unmatched else b""
-                os.write(2, separator + b"fable-advisor telemetry append failed\n")
     if unmatched:
         sys.exit(2)
 
