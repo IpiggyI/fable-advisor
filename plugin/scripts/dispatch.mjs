@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseRoutingProfile, validateRoute } from "./routing-profile.mjs";
 import {
-  COOLDOWN_MS, collectReviewDiff, errorMessage, hashSpec, monitorProcess, readCooldown, recordCooldown,
+  CODEX_ROUTE_MODELS, COOLDOWN_MS, collectReviewDiff, errorMessage, hashSpec, monitorProcess, readCooldown, recordCooldown,
   validateTitle,
 } from "./runner-common.mjs";
 
@@ -22,6 +22,7 @@ const OPTIONS = new Set([
 ]);
 const REPEATABLE = new Set(["--files", "--verification"]);
 const DIFF_LIMIT = 60 * 1024;
+const EFFORT_SUFFIX = /-(low|medium|high|xhigh|max)$/;
 const runtime = { diagnostic, forcedCleanup: false };
 
 function diagnostic(message) {
@@ -134,8 +135,9 @@ function buildSpec(scene, options, objective) {
   if (scene.lane === "agy") {
     spec.lane = "agy";
     if (options["--force"]) spec.force = true;
-    const suffix = /-(low|medium|high|xhigh|max)$/.exec(spec.model)?.[1];
-    if (suffix && spec.effort !== suffix) throw new Error(`Pass --effort ${suffix} to match the model suffix`);
+    const suffix = EFFORT_SUFFIX.exec(spec.model)?.[1];
+    if (suffix && options["--effort"] === undefined) spec.effort = suffix;
+    else if (suffix && spec.effort !== suffix) throw new Error(`Pass --effort ${suffix} to match the model suffix, or omit it`);
   }
   return spec;
 }
@@ -161,9 +163,11 @@ async function roundNumber(directory, id, limit) {
       diagnostic(`Skipping unreadable receipt JSON ${file}: ${errorMessage(error)}`);
       continue;
     }
-    if ([receipt?.codex_session_id, receipt?.agy_conversation_id, receipt?.resumed_from].includes(id)) count += 1;
+    // A run the lane never finished is not a round: no lane_finished_at (cooldown, spec_invalid, a failed start) or interrupted.
+    if (typeof receipt?.lane_finished_at !== "string" || receipt.error_class === "interrupted") continue;
+    if ([receipt.codex_session_id, receipt.agy_conversation_id, receipt.resumed_from].includes(id)) count += 1;
   }
-  if (count >= limit) throw new Error(`会话 ${id} 已达轮次上限，交用户裁决`);
+  if (count >= limit) throw new Error(`Session ${id} has reached max_rounds (${limit}); hand the decision to the user`);
   return count + 1;
 }
 
@@ -300,7 +304,11 @@ async function main() {
   });
   if (!objective.trim()) throw new Error("Provide a non-empty objective");
   const spec = buildSpec(scene, options, `${objective.trimEnd()}\n\n${scene.body}`);
-  const route = validateRoute(spec.role, spec.tier, `${spec.model}[${spec.effort}]`, spec.basis, tables, scene.lane);
+  // Check the dial the runner checks: an agy model without its effort suffix, an older GPT model as its profile model.
+  const routeModel = scene.lane === "agy"
+    ? spec.model.replace(EFFORT_SUFFIX, "")
+    : CODEX_ROUTE_MODELS.get(spec.model) ?? spec.model;
+  const route = validateRoute(spec.role, spec.tier, `${routeModel}[${spec.effort}]`, spec.basis, tables, scene.lane);
   if (!route.valid) throw new Error(`Fix --tier, --model, --effort or basis flags: ${route.message}`);
   return dispatch(options, scene, cwd, spec);
 }

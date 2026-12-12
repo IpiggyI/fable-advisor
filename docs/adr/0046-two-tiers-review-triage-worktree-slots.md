@@ -1,6 +1,6 @@
 # 0046 — 7.2.0：档位改为两档，路由档案删除价格、速度与假设声明；审查发现分三级并按真实频率定级；工作树按需建立、槽位复用，单独执行者不再要求干净工作区
 
-- **Status**: accepted（2026-12-12 椰椰在 Gemini 会话中定下两档、删除 R3、三级优先级与 7.2.0；同日在 Claude 会话中确认窄红线（决策 7）、删除「Declared assumptions」（决策 5）、基线差分进本批（决策 14，后经复核撤回）；同日椰椰与 Gemini 复核本文初稿（`.scratch/simplify-7-2/gemini-review-adr-0046.md`），按「7.2.0 只做减法，不为个别边界新增设定」精简决策 3、4、8、14，拉直决策 7、9、10；Claude 落实复核时的两项取舍（决策 2 中 worker `mainstay` 改为 `sonnet-5-5[high]`，决策 7 中结构与质量意见留在 `suggestion`）同日经椰椰确认；未发布，随 7.2.0 发布；实施工单见 [`.scratch/simplify-7-2/spec.md`](../../.scratch/simplify-7-2/spec.md)）
+- **Status**: accepted（2026-12-12 椰椰在 Gemini 会话中定下两档、删除 R3、三级优先级与 7.2.0；同日在 Claude 会话中确认窄红线（决策 7）、删除「Declared assumptions」（决策 5）、基线差分进本批（决策 14，后经复核撤回）；同日椰椰与 Gemini 复核本文初稿（`.scratch/simplify-7-2/gemini-review-adr-0046.md`），按「7.2.0 只做减法，不为个别边界新增设定」精简决策 3、4、8、14，拉直决策 7、9、10；Claude 落实复核时的两项取舍（决策 2 中 worker `mainstay` 改为 `sonnet-5-5[high]`，决策 7 中结构与质量意见留在 `suggestion`）同日经椰椰确认；2026-12-12 随 7.2.0 发布；实施工单见 [`.scratch/simplify-7-2/spec.md`](../../.scratch/simplify-7-2/spec.md)）
 - **Date**: 2026-12-12
 - **影响范围**:
   - 路由代码：`plugin/hooks/route-gate.py`、`plugin/scripts/routing-profile.mjs`、`plugin/scripts/run-codex.mjs`（`tier` 白名单）；`plugin/scripts/dispatch.mjs` 与 `plugin/scripts/run-agy.mjs` 经 `routing-profile.mjs` 随之收敛。
@@ -92,7 +92,7 @@
 
 ### 实施与发布
 
-16. **先删后加。** `SKILL.md` 现为 25,997 / 26,000 字符，`delegation-card.md` 为 2,989 / 3,000（2026-12-12 在 `fed33f0` 实测）。先落决策 1 至 6 的删减，再用腾出的余量写决策 7 至 14 的新增文字。按 ADR 0044 决策 8 不上调任何上限。动工前重测一次字符数与行号。
+16. **先删后加。** `SKILL.md` 现为 25,997 / 26,000 字符，`delegation-card.md` 为 2,989 / 3,000（2026-12-12 在 `dccd4c6` 实测）。先落决策 1 至 6 的删减，再用腾出的余量写决策 7 至 14 的新增文字。按 ADR 0044 决策 8 不上调任何上限。动工前重测一次字符数与行号。
 
 17. **版本 7.2.0。** 依据 `docs/agents/plugin-release.md` 的版本规则（ADR 0030 决策 10）：不兼容的 runner 字段与规则改动用次版本，主版本只用于破坏性改动且须椰椰确认。`tier=rescue` 失效属于前一类。
 

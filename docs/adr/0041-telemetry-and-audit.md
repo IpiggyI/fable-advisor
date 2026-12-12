@@ -93,7 +93,6 @@
 | 0039-2 被标为 `suggestion` 的问题之后造成缺陷 ≥1 | 打点；台账：`runner_receipt.suggestion_count` | 人工判定（列候选）：全部打点；`suggestion_count` 大于 0 的 `advisor` 回执。 |
 | 0039-3 删减文字的规则被违反 ≥2 次、检查没拦住 | 打点 | 人工判定（列候选）：全部打点。被检查拦下的违反不算，因为条件只统计没拦住的。 |
 | 0039-4 椰椰指出同类遗漏 ≥2 | 打点；会话记录：椰椰的输入 | 人工判定（列候选）：全部打点；主线程里椰椰自己的输入（`user` 记录、`content` 为字符串、不是 `isMeta`、不是工具结果）中含「漏」「同类」「也要改」「其他入口」「另一侧」「另一端」之一的条目。 |
-
 | 0045-2 被拒后同一条用户消息里仍没补判断行就再次写入 ≥3 | 台账：`edit_gate` | `decision` 为 `allow_after_deny`、`reason_code` 不为 `null`、`false_positive` 不为 `true` 的记录，每条计 1 次。 |
 | 0045-4 `agy` 触发写入检测 ≥1 | 台账：`lane` 为 `agy` 的 `runner_receipt` | `error_class` 为 `unexpected_diff` 的回执，每条计 1 次；输出 `spec_hash`。 |
 | 0045-5 `agy` 账号风控 ≥1 | 台账：`lane` 为 `agy` 的 `runner_receipt` | `error_class` 为 `account_blocked` 的回执，每条计 1 次。 |

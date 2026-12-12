@@ -451,13 +451,37 @@ class Dispatch(unittest.TestCase):
         )):
             record = dict(lane_finished_at=datetime.now(timezone.utc).isoformat(), **keys)
             (receipts / f"fixture-{i}.json").write_text(json.dumps(record), encoding="utf-8")
+        # Receipts of runs whose lane never ran are not rounds.
+        stopped = datetime.now(timezone.utc).isoformat()
+        for i, (error, finished) in enumerate((("cooldown", None), ("agy_unavailable", None),
+                                               ("interrupted", None), ("interrupted", stopped))):
+            record = dict(error_class=error, resumed_from="old-session", lane_finished_at=finished)
+            (receipts / f"unrun-{i}.json").write_text(json.dumps(record), encoding="utf-8")
         self.write_scene("check", max_rounds="4")
         call, receipt = self.assert_result(self.run_dispatch("check", "--resume", "old-session"), "check")
         self.assertEqual(call["spec"]["objective"], "=== Round 4 ===\nUser objective.\n\nInstructions for check.")
         self.assertEqual(call["spec"]["resume_session_id"], "old-session")
         self.assertIn("resume", call["args"])
         self.assertEqual(receipt["resumed_from"], "old-session")
-        self.assert_rejected("check", "已达轮次上限，交用户裁决", "--resume", "old-session")
+        self.assert_rejected("check", "Session old-session has reached max_rounds (4)", "--resume", "old-session")
+
+    def test_agy_suffix_model_takes_its_effort_and_passes_the_route(self):
+        crux = ("--tier", "crux", "--basis-kind", "user-declaration", "--basis-ref", "named model")
+        call, _ = self.assert_result(self.run_dispatch("plan", "--model", "gemini-4-neon-xhigh", *crux), "plan")
+        self.assertEqual((call["spec"]["model"], call["spec"]["effort"]), ("gemini-4-neon-xhigh", "xhigh"))
+        call, _ = self.assert_result(
+            self.run_dispatch("plan", "--model", "gemini-4-neon-xhigh", "--effort", "xhigh", *crux, slug="explicit"), "plan")
+        self.assertEqual(call["spec"]["effort"], "xhigh")
+        call, _ = self.assert_result(self.run_dispatch("plan", "--model", "gemini-4-neon-high", slug="mainstay"), "plan")
+        self.assertEqual(call["spec"]["effort"], "high")
+        self.assert_rejected("plan", "Pass --effort xhigh to match the model suffix", "--model", "gemini-4-neon-xhigh",
+                             "--effort", "high", *crux)
+
+    def test_codex_older_model_routes_as_profile_model(self):
+        call, _ = self.assert_result(self.run_dispatch("check", "--model", "gpt-6.2-sol", "--effort", "medium"), "check")
+        self.assertEqual((call["spec"]["model"], call["spec"]["effort"]), ("gpt-6.2-sol", "medium"))
+        self.assertEqual(call["args"][call["args"].index("--model") + 1], "gpt-6.2-sol")
+        self.assert_rejected("check", "outside", "--model", "gpt-6.2-sol", "--effort", "low")
 
     def test_pending_slug_collision_preserves_original(self):
         file = self.control / "pending/job.json"

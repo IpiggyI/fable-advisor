@@ -42,6 +42,6 @@ node "<plugin root>/scripts/dispatch.mjs" --scene <plan|check|ui-copy|work|revie
 
 - The plugin root is the directory that holds `scripts/` and `skills/`. Run the command alone in a background Bash call; it writes `.fable-advisor/pending/<slug>.json`, runs the lane's runner and ends with a `[Next]` line to follow.
 - The scene sets the lane, role, mode and default dial. `--tier`, `--model` and `--effort` override them inside the routing profile's cell; above `mainstay`, pass a basis.
-- `--resume` continues a lane session inside its reuse window. The scene's `max_rounds` caps the rounds; at the cap the dispatch refuses and the user decides.
+- `--resume` continues a lane session inside its reuse window. The scene's `max_rounds` caps the rounds, counting only lane runs that finished uninterrupted; at the cap the dispatch refuses and the user decides.
 - A `worker` from an approved table: `--scene work` with the unit's files, interfaces, constraints and at least one `--verification` command. The runner runs the checks and records them in the receipt; acceptance reads the receipt and the path-scoped diff and does not rerun passing checks.
 - Writing the pending JSON yourself and running `run-codex.mjs`, `run-agy.mjs` or `run-batch.mjs` works the same way ([runners.md](runners.md), [agy-lane.md](agy-lane.md)).

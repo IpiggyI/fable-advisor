@@ -14,6 +14,10 @@ export const PROCESS_GRACE_MS = 2_000;
 export const INTERRUPT_GRACE_MS = 5_000;
 // The receipt gate treats a running marker older than MARKER_STALE_MS as dead; keep both values in step with hooks/receipt-gate.py.
 export const MARKER_STALE_MS = 180_000;
+// An older GPT model runs as requested; the route check reads it as the profile model it stands in for.
+export const CODEX_ROUTE_MODELS = new Map(
+  ["gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra"].map((model) => [model, "gpt-6.3-astra"]),
+);
 
 // The batch scheduler names itself in FABLE_BATCH_PID so this runner can take over its marker;
 // the CLI and the verification commands inherit the environment, so the variable is removed before either starts.

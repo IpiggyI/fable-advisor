@@ -364,7 +364,7 @@ pre.line { margin: 0; }
         <div class="node" data-k="a1" style="grid-area:1/1"><b>判断行</b><code>Unit: … who=self basis=…</code>，<code>basis</code> 写编程意图<br><code class="src">delegation-card.md:13</code></div>
         <div class="node" data-k="a2" style="grid-area:2/1"><b>第一次写交付物</b><code>Edit</code> · <code>Write</code> · <code>MultiEdit</code> · <code>NotebookEdit</code><br><code class="src">edit-gate.py:18-21</code></div>
         <div class="node hook" data-k="h1" style="grid-area:2/2"><b>首次写入关口</b>范围内有编程判断行或获批方案就放行，否则每条用户消息拒一次<br><code class="src">edit-gate.py:187-193</code></div>
-        <div class="node" data-k="a3" style="grid-area:3/1"><b>改文件，跑本单元的检查</b>不写契约，不经路由门<br><code class="src">SKILL.md:16</code></div>
+        <div class="node" data-k="a3" style="grid-area:3/1"><b>改文件，跑本单元的检查</b>不写契约，不经路由门<br><code class="src">SKILL.md:117</code><code class="src">lanes-claude-code.md:19</code></div>
         <div class="node q" data-k="a4" style="grid-area:4/1"><b>正确性关键？</b></div>
         <div class="node" data-k="a5" style="grid-area:5/1"><b>第 3 层验收</b>差异加本单元的验证输出<br><code class="src">SKILL.md:169</code></div>
         <div class="node ad" data-k="v1" style="grid-area:5/2"><b>插件 <code>advisor</code></b><code>--scene review</code>；上下文干净，跨厂商优先<br><code class="src">delegation-card.md:29</code></div>
@@ -662,7 +662,7 @@ Unit: 结算页面 who=self basis=页面耦合界面</pre>
       </div>
       <p class="cap">只有定位更低才算低于另一个型号；不同家族同一定位不分先后。 <code class="src">routing-profile.md:16-22</code></p>
       <div class="chips" style="margin-top:8px"><span class="dial gem">gemini-4-neon</span><span class="arrow">&lt;</span><span class="dial gpt">gpt-6.3-astra</span><span class="arrow">&lt;</span><span class="dial claude">sonnet-5-5</span><span class="arrow">&lt;</span><span class="dial claude">opus-5-5</span><span class="arrow">&lt;</span><span class="dial claude">fable-5-2</span></div>
-      <p class="cap">价格顺序；各型号速度没有明显差别。声明的假设：换型号比提高强度更能改善结果，<code>xhigh</code> 是明显的一步提升；两条在下一次型号换代时过期。档案声明于 2026-12-12，运行中的会话保留旧档案直到重启。 <code class="src">routing-profile.md:24-30</code><code class="src">routing-profile.md:3</code></p>
+      <p class="cap">价格顺序；各型号速度没有明显差别。声明的假设：换型号比提高强度更能改善结果，<code>xhigh</code> 是明显的一步提升；两条在下一次型号换代时过期。档案声明于 2026-12-12，运行中的会话保留旧档案直到重启。 <code class="src">routing-profile.md:24-32</code><code class="src">routing-profile.md:3</code></p>
     </div>
     <div class="panel">
       <h3><code>advisor</code> 映射 <code class="src">routing-profile.md:36-41</code></h3>
@@ -733,10 +733,10 @@ Route: role=worker tier=crux dial=opus-5-5[medium] basis=key-difficulty ref=三�
           <td>运行器按规格的 <code>role</code>、<code>tier</code>、<code>basis</code> 与拨盘查格子 <code class="src">runners.md:24</code></td>
           <td><code>receipts/&lt;spec_hash&gt;.json</code>；<code>resume_session_id</code> 在 1 小时窗口内续用 <code class="src">runners.md:87</code></td></tr>
         <tr><th><span class="chip c-claude">claude</span></th>
-          <td>本插件的 Claude 子代理；每个（角色, 强度）一个代理文件，按次 <code>model</code> 选型号；没有外部 CLI <code class="src">lanes-claude-code.md:14</code></td>
+          <td>本插件的 Claude 子代理；每个（角色, 强度）一个代理文件，按次 <code>model</code> 选型号；没有外部 CLI <code class="src">lanes-claude-code.md:3</code></td>
           <td>三个角色；同模派发只给 <code>worker</code> <code class="src">SKILL.md:38</code></td>
           <td>路由门检查 <code>Agent</code> 与 <code>SendMessage</code> <code class="src">lanes-claude-code.md:19</code></td>
-          <td>没有回执；<code>SendMessage</code> 在 1 小时窗口内续用 <code class="src">lanes-claude-code.md:20</code></td></tr>
+          <td>没有回执；<code>SendMessage</code> 在 1 小时窗口内续用 <code class="src">lanes-claude-code.md:9</code><code class="src">routing-profile.md:45</code></td></tr>
         <tr><th><span class="chip c-gem">agy</span></th>
           <td>Gemini 家族，<code>run-agy.mjs</code> 驱动 <code>agy</code> 命令行，原工作区只读运行 <code class="src">agy-lane.md:3</code><code class="src">agy-lane.md:32</code></td>
           <td>只有报告模式的 <code>advisor</code>：盲双轨的 Gemini 一方、文案与交互顾问；不做代码验收，不跑 <code>worker</code> <code class="src">agy-lane.md:3</code></td>
@@ -756,7 +756,7 @@ Route: role=worker tier=crux dial=opus-5-5[medium] basis=key-difficulty ref=三�
     <div class="panel">
       <h3>claude 车道的角色池</h3>
       <div class="chips"><span class="chip c-ex mono">explorer-md</span><span class="chip c-ex mono">explorer-h</span><span class="chip c-ex mono">explorer-xh</span><span class="chip c-wk mono">worker-md</span><span class="chip c-wk mono">worker-h</span><span class="chip c-wk mono">worker-xh</span><span class="chip c-ad mono">advisor-l</span><span class="chip c-ad mono">advisor-md</span><span class="chip c-ad mono">advisor-h</span><span class="chip c-ad mono">advisor-xh</span></div>
-      <p class="cap">代理文件定强度，按次 <code>model</code> 定型号，派发不带 <code>name</code>。代理文件只在会话启动时加载。 <code class="src">lanes-claude-code.md:14-16</code></p>
+      <p class="cap">代理文件定强度，按次 <code>model</code> 定型号，派发不带 <code>name</code>。代理文件只在会话启动时加载。 <code class="src">lanes-claude-code.md:3-5</code></p>
     </div>
     <div class="panel">
       <h3>执行侧前言</h3>
@@ -792,7 +792,7 @@ Route: role=worker tier=crux dial=opus-5-5[medium] basis=key-difficulty ref=三�
     </tbody>
   </table>
   </div>
-  <p class="cap"><code class="src">SKILL.md:119-123</code> 契约按路径引用磁盘上的材料，不转述；写契约前搜齐要一起改的同类。 <code class="src">SKILL.md:125</code><code class="src">SKILL.md:131</code></p>
+  <p class="cap"><code class="src">SKILL.md:119-123</code> 契约按路径引用磁盘上的材料，不转述；写契约前搜齐要一起改的同类。 <code class="src">SKILL.md:131</code><code class="src">SKILL.md:125</code></p>
   <div class="grid g3">
     <div class="panel">
       <h3>三层验收</h3>
@@ -836,17 +836,17 @@ Route: role=worker tier=crux dial=opus-5-5[medium] basis=key-difficulty ref=三�
       <tbody>
         <tr><th>规格校验</th><td>字符串、数组、正数检查；<code>title</code> 规则：一行，不含数字、标点、符号；含中日韩文字时不超过 12 个非空白字符，否则不超过 6 个词 <code class="src">runner-common.mjs:30-64</code></td><td class="c">✓</td><td class="c">✓</td><td class="c">—</td></tr>
         <tr><th>规格哈希</th><td>规格文件字节的 SHA-256，作回执文件名与回执门的键 <code class="src">runner-common.mjs:66</code></td><td class="c">✓</td><td class="c">✓</td><td class="c">✓</td></tr>
-        <tr><th>运行标记</th><td><code>.fable-advisor/running/&lt;spec_hash&gt;.json</code>，独占创建；每 60 秒刷新并在 stderr 写一行进度；180 秒没刷新视为陈旧；批次调度器经 <code>FABLE_BATCH_PID</code> 交出标记 <code class="src">runner-common.mjs:16-24</code><code class="src">runner-common.mjs:483-539</code><code class="src">run-agy.mjs:34</code></td><td class="c">✓</td><td class="c">✓</td><td class="c">—</td></tr>
+        <tr><th>运行标记</th><td><code>.fable-advisor/running/&lt;spec_hash&gt;.json</code>，独占创建；每 60 秒刷新并在 stderr 写一行进度；180 秒没刷新视为陈旧；批次调度器经 <code>FABLE_BATCH_PID</code> 交出标记 <code class="src">runner-common.mjs:16-24</code><code class="src">runner-common.mjs:441-539</code><code class="src">run-agy.mjs:34</code></td><td class="c">✓</td><td class="c">✓</td><td class="c">—</td></tr>
         <tr><th>停止进程树</th><td>POSIX 先发 SIGINT，宽限 5 秒后 SIGKILL；Windows 用 <code>taskkill /T /F</code> <code class="src">runner-common.mjs:12-14</code><code class="src">runner-common.mjs:165-185</code></td><td class="c">✓</td><td class="c">✓</td><td class="c">—</td></tr>
         <tr><th>回执与台账</th><td>回执写进 <code>receipts/&lt;spec_hash&gt;.json</code> 并打印到 stdout；台账追加 <code>runner_receipt</code>；退出码只在 <code>complete</code> 时为 0 <code class="src">runner-common.mjs:326-345</code><code class="src">runner-common.mjs:387-409</code></td><td class="c">✓</td><td class="c">✓</td><td class="c">—</td></tr>
         <tr><th>发现计数</th><td>报告模式的 <code>advisor</code>：台账的 <code>runner_receipt</code> 事件记首个裁决词与 <code>blocking_count</code>、<code>suggestion_count</code>；回执 JSON 不含这三个字段 <code class="src">runner-common.mjs:347-385</code><code class="src">runner-common.mjs:401-405</code></td><td class="c">✓</td><td class="c">✓</td><td class="c">—</td></tr>
         <tr><th>续用时间源</th><td>按会话键取 <code>--cwd</code> 下回执里最新的 <code>lane_finished_at</code> <code class="src">runner-common.mjs:411-434</code></td><td class="c">✓</td><td class="c">✓</td><td class="c">—</td></tr>
-        <tr><th>失败冷却</th><td><code>~/.fable-advisor/cooldown/</code>，一条冷却原子写一个独立记录；读取时取该车道最新一条。记录条件：经 <code>dispatch.mjs</code> 派发的 codex 只在 <code>codex_failed</code> 与 <code>idle_timeout</code> 时记；agy 在已启动且结果既非 <code>complete</code> 也非 <code>interrupted</code> 时记 <code class="src">dispatch.mjs:215-217</code><code class="src">run-agy.mjs:438-444</code>；冷却 300 秒；顺带删除本车道过期记录 <code class="src">runner-common.mjs:541-627</code></td><td class="c">经 dispatch</td><td class="c">✓</td><td class="c">✓</td></tr>
+        <tr><th>失败冷却</th><td><code>~/.fable-advisor/cooldown/</code>，一条冷却原子写一个独立记录；读取时取该车道最新一条。记录条件：经 <code>dispatch.mjs</code> 派发的 codex 只在 <code>codex_failed</code> 与 <code>idle_timeout</code> 时记；agy 在已启动且结果既非 <code>complete</code> 也非 <code>interrupted</code> 时记 <code class="src">dispatch.mjs:215-217</code><code class="src">run-agy.mjs:438-444</code>；冷却 300 秒；顺带删除本车道过期记录 <code class="src">runner-common.mjs:541-625</code></td><td class="c">经 dispatch</td><td class="c">✓</td><td class="c">✓</td></tr>
         <tr><th>审查差异</th><td>对 <code>HEAD</code> 或指定基线的 <code>git diff</code>，加上每个未跟踪文件的新增差异；不在 Git 工作树里时返回空 <code class="src">runner-common.mjs:644-663</code></td><td class="c">—</td><td class="c">—</td><td class="c">✓</td></tr>
       </tbody>
     </table>
     </div>
-    <p class="cap">发现计数的规则：一条发现按自己的标签计（<code>blocking</code> 或 <code>suggestion</code>，或以「阻断」「建议」开头的粗体或方括号标签）；没有标签时按上方的分组标题计。标题含两个英文词之一，或以「阻断」「建议」开头。单独一行「无」结束分组。 <code class="src">runner-common.mjs:347-351</code><code class="src">runner-common.mjs:362-374</code><code class="src">runners.md:93</code></p>
+    <p class="cap">发现计数的规则：一条发现按自己的标签计（<code>blocking</code> 或 <code>suggestion</code>，或以「阻断」「建议」开头的粗体或方括号标签）；没有标签时按上方的分组标题计。标题含两个英文词之一，或以「阻断」「建议」开头。单独一行「无」结束分组。 <code class="src">runner-common.mjs:347-351</code><code class="src">runner-common.mjs:362-385</code><code class="src">runners.md:93</code></p>
   </div>
 </section>
 
@@ -996,6 +996,7 @@ Route: role=worker tier=crux dial=opus-5-5[medium] basis=key-difficulty ref=三�
       <h3>回执的键 <code class="src">run-agy.mjs:330-339</code></h3>
       <table class="mx keys">
         <tbody>
+          <tr><th>信封</th><td><code>receipt_version</code> · <code>cwd</code> · <code>spec_hash</code></td></tr>
           <tr><th>结果</th><td><code>error_class</code> · <code>reason</code> · <code>next_action</code> · <code>report</code> · <code>exit_status</code></td></tr>
           <tr><th>车道</th><td><code>producer</code> 与 <code>lane</code>（都是 <code>agy</code>）· <code>agy_conversation_id</code> · <code>resumed_from</code> · <code>lane_finished_at</code></td></tr>
           <tr><th>路由</th><td><code>mode</code> · <code>role</code> · <code>tier</code> · <code>basis</code> · <code>model</code> · <code>model_used</code> · <code>effort</code> · <code>allow_stale_reuse_reason</code></td></tr>
@@ -1089,7 +1090,7 @@ Route: role=worker tier=crux dial=opus-5-5[medium] basis=key-difficulty ref=三�
         <tr><th><span class="chip c-hook">Stop</span></th><td>全部 <code class="src">hooks.json:16-27</code></td><td><code>receipt-gate.py</code></td><td>待处理规格缺 <code>complete</code> 回执、也没有 180 秒内刷新过的运行标记时，以退出码 2 挡下结束；宿主重复触发（<code>stop_hook_active</code> 为真）时直接放行 <code class="src">receipt-gate.py:72-75</code>。提示按规格的 <code>lane</code> 或 <code>gemini-</code> 型号给出 <code>run-agy.mjs</code> 或 <code>run-codex.mjs</code> 命令；<code>account_blocked</code> 与 <code>not_logged_in</code> 提示不要重试并删除规格；<code>cooldown</code> 提示等待或加 <code>--force</code> <code class="src">receipt-gate.py:23-61</code><code class="src">receipt-gate.py:138</code></td><td><code>receipt_gate</code>，有待处理规格时</td></tr>
         <tr><th><span class="chip c-hook">PreToolUse</span></th><td><code>Agent|SendMessage</code> <code class="src">hooks.json:30</code></td><td><code>route-gate.py</code></td><td>派向 <code>fable-advisor:</code> 角色池的调用：路由行要与代理文件和填充表一致，否则拒绝并附可照抄的路由行模板；格内只剩 Gemini 候选时提示改走 <code>agy</code> 车道 <code class="src">route-gate.py:428-455</code></td><td><code>route_gate</code></td></tr>
         <tr><th><span class="chip c-hook">PreToolUse</span></th><td><code>Bash</code>，命令含 <code>run-codex.mjs</code>、<code>run-agy.mjs</code>、<code>dispatch.mjs</code> 或 <code>run-batch.mjs</code> 才调 Python <code class="src">hooks.json:41-45</code></td><td><code>route-gate.py</code></td><td>同一条命令里既有运行器又有 <code>while</code>、<code>until</code>、<code>sleep</code>、<code>pgrep</code> 时拒绝 <code class="src">route-gate.py:756</code><code class="src">route-gate.py:825-845</code></td><td><code>route_gate</code>，只在拒绝时</td></tr>
-        <tr><th><span class="chip c-hook">PreToolUse</span></th><td><code>Edit|Write|MultiEdit|NotebookEdit</code> <code class="src">hooks.json:52</code></td><td><code>edit-gate.py</code></td><td>首次写入关口（第 14 节）</td><td><code>edit_gate</code>，拒绝时与拒后的第一次写入</td></tr>
+        <tr><th><span class="chip c-hook">PreToolUse</span></th><td><code>Edit|Write|MultiEdit|NotebookEdit</code> <code class="src">hooks.json:52</code></td><td><code>edit-gate.py</code></td><td>首次写入关口（第 14 节）</td><td><code>edit_gate</code>，拒绝时；拒后的第一次写入仍不满足放行条件或属于误拒时</td></tr>
         <tr><th><span class="chip c-hook">PreToolUse</span></th><td><code>ExitPlanMode</code> <code class="src">hooks.json:63</code></td><td><code>plan-gate.py</code></td><td>方案格式检查（第 03 节、第 14 节）；只在宿主计划模式下触发</td><td>不写</td></tr>
         <tr><th><span class="chip c-hook">SubagentStart</span></th><td>负载含 <code>fable-advisor:</code> 才调 Python <code class="src">hooks.json:79</code></td><td><code>subagent-start.py</code></td><td><code>worker-*</code> 注入 <code>lane-preamble.md</code>；<code>explorer-*</code> 与 <code>advisor-*</code> 注入 <code>lane-preamble-report.md</code>；读不到时放行 <code class="src">subagent-start.py:13-35</code></td><td>不写</td></tr>
       </tbody>
@@ -1217,7 +1218,7 @@ Route: role=worker tier=crux dial=opus-5-5[medium] basis=key-difficulty ref=三�
         <li><code>agy</code> 派发次数与 <code>error_class</code> 分布 <code class="src">audit-telemetry.py:862-864</code></li>
         <li>路由门拒绝原因、运行器错误类、回执门拦截次数、打点清单 <code class="src">audit-telemetry.py:881-894</code></li>
       </ul>
-      <p class="cap"><code>--since</code> 先从台账与打点收集该日前一天之后出现的会话编号；修改时间更早、编号又不在其中、<code>subagents</code> 目录里也没有近期文件的会话记录不打开。 <code class="src">audit-telemetry.py:470-483</code><code class="src">audit-telemetry.py:486-506</code></p>
+      <p class="cap"><code>--since</code> 先从台账与打点收集该日前一天之后出现的会话编号；修改时间更早、编号又不在其中、<code>subagents</code> 目录里也没有近期文件的会话记录不打开。 <code class="src">audit-telemetry.py:470-483</code><code class="src">audit-telemetry.py:486-523</code></p>
     </div>
   </div>
 </section>
@@ -1287,7 +1288,7 @@ Route: role=worker tier=crux dial=opus-5-5[medium] basis=key-difficulty ref=三�
       <div class="k">路由门</div><div class="o"><code>Bash</code> 条目只看 <code>run-codex.mjs</code> 与 <code>run-batch.mjs</code>；拒绝模板的候选只排除 <code>gpt-</code></div><div class="x">→</div><div class="n">另看 <code>run-agy.mjs</code> 与 <code>dispatch.mjs</code>；拒绝模板只推荐 Claude 候选，不推荐 Gemini <span class="chip">13</span></div>
       <div class="k">台账</div><div class="o"><code>runner_receipt</code> 只有 <code>lane: codex</code></div><div class="x">→</div><div class="n">另有 <code>edit_gate</code> 事件与 <code>lane: agy</code> 的回执 <span class="chip">15</span></div>
       <div class="k">复盘脚本</div><div class="o"><code>--since</code> 不预过滤，WSL 跨盘扫描超时；有宿主 <code>advisor</code> 一栏</div><div class="x">→</div><div class="n">按台账与修改时间预过滤；删去宿主 <code>advisor</code> 一栏；新增 ADR 0045 条件、<code>edit_gate</code> 与 <code>agy</code> 统计 <span class="chip">15</span></div>
-      <div class="k">字符上限</div><div class="o">五个运行时文件</div><div class="x">→</div><div class="n">七个：另加 <code>plan-gate.md</code> 5,000 与 <code>agy-lane.md</code> 6,000 <span class="chip">16</span> <span class="chip">21</span></div>
+      <div class="k">字符上限</div><div class="o"><code>test_context_budget.py</code> 管五个运行时文件</div><div class="x">→</div><div class="n">七个：另加 <code>plan-gate.md</code> 5,000 与 <code>agy-lane.md</code> 6,000 <span class="chip">16</span> <span class="chip">21</span></div>
     </div>
   </div>
   <div class="panel">
@@ -1348,7 +1349,7 @@ Route: role=worker tier=crux dial=opus-5-5[medium] basis=key-difficulty ref=三�
         <tr><td class="c">2</td><th>账号风控与未登录硬停</th><td><span class="chip c-ok">采用</span></td><td><code>account_blocked</code> 与 <code>not_logged_in</code>，立即停 agy，回执写明不要重试 <code class="src">run-agy.mjs:28-29</code><code class="src">run-agy.mjs:312-313</code></td><td>重试或换候选循环会加重风控；登录只能由用户做</td></tr>
         <tr><td class="c">3</td><th>子进程环境与防递归（只用于 <code>agy</code>）</th><td><span class="chip c-acc">修订后采用</span></td><td>去掉 <code>CLAUDE</code>、<code>CODEX_</code>、<code>ANTIGRAVITY_</code> 前缀变量；加 <code>FABLE_LANE_ACTIVE=1</code>；Windows 补 UTF-8 变量 <code class="src">run-agy.mjs:110-120</code></td><td>原先的 7 个变量清单漏掉多个宿主会话变量；按前缀去掉后两侧照常登录。机密变量不按名字剥离：名字黑名单会漏，而 <code>codex</code> 车道早已接受同样的暴露 <code class="src">工单 07</code></td></tr>
         <tr><td class="c">4</td><th>工作区内容哈希快照</th><td><span class="chip c-blk">删去</span></td><td>运行器不取快照；<code>changed_files</code> 恒为空 <code class="src">agy-lane.md:38</code></td><td>提示词要求只评估时 agy 零写入（探针与两侧 6 次真实运行）；快照会把主代理与用户的并发写入误记到 agy 名下 <code class="src">工单 07</code></td></tr>
-        <tr><td class="c">5</td><th>失败冷却</th><td><span class="chip c-ok">采用</span></td><td>一条冷却原子写一个独立记录，读取取最新一条，不加锁；300 秒；codex 经 <code>dispatch.mjs</code> 只在 <code>codex_failed</code>、<code>idle_timeout</code> 时记，agy 在已启动且非 <code>complete</code>、非 <code>interrupted</code> 时记 <code class="src">dispatch.mjs:215-217</code><code class="src">run-agy.mjs:438-444</code> <code class="src">runner-common.mjs:541-627</code></td><td>防风控的连续重试。验收中发现加锁方案在持锁进程崩溃后要清理残留锁，清理与新锁之间有竞争，较早的记录会盖掉较新的</td></tr>
+        <tr><td class="c">5</td><th>失败冷却</th><td><span class="chip c-ok">采用</span></td><td>一条冷却原子写一个独立记录，读取取最新一条，不加锁；300 秒；codex 经 <code>dispatch.mjs</code> 只在 <code>codex_failed</code>、<code>idle_timeout</code> 时记，agy 在已启动且非 <code>complete</code>、非 <code>interrupted</code> 时记 <code class="src">dispatch.mjs:215-217</code><code class="src">run-agy.mjs:438-444</code> <code class="src">runner-common.mjs:541-625</code></td><td>防风控的连续重试。验收中发现加锁方案在持锁进程崩溃后要清理残留锁，清理与新锁之间有竞争，较早的记录会盖掉较新的</td></tr>
         <tr><td class="c">6</td><th>审查场景自动附差异</th><td><span class="chip c-ok">采用</span></td><td>对 <code>HEAD</code> 或 <code>--diff</code> 基线的差异，含未跟踪新文件；60 KiB 内内联，超出写临时文件并在结束后删除 <code class="src">runner-common.mjs:644-663</code><code class="src">dispatch.mjs:252-261</code></td><td>审查方要看到新建文件；大差异不撑爆提示词</td></tr>
       </tbody>
     </table>
@@ -1432,7 +1433,7 @@ Route: role=worker tier=crux dial=opus-5-5[medium] basis=key-difficulty ref=三�
           <tr><th>03</th><td><code>edit-gate.py</code> 与 <code>plan-gate.py</code></td><td><span class="chip c-ok">resolved</span></td></tr>
           <tr><th>04</th><td>中文分组计数与 <code>--since</code> 预过滤；复盘口径扩展</td><td><span class="chip c-ok">resolved</span></td></tr>
           <tr><th>05</th><td>判断卡、<code>plan-gate.md</code>、<code>agy-lane.md</code>、场景模板、词表与中文孪生</td><td><span class="chip c-ok">resolved</span></td></tr>
-          <tr><th>06</th><td>全局 <code>CLAUDE.md</code> 指引、本说明书、版本号与发布</td><td><span class="chip c-hook">needs-triage</span></td></tr>
+          <tr><th>06</th><td>全局 <code>CLAUDE.md</code> 指引、本说明书、版本号与发布</td><td><span class="chip c-hook">ready-for-human</span></td></tr>
           <tr><th>07</th><td>精简 <code>agy</code> 运行器：去掉临时副本隔离、超阈值降级备份、内容哈希快照与机密变量黑名单</td><td><span class="chip c-ok">resolved</span></td></tr>
         </tbody>
       </table></div>
@@ -1482,12 +1483,12 @@ Route: role=worker tier=crux dial=opus-5-5[medium] basis=key-difficulty ref=三�
 
 <section class="sec" id="c-files">
   <h2><span class="no">22</span>文件变化</h2>
-  <p class="lede">7.1.0 发布集合相对 <code>1e088e4</code>：33 个修改（1,293 行增、683 行删），25 个新增（含本说明书），共 58 个。不含 <code>.scratch/</code>、<code>outputs/</code> 与其他 <code>docs/*.md</code>。</p>
+  <p class="lede">7.1.0 发布集合相对 <code>1e088e4</code>：32 个修改（1,292 行增、683 行删），25 个新增（含本说明书），共 57 个。不含 <code>.scratch/</code>、<code>outputs/</code> 与其他 <code>docs/*.md</code>。</p>
   <div class="panel">
     <div style="display:flex; height:22px; border-radius:6px; overflow:hidden; font:600 11.5px/22px var(--mono); text-align:center">
-      <div class="b-A" style="width:43.1%">A 25</div><div class="b-M" style="width:56.9%">M 33</div>
+      <div class="b-A" style="width:43.9%">A 25</div><div class="b-M" style="width:56.1%">M 32</div>
     </div>
-    <p class="cap">命令：<code>git diff --numstat 1e088e4 -- &lt;发布集合&gt;</code> 与 <code>git status --porcelain --untracked-files=all -- &lt;发布集合&gt;</code>。按发布流程，两个版本字段在说明书写完后升到 7.1.0。</p>
+    <p class="cap">命令：<code>git diff --numstat 1e088e4 -- &lt;发布集合&gt;</code> 与 <code>git status --porcelain --untracked-files=all -- &lt;发布集合&gt;</code>。两个版本字段已升到 7.1.0，计在上面的修改里。</p>
   </div>
   <div class="files" style="margin-top:12px">
     <div class="panel"><h3><code>plugin/skills/orchestration/</code></h3><ul>
@@ -1542,7 +1543,6 @@ Route: role=worker tier=crux dial=opus-5-5[medium] basis=key-difficulty ref=三�
       <li><span class="badge b-M">M</span> README.md（+73 −17）</li>
       <li><span class="badge b-M">M</span> CONTEXT.md（+17 −5）</li>
       <li><span class="badge b-M">M</span> AGENTS.md（规范型号示例）</li>
-      <li><span class="badge b-M">M</span> .gitignore（加 <code>.agent-discuss/</code>）</li>
       <li><span class="badge b-M">M</span> .claude-plugin/marketplace.json（版本）</li>
       <li><span class="badge b-A">A</span> docs/manuals/7.1.0.html</li>
     </ul></div>
@@ -1579,7 +1579,7 @@ Route: role=worker tier=crux dial=opus-5-5[medium] basis=key-difficulty ref=三�
     <p class="cap"><code class="src">ADR 0045 已知缺口 5</code><code class="src">ADR 0045 复盘条件 7</code></p></div>
     <div class="panel"><b>仓外，由用户执行</b><ul class="tight small">
       <li>两侧全局 <code>CLAUDE.md</code> 的入口更新（第 24 节）</li>
-      <li>两个版本字段升到 7.1.0、提交、推送与双侧更新，需要用户当次授权（工单 06）</li>
+      <li>推送与双侧更新，需要用户当次授权（工单 06）</li>
     </ul></div>
   </div>
 </section>

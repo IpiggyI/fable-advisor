@@ -42,6 +42,6 @@ node "<plugin root>/scripts/dispatch.mjs" --scene <plan|check|ui-copy|work|revie
 
 - 插件根目录是包含 `scripts/` 与 `skills/` 的目录。把这条命令单独放在一次后台 Bash 调用里运行；它写出 `.fable-advisor/pending/<slug>.json`，运行该车道的 runner，并以一行要照做的 `[Next]` 结尾。
 - 场景决定车道、角色、模式与默认拨盘。`--tier`、`--model` 与 `--effort` 在路由档案的格内覆盖它们；高于 `mainstay` 时，传入依据。
-- `--resume` 在车道会话的续用窗口之内续接它。场景的 `max_rounds` 限定轮数；到达上限时派发拒绝运行，交用户决定。
+- `--resume` 在车道会话的续用窗口之内续接它。场景的 `max_rounds` 限定轮数，只数车道跑完且未被中断的运行；到达上限时派发拒绝运行，交用户决定。
 - 来自已批准分工表的 `worker`：用 `--scene work`，带上该单元的 files、interfaces、constraints 与至少一条 `--verification` 命令。runner 运行这些检查并记进 receipt；验收读 receipt 与限定路径的 diff，不重跑已通过的检查。
 - 自己写 pending JSON 再运行 `run-codex.mjs`、`run-agy.mjs` 或 `run-batch.mjs`，效果相同（[runners.md](runners.md)、[agy-lane.md](agy-lane.md)）。

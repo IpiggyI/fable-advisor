@@ -1,6 +1,6 @@
 # 0047 — 删除自动台账：遥测、打点与复盘脚本退役，复盘改为需要时当场挖掘；回执保留 30 天
 
-- **Status**: accepted（2026-12-12 椰椰在 `gemini-advisor` 仓库的讨论中定下方向，同日在本仓库会话中批准工单 07 与分工表，并选定回执保留 30 天；未发布，并入 7.2.0）
+- **Status**: accepted（2026-12-12 椰椰在 `gemini-advisor` 仓库的讨论中定下方向，同日在本仓库会话中批准工单 07 与分工表，并选定回执保留 30 天；2026-12-12 随 7.2.0 发布）
 - **Date**: 2026-12-12
 - **影响范围**:
   - 删除：`plugin/hooks/telemetry.py`、`plugin/scripts/telemetry.mjs`、`plugin/scripts/flag.py`、`scripts/audit-telemetry.py`、`tests/test_telemetry.py`、`tests/test_flag.py`、`tests/test_audit_telemetry.py`、`tests/fixtures/telemetry/`。

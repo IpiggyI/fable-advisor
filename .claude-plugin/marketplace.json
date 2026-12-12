@@ -1,7 +1,7 @@
 {
   "name": "fable-advisor",
   "metadata": {
-    "description": "Role pool for Claude Code: any model as the main agent, judging each work unit by an injected delegation card that two declarations can override, explorer / worker / advisor at mainstay / crux, codex / claude / handoff lanes, a batch scheduler, and a bundled routing profile."
+    "description": "Role pool for Claude Code: any model as the main agent, judging each work unit by an injected delegation card that two declarations can override, explorer / worker / advisor at mainstay / crux, codex / claude / agy / handoff lanes, a batch scheduler, and a bundled routing profile."
   },
   "owner": {
     "name": "Dan McAteer",
@@ -10,7 +10,7 @@
   "plugins": [
     {
       "name": "fable-advisor",
-      "version": "7.1.0",
+      "version": "7.2.0",
       "source": "./plugin",
       "description": "A role pool: any model can be the main agent and judges each work unit by an injected delegation card (itself, or a role through a lane; three delegation defaults, a judgment line per unit, and two declarations that override it); explorer, worker, and advisor at mainstay and crux tiers; codex, claude, agy (read-only Gemini plans and UI copy review), and handoff lanes; a bundled routing profile maps (role, tier) to models, with the GPT family through the codex runner (runner default gpt-6.3-astra); new features and cross-module work wait for an approved plan with a Unit table, backed by an edit gate and a plan check; dispatch.mjs runs a scene template in one command; a batch scheduler runs pending contracts in dependency order. The advisor has decision and acceptance shapes, with blocking, suggestion and rare findings; escalation climbs a ladder (rework ticket, then crux, then the user)."
     }

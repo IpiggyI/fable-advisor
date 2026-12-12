@@ -1,6 +1,6 @@
 # 05 — 7.2.0 说明书、版本字段、批次检查与发布
 
-Status: needs-info
+Status: ready-for-agent
 
 依据：[ADR 0046](../../../docs/adr/0046-two-tiers-review-triage-worktree-slots.md) 决策 17；`docs/agents/plugin-release.md`；`AGENTS.md`「Plugin release & local update」。前置依赖：工单 [01](01-two-tier-routing-code-and-profile.md)、[02](02-two-tier-doctrine-prose.md)、[03](03-review-findings-three-levels.md)、[04](04-worktree-on-demand-and-slots.md)、[06](06-runner-backports.md)、[07](07-remove-telemetry.md) 都是 `resolved`；椰椰列出的 7.2.0 其余改动已落地并验收（2026-12-12 椰椰：「7.2.0还有改动要做」，见 `## Comments`）。
 
@@ -89,3 +89,27 @@ Status: needs-info
   - 另见：`CONTEXT.md`「拨盘」的 `_Avoid_` 仍有「sol → `high`」的松散写法，指的是旧型号 `gpt-6.2-sol` 等的 runner 默认强度；不在本次范围内，没有改。
 - 2026-12-12 工单 06（runner 反哺三项）已 `resolved`，加入前置依赖与「必须写到的内容」。椰椰另提出删除插件的自动台账（遥测），改为需要时用提示词当场挖掘会话记录与回执；方案待椰椰批准。若采纳，「必须写到的内容」里的「账本不计 `rare`」与已知缺口「账本解析的未查明缺陷」随之改写，由那张工单更新本清单。
 - 2026-12-12 工单 07（删除自动台账）经椰椰批准并入 7.2.0，加入前置依赖与「必须写到的内容」；「账本不计 `rare`」与已知缺口「账本解析的未查明缺陷」随台账删除而去掉。
+- 2026-12-12 椰椰确认 7.2.0 没有其余改动（「没有了，开始工单 05」）。7.2.0 的范围：工单 01 至 04、三处 7.1.0 缺漏、工单 06、工单 07；本地提交 `73838a8`、`314b385`、`9180e68`、`16d1262`，都未推送。说明书相对 7.1.0（`fed33f0`）写全部变更。
+- 2026-12-12 交接（本会话额度不足，新执行者从这里接手）：
+  - 已完成：B1 至 B4 全部通过，结果写在 spec「Batch checks」表。未提交的改动只有两处：本工单的 `Status:` 与 Comments、`spec.md` 的 B1 至 B4 结果。提交与推送都要椰椰当次授权。
+  - 说明书：2026-12-12 已派同模 `worker`（`Route: role=worker tier=same-model dial=opus-5-5[high] basis=same-model ref=docs/manuals/**`，`fable-advisor:worker-h`，`model: opus`），契约要求只写 `docs/manuals/7.2.0.html`，并跑三项自检（HTML 可解析、必写主题词检查、锚点计数）。它的交回结果记在下一条 Comment；没有下一条时，先看文件是否存在、是否写完，不完整就按同一契约重派。
+  - 接手后的顺序：
+    1. 收回说明书：读 worker 报告；主代理对照锚点逐条核对行为陈述（`file:line` 指向 HEAD 的文件），重点核对工单 06、07 两节与「已知缺口」。
+    2. 第 3 层事实核查：脏工作区下手写报告模式 spec（`mode: "report"`、`role: advisor`、`tier: mainstay`、`model: gpt-6.3-astra`、`effort: medium`、`verification: []`、中文标题不超过 12 字且不含数字和标点），`files` 列说明书与源文件，读取范围另含 README 的 v7.1.0 升级说明；用 `node plugin/scripts/run-codex.mjs --spec .fable-advisor/pending/<slug>.json --cwd "$(pwd)"` 在后台运行；回执路径记进本 Comments。
+    3. B5：按 spec 的 B5 一行自检，结果写回 spec。
+    4. 版本字段：`plugin/.claude-plugin/plugin.json` 与 `.claude-plugin/marketplace.json` 改为 `7.2.0`，再跑 `python3 tests/test_shipped_wording.py`。
+    5. ADR 0046、0047 状态行的「未发布」改为发布日期。
+    6. 以下每步都先问椰椰：本地提交（按文件名暂存）、推送 `origin main`、按 `docs/agents/plugin-release.md` 第 3、4 节更新两侧、B6 抽检。两侧都要重启会话。
+  - 仍待椰椰知晓的事项：两侧家目录里旧的 `~/.fable-advisor/telemetry.jsonl` 由椰椰手动删除；swimlane-7-1 工单 06 的批次检查第 4 项（复盘脚本实测）因 ADR 0047 删除脚本而无法再跑。
+- 2026-12-12 说明书 worker 交回（主代理尚未验收；接手者从上条交接的第 1 步开始）：
+  - `docs/manuals/7.2.0.html` 已新建，未提交，181,154 字节，共 24 节：第 01 至 16 节写 7.2.0 的完整行为，第 17 至 24 节写相对 7.1.0 的变更与升级步骤。
+  - worker 自检：HTML 可解析；主题词检查 `missing: []`；锚点 379 个，都指向存在的文件且行号不越界；从 7.1.0 换算行号的 174 处锚点逐条对过原句。第 22 节的文件计数按 `git diff --name-status fed33f0 16d1262 -- . ':!.scratch'` 改正为 74 个文件（加说明书为 75 个）。
+  - worker 报告的不一致：`plugin/hooks/hooks.json:2` 的清理描述没提日志，`runners.md:77` 提了；说明书按 `runners.md:77` 写。这一处在 `fed33f0` 上就有，不在本批范围内，可另开小改动。
+  - worker 建议删掉 `edit-gate.py:210` 对 `.seen` 后缀的处理。主代理在工单 07 验收时已决定保留：它负责清理升级前留下的 `.seen` 标记（见工单 07 Comments）。
+- 2026-12-12 接手（新会话）：
+  - 说明书验收：脚本把 504 个行号锚点逐个解析到唯一文件，行号都不越界；主代理对照源码核对第 06、08、10、12、15、16 节与第二部分。发现一处：第 06 节写 `crux` 格里的 `xhigh`「都不是默认强度」，advisor 格的 `opus-5-5[xhigh]` 与 `gemini-4-neon[xhigh]` 只有这一个强度；已改。ADR 0046 决策 2 有同样的松散写法，属协调件，未改，只在此记录。
+  - 第 3 层事实核查第 1 轮（`gpt-6.3-astra[medium]`，报告模式）：`ACCEPT-WITH-REWORK`，回执 `.fable-advisor/receipts/d48f8584be7d8133f2317a058789ac3387f5bf4be3483506cc50d0001de2ba1b.json`。主代理定级：路由门漏 `same-model`、`worker` 的 `mainstay` 不只 `sonnet-5-5[high]`、获批方案要是最晚的关口结果、agy 写文件事件不论路径都会判 `unexpected_diff`、7.1.0 被拒规格的 `mode` 只在键与取值校验失败时记 `implement`、README 的冷却条件、「插件不改家目录」应为「不改全局 `CLAUDE.md`」、`run-batch.mjs`「未改」应收窄为调度与工作树命名：都改。说明书第 367 行沿用了 7.1.0 的错锚点 `SKILL.md:16`，一并改。
+  - 期间椰椰提出 7.1.0 评审清单（`.scratch/swimlane-7-1/review.md`）须在发布前处理，开工单 08；工单 08 改了 `dispatch.mjs`，说明书第 12、16 至 22 节随之补写，锚点按工作区行号重映射，提交哈希改用 B1 改写后的 `dccd4c6` 等。
+  - 第 2 轮（续用同一会话）：`ACCEPT-WITH-REWORK`，回执 `.fable-advisor/receipts/ac26a092e82fc80af5eb52f761d0bf099ed1cb91b1ba14fe4c6b857c1357f1cf.json`。4 处阻断经主代理核实：第 1239 行漏了获批方案直接放行、第 22 节图上 `M 62`、`shortstat` 命令缺基线、7.1.0 说明书文件计数仍含已撤出的 `.gitignore`。按两轮上限交椰椰裁决，椰椰选「我修并用命令核对，不再审」；已修，逐处用 `grep` 与 `git diff --shortstat` 核对。
+  - B1 至 B5 通过，结果写进 spec；版本字段两处为 `7.2.0`，`test_shipped_wording` 75/75。
+  - 椰椰当次授权：本地提交、推送 `origin main`、更新两侧、B6 抽检；ADR 0046、0047 的发布日期写 2026-12-12。

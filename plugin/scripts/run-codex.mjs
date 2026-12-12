@@ -8,7 +8,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { parseCodexReuseWindow, parseRoutingProfile, validateRoute } from "./routing-profile.mjs";
 import {
-  acquireRunningMarker, captureProcess, collectChangedFiles, createDeadlineTimer, emitReceipt,
+  acquireRunningMarker, captureProcess, CODEX_ROUTE_MODELS, collectChangedFiles, createDeadlineTimer, emitReceipt,
   errorMessage, hashSpec, INTERRUPT_GRACE_MS, killProcessTree, latestLaneActivity, monitorProcess,
   PROCESS_GRACE_MS, requirePositiveNumber, requireString, requireStringArray, runVerification,
   takeBatchPid, validateTitle,
@@ -22,14 +22,6 @@ const DEFAULT_EFFORTS = new Map([
   ["gpt-6-astra", "medium"],
   ["gpt-6.1-sol", "high"],
   ["gpt-6.1-terra", "high"],
-]);
-// An older model runs as requested; the route check reads it as the profile model it stands in for.
-const ROUTE_MODELS = new Map([
-  ["gpt-6.2-astra", DEFAULT_MODEL],
-  ["gpt-6.2-sol", DEFAULT_MODEL],
-  ["gpt-6-astra", DEFAULT_MODEL],
-  ["gpt-6.1-sol", DEFAULT_MODEL],
-  ["gpt-6.1-terra", DEFAULT_MODEL],
 ]);
 const DEFAULT_IDLE_TIMEOUT_SEC = 600;
 const interruption = new AbortController();
@@ -677,7 +669,7 @@ async function main() {
   }
   try {
     const tables = parseRoutingProfile(profile);
-    const routeModel = ROUTE_MODELS.get(spec.model) ?? spec.model;
+    const routeModel = CODEX_ROUTE_MODELS.get(spec.model) ?? spec.model;
     const verdict = validateRoute(spec.role, spec.tier, `${routeModel}[${spec.effort}]`, spec.basis, tables);
     if (!verdict.valid) throw verdict.claudeLane ? claudeLaneError(verdict.message) : new Error(verdict.message);
   } catch (error) {

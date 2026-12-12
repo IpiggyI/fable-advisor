@@ -165,7 +165,7 @@
         - 键：`scene`（与文件名同名）、`lane`（`agy` 或 `codex`）、`role`（`advisor` 或 `worker`）、`mode`（`report` 或 `implement`）、`default_tier`、`default_dial`（`model[effort]`，必须在路由档案该 `role`、`default_tier` 格内）、`max_rounds`（正整数）、`auto_diff`（`true` 或 `false`）、`after`（单行文本，即 `[Next]` 指引）。
         - 设 `default_dial` 是因为场景的默认拨盘可以不是格内默认，只有 `default_tier` 推不出来。2026-12-12 换成 `gpt-6.3-astra` 后，`check` 的默认 `gpt-6.3-astra[medium]` 与格内默认一致。
         - 正文是给执行侧的说明。`dispatch.mjs` 把正文接在用户的 objective 之后写进 spec 的 `objective`，运行器不感知场景，spec 哈希覆盖正文。
-        - 续用轮次：`--resume <id>` 时，数 `.fable-advisor/receipts/` 里会话键或 `resumed_from` 等于该编号的回执；已达 `max_rounds` 时拒跑并提示交椰椰裁决，未达时在 objective 前加 `=== Round N ===`。按两个键计数，是因为工单 01 没有记录续用时 `init` 返回的编号是否不变。
+        - 续用轮次：`--resume <id>` 时，数 `.fable-advisor/receipts/` 里会话键或 `resumed_from` 等于该编号、且带 `lane_finished_at`、结果不是 `interrupted` 的回执（冷却、启动失败与中断的回执不算一轮；2026-12-12 按 7.1.0 评审 B4 补明，见 `.scratch/simplify-7-2/issues/08-swimlane-7-1-review-fixes.md`）；已达 `max_rounds` 时拒跑并提示交椰椰裁决，未达时在 objective 前加 `=== Round N ===`。按两个键计数，是因为工单 01 没有记录续用时 `init` 返回的编号是否不变。
 
 13. **插件规则与宿主自带 `advisor` 解绑（取代 ADR 0038 决策 20；2026-12-12 椰椰确认）。**
     - 随包文字（判断卡、`SKILL.md`、`plan-gate.md`、`agy-lane.md`、场景模板、`README.md` 及中文孪生）不再提宿主自带 `advisor`：不规定何时调用，也不把它的调用算作满足任何插件关口。主代理调不调用它，由宿主工具自己的说明决定。
