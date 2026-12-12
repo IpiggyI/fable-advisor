@@ -122,7 +122,7 @@ def check_dial(model, efforts, anchors):
 
 
 def table_cells(lines):
-    """Model cells of the fill tables and the segment table."""
+    """Model cells of the fill tables."""
     cells, kind = [], None
     for number, line in enumerate(lines, 1):
         if not line.startswith("|"):
@@ -131,12 +131,11 @@ def table_cells(lines):
         parts = [c.strip() for c in line.strip().strip("|").split("|")]
         if kind is None:
             head = parts[0]
-            kind = "fill" if head in ("Role", "角色") else "segment" if head in ("Family", "家族") else "other"
+            kind = "fill" if head in ("Role", "角色") else "other"
             continue
         if set(parts[0]) <= set("-") or kind == "other":
             continue
-        row = parts[1:] if kind == "fill" else parts[1:-1]
-        for cell in row:
+        for cell in parts[1:]:
             for candidate in cell.split("›"):
                 cells.append((number, candidate.strip()))
     return cells

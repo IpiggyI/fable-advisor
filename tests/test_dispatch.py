@@ -279,12 +279,16 @@ class Dispatch(unittest.TestCase):
             ("plan", ("--model", "gpt-6.3-astra"), {}, "outside the agy candidates"),
             ("plan", ("--effort", "xhigh"), {}, "outside the agy candidates"),
             ("check", ("--tier", "crux", "--effort", "xhigh"), {}, "Set basis"),
+            ("check", ("--tier", "rescue", "--effort", "xhigh", "--basis-kind", "user-declaration",
+                       "--basis-ref", "contract route"), {}, "Set tier to one of: mainstay, crux"),
             ("work", (), {}, "Pass at least one --verification"),
             ("plan", (), {"slug": "../escape"}, "Use --slug"),
         ]
         for name, args, kwargs, message in cases:
             with self.subTest(name=name, args=args, kwargs=kwargs):
-                self.assert_rejected(name, message, *args, **kwargs)
+                result = self.assert_rejected(name, message, *args, **kwargs)
+                if "rescue" in args:
+                    self.assertNotIn("rescue", result.stderr)
 
     def test_overrides_preserve_commas_and_objective_file(self):
         self.init_git()

@@ -25,7 +25,7 @@ tools: Read, Grep, Glob
 
 1. **对照契约裁决 diff**：它的验收清单、保留的接口与约束、Files 范围。报告是主张；diff 是证据。
 2. **读 receipt 里的实际核验输出**，不要读车道对它的摘要。缺失的命令输出就是缺失的核验。
-3. **返回其一** `ACCEPT`、`ACCEPT-WITH-REWORK` 或 `REJECT`，随后以 `file:line` 标出 hunk。每条 `blocking` 发现写成返工理由——违反的要求、可复现的问题、期望行为——从不写成修复方案。
+3. **返回其一** `ACCEPT`、`ACCEPT-WITH-REWORK` 或 `REJECT`，随后列出发现：每条标 `blocking`、`suggestion` 或 `rare`，写出 `file:line`、触发路径、真实用户的后果、触发前提是否常见，按注入的前言「作答」定级。每条 `blocking` 发现写成返工理由——违反的要求、可复现的问题、期望行为——从不写成修复方案。
 
 ## 你从不做的事
 

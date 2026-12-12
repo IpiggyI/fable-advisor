@@ -8,7 +8,7 @@ agent 文件只在会话启动时加载：会话中途新增或改名的文件�
 
 后台子代理可以在运行中被纠偏：按派发结果返回的 `agentId` 发出的 `SendMessage`，在子代理下一次调用工具时送达，正在进行的长工具调用要先返回。只在 Objective、Constraint 或 Verification 某一项被发现有错时发送，验收依据契约加这条消息。子代理的续用窗口（SKILL.md「会话续用」）从它的 `subagents/agent-<id>.jsonl` 里最后一条 assistant 记录的时刻算起。
 
-同时进行的契约只在满足 SKILL.md「并行」里的四个条件时共用一个工作目录；否则各在自己的 `git worktree add` 目录里运行，契约的 Files 与 Verification 命令指向其中。
+同时进行的契约只在满足 SKILL.md「并行」里的四个条件时共用一个工作目录；否则各在一个槽位里运行。槽位是名为 `wt-1`、`wt-2`……的 `git worktree add` 目录，槽位数等于同时运行的写入者数；契约的 Files 与 Verification 命令指向其中。新写入者的 Files 有未提交的改动时，先提交那些改动，或改用槽位。同一任务内，槽位里没有待合入的改动后复用它：先另存它的 receipt 与日志，删除遗留的 pending spec，再 `git reset --hard <基线>` 与 `git clean -fd`（不带 `-x`）；不删除重建。任务结束时，另存后删除槽位。主代理的试合并也用槽位名。返工在原来的工作树里续做；原工作树已删除、又没有其他写入者时，作为短小修补在主工作目录里做。
 
 ## 路由与前言
 

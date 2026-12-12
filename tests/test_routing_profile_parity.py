@@ -19,9 +19,9 @@ JS = os.path.join(REPO_ROOT, "plugin", "scripts", "routing-profile.mjs")
 DEFAULT_PROFILE = os.path.join(
     REPO_ROOT, "plugin", "skills", "orchestration", "routing-profile.md")
 ROLES = ("explorer", "worker", "advisor")
-TIERS = ("mainstay", "crux", "rescue")
+TIERS = ("mainstay", "crux")
 
-# Hand-written from plugin/skills/orchestration/routing-profile.md.
+# Hand-written from ADR 0046, decision 2.
 CLAUDE_CODE = {
     "explorer": {
         "mainstay": [
@@ -29,27 +29,22 @@ CLAUDE_CODE = {
             "haiku-5-5[medium]",
         ],
         "crux": [
-            "sonnet-5-5[high]",
-            "sonnet-5-5[medium]",
-        ],
-        "rescue": [
             "opus-5-5[high]",
             "opus-5-5[xhigh]",
+            "sonnet-5-5[high]",
+            "sonnet-5-5[medium]",
         ],
     },
     "worker": {
         "mainstay": [
             "gpt-6.3-astra[medium]",
             "sonnet-5-5[high]",
-            "sonnet-5-5[xhigh]",
         ],
         "crux": [
             "gpt-6.3-astra[high]",
+            "gpt-6.3-astra[xhigh]",
             "opus-5-5[high]",
             "opus-5-5[medium]",
-        ],
-        "rescue": [
-            "gpt-6.3-astra[xhigh]",
             "opus-5-5[xhigh]",
         ],
     },
@@ -64,13 +59,11 @@ CLAUDE_CODE = {
         ],
         "crux": [
             "fable-5-2[high]",
+            "fable-5-2[xhigh]",
             "gemini-4-neon[xhigh]",
             "gpt-6.3-astra[high]",
-            "opus-5-5[xhigh]",
-        ],
-        "rescue": [
-            "fable-5-2[xhigh]",
             "gpt-6.3-astra[xhigh]",
+            "opus-5-5[xhigh]",
         ],
     },
 }
@@ -195,6 +188,24 @@ try {
     assert json.loads(result.stdout) == [3_600_000, 7_200_000, 1_800_000, 60_000], result.stdout
 
 
+def assert_codex_crux_routes():
+    result = subprocess.run(
+        ["node", "--input-type=module", "-e", r"""
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+const { parseRoutingProfile, validateRoute } = await import(pathToFileURL(process.argv[2]));
+const tables = parseRoutingProfile(readFileSync(process.argv[3], "utf8"));
+for (const [role, kind] of [["advisor", "low-confidence"], ["worker", "key-difficulty"]]) {
+    const route = validateRoute(role, "crux", "gpt-6.3-astra[xhigh]", {kind, ref: "plan"}, tables);
+    assert.equal(route.valid, true, route.message);
+}
+""", "codex-route-test", JS, DEFAULT_PROFILE],
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 def assert_agy_routes():
     result = subprocess.run(
         ["node", "--input-type=module", "-e", r"""
@@ -238,6 +249,7 @@ def main():
     add_cells(checks, "python claude_code", py_table, py_error, "claude_code", CLAUDE_CODE)
     add_cells(checks, "js claude_code", js_table, js_error, "claude_code", CLAUDE_CODE)
     checks.append(("%d: codex window forms and section" % (len(checks) + 1), assert_reuse_windows))
+    checks.append(("%d: codex crux xhigh basis" % (len(checks) + 1), assert_codex_crux_routes))
     checks.append(("%d: agy window, lane families and advisor basis" % (len(checks) + 1), assert_agy_routes))
 
     passed = 0

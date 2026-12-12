@@ -10,12 +10,12 @@ Read this before the first dispatch in another host ([SKILL.md](SKILL.md) "Harne
 
 ## Routing without the profile
 
-Do not read the routing profile. Stage 1 of SKILL.md "Routing" applies as usual: the tier comes from the task's difficulty and the ladder, and above `mainstay` the dispatch carries a basis of a kind SKILL.md accepts. Three parts of SKILL.md depend on the profile and are replaced by the rules below: the choice inside a cell in stage 2, the lane order in "Re-routing", and the floor at the failed model's ranking in R2.
+Do not read the routing profile. Stage 1 of SKILL.md "Routing" applies as usual: the tier comes from the task's difficulty and the ladder, and above `mainstay` the dispatch carries a basis of a kind SKILL.md accepts. Two parts of SKILL.md depend on the profile and are replaced by the rules below: the choice inside a cell in stage 2 and the lane order in "Re-routing".
 
-- **Tiers by effort.** On one model, `mainstay` uses the entrance's default effort, `crux` one level above the default, and `rescue` the highest effort the entrance offers. When the entrance cannot set effort, the tier decides only the contract shape, the basis and the ladder, and the dial is the bare model.
+- **Tiers by effort.** On one model, `mainstay` uses the entrance's default effort and `crux` one level above the default; the highest effort the entrance offers is a non-default choice within `crux`. When the entrance cannot set effort, the tier decides only the contract shape, the basis and the ladder, and the dial is the bare model.
 - **First choice.** Use the entrance's default model. When the host offers several models, switch only when the task falls on one model's specialty or the user declares a model, and say so in the disclosure.
 - **Re-routing.** When an entrance or a model is unavailable, switch to another model the host offers, with the same tier and effort rules, and disclose the switch; when no other model is available, report to the user. This is not a capability failure.
-- **R2 and R3.** A raise moves the effort up to the next tier by the rules above; when the host offers several models, the raise may also switch model by the task, disclosed. R3 counts by dial: one dial is raised at most once, and when no higher effort exists, the task goes to the user.
+- **R2.** A raise moves the effort up to `crux` by the rules above; when the host offers several models, the raise may also switch model by the task, disclosed. When `crux` fails, the task goes to the user.
 - **The route line.** The format is SKILL.md "The route". Its `dial` is the host's actual model id with the effort, or the bare model.
 
 ## Session reuse

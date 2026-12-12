@@ -41,8 +41,8 @@ def base_spec(**overrides):
 
 def fixture_profile():
     cell = "gpt-6.3-astra[low*, medium, high, xhigh]"
-    table = "| Role | `mainstay` | `crux` | `rescue` |\n|---|---|---|---|\n"
-    table += "".join("| %s | %s | %s | %s |\n" % (role, cell, cell, cell)
+    table = "| Role | `mainstay` | `crux` |\n|---|---|---|\n"
+    table += "".join("| %s | %s | %s |\n" % (role, cell, cell)
                      for role in ("explorer", "worker", "advisor"))
     return "## Session reuse windows\n\n- codex lane: 1 hour\n\n## Claude Code candidates\n\n" + table
 
@@ -204,7 +204,7 @@ def case_routing_profile_parser():
         table = tables["claude_code"]
         assert set(table) == {"explorer", "worker", "advisor"}
         for tiers in table.values():
-            assert set(tiers) == {"mainstay", "crux", "rescue"}
+            assert set(tiers) == {"mainstay", "crux"}
             for dials in tiers.values():
                 assert dials == sorted(set(dials))
                 assert {"bare-model", "gpt-6.3-astra[high]", "gpt-6.3-astra[low]"} <= set(dials)
@@ -248,8 +248,10 @@ def case_route_validation():
             ("report worker", dict(spec, mode="report"), "role"),
             ("outside cell", dict(spec, effort="low"), "legal dials"),
             ("missing basis", dict(spec, tier="crux"), "basis"),
-            ("rescue advisor failure", dict(spec, mode="report", role="advisor", tier="rescue",
-                basis={"kind": "failure", "ref": "previous run"}), "user-declaration"),
+            ("crux advisor failure", dict(spec, mode="report", role="advisor", tier="crux",
+                basis={"kind": "failure", "ref": "previous run"}), "low-confidence"),
+            ("rescue advisor", dict(spec, mode="report", role="advisor", tier="rescue", effort="xhigh",
+                basis={"kind": "user-declaration", "ref": "contract route"}), "Set tier to mainstay or crux"),
             ("same-model tier", dict(spec, tier="same-model"), "tier"),
             ("unknown basis", dict(spec, basis={"kind": "unknown", "ref": "ref"}), "Set basis.kind to one of"),
             ("malformed basis", dict(spec, basis={"kind": "failure", "ref": " "}), "non-empty"),
@@ -261,10 +263,12 @@ def case_route_validation():
             result, receipt = run_runner(runner, cwd, candidate, bin_dir, env)
             assert result.returncode != 0 and receipt["error_class"] == "spec_invalid", (label, receipt)
             assert message in result.stderr, (label, result.stderr)
+            if candidate.get("tier") == "rescue":
+                assert "rescue" not in result.stderr, result.stderr
             assert receipt["lane_finished_at"] is None, (label, receipt)
             assert not call_log.exists(), label + " spawned CLI"
         legal_basis = {"kind": "user-declaration", "ref": "contract route"}
-        for tier in ("mainstay", "crux", "rescue"):
+        for tier in ("mainstay", "crux"):
             legal = dict(spec, tier=tier, basis=legal_basis, verification=["sleep 2"] if tier == "crux" else ["true"])
             result, receipt = run_runner(runner, cwd, legal, bin_dir, env)
             assert result.returncode == 0 and receipt["error_class"] == "complete", (result.stderr, receipt)
@@ -284,7 +288,7 @@ def case_route_validation():
         assert "set model and effort to a GPT dial" in receipt["reason"], receipt
         assert receipt["next_action"] == SPEC_FIX_NEXT_ACTION, receipt
         assert not call_log.exists() and receipt["lane_finished_at"] is None
-        claude_only = "| worker | sonnet-5-5[high] | sonnet-5-5[high] | sonnet-5-5[high] |"
+        claude_only = "| worker | sonnet-5-5[high] | sonnet-5-5[high] |"
         profile.write_text("\n".join(
             claude_only if line.startswith("| worker |") else line for line in fixture_profile().splitlines()))
         result, receipt = run_runner(runner, cwd, spec, bin_dir, env)

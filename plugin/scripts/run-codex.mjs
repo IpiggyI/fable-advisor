@@ -146,8 +146,8 @@ function normalizeSpec(value) {
   if (value.role !== role) {
     throw new Error(`Set role to ${role} for ${mode} mode`);
   }
-  if (!["mainstay", "crux", "rescue"].includes(value.tier)) {
-    throw new Error("Set tier to mainstay, crux, or rescue");
+  if (!["mainstay", "crux"].includes(value.tier)) {
+    throw new Error("Set tier to mainstay or crux");
   }
   requireString(value.objective, "objective", { nonEmpty: true });
   requireStringArray(value.files, "files");

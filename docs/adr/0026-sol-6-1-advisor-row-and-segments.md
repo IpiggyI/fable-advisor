@@ -1,6 +1,6 @@
 # 0026 — codex 白名单换成 gpt-6.1-sol，advisor 行加入 sol，能力排名改为按家族定位
 
-- **Status**: accepted（2026-10-01 椰椰声明）
+- **Status**: accepted（2026-10-01 椰椰声明；决策 4 的定位排名与决策 7 按定位比较的 R2 下限已被 [ADR 0046](./0046-two-tiers-review-triage-worktree-slots.md) 决策 3、5 取代）
 - **Date**: 2026-10-01
 - **影响范围**: `plugin/scripts/run-codex.mjs`、`tests/test_runner_contract.py`、`plugin/skills/orchestration/routing-profile.md`、`plugin/skills/orchestration/lanes-claude-code.md` 与两者的中文孪生、`README.md`、`CONTEXT.md`。并入未发布的 6.1.0。
 - **关联**: 修订 [ADR 0021](./0021-tiers-mainstay-crux-rescue.md) 决策 6（排名的读法）、决策 8（advisor 行映射）、决策 9（白名单名单）；沿用 [ADR 0018](./0018-post-5-1-tuning.md)"型号换代只改白名单型号名与默认强度"。

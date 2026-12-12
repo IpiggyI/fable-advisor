@@ -28,6 +28,6 @@
 
 **自写改动。** 正确性关键的自写改动需要第 3 层验收：一份上下文干净的插件 `advisor` receipt，优先跨厂商候选。验收未过后，所需上下文已在主线程的局部修补可以作为你自己的单元；需要车道上下文或范围更大的缺陷开返工票。
 
-**`mainstay` 档 `explorer`。** `fable-advisor:explorer-md`，加 `model: haiku`。提示词第一行：`Route: role=explorer tier=mainstay dial=haiku-5-5[medium]`。升到 `crux` 或 `rescue` 时加载技能。
+**`mainstay` 档 `explorer`。** `fable-advisor:explorer-md`，加 `model: haiku`。提示词第一行：`Route: role=explorer tier=mainstay dial=haiku-5-5[medium]`。升到 `crux` 时加载技能。
 
 只在其余派发或续派、验收和插件 `advisor` 时才加载 `fable-advisor:orchestration`。

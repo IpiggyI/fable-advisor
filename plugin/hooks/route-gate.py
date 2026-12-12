@@ -2,7 +2,7 @@
 
 An Agent whose subagent_type starts with fable-advisor:, and a SendMessage to
 such an agent, must open with a route line. The role matches the agent file.
-The dial matches the derived dial. mainstay, crux, and rescue require that
+The dial matches the derived dial. mainstay and crux require that
 dial in the Claude Code cell; same-model is only a worker whose model is the
 session model. A tier above mainstay requires a basis of an allowed kind.
 Unreadable or unparseable stdin, profile, or agent file is a deny. Print a
@@ -18,8 +18,8 @@ import sys
 
 PREFIX = "fable-advisor:"
 REASON = "fable-advisor route gate: "
-HEADER = ["Role", "`mainstay`", "`crux`", "`rescue`"]
-TIERS = ("mainstay", "crux", "rescue")
+HEADER = ["Role", "`mainstay`", "`crux`"]
+TIERS = ("mainstay", "crux")
 ALIAS_ANCHORS = {
     "haiku": "haiku-5-5",
     "sonnet": "sonnet-5-5",
@@ -32,9 +32,6 @@ BASIS = {
     ("explorer", "crux"): ("key-difficulty", "failure", "user-declaration"),
     ("worker", "crux"): ("key-difficulty", "failure", "user-declaration"),
     ("advisor", "crux"): ("low-confidence", "user-declaration"),
-    ("explorer", "rescue"): ("failure", "user-declaration"),
-    ("worker", "rescue"): ("failure", "user-declaration"),
-    ("advisor", "rescue"): ("user-declaration",),
 }
 CANDIDATE_SEP = " \u203a "
 AGENT_NAME_RE = re.compile(r"^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+$")
@@ -131,8 +128,8 @@ def parse_routing_profile(text):
             continue
         if cells and all(ROW_SEP_RE.fullmatch(cell) for cell in cells):
             continue
-        if len(cells) != 4:
-            raise ValueError("role row does not have 3 tiers")
+        if len(cells) != 3:
+            raise ValueError("role row does not have 2 tiers")
         role = cells[0]
         if not role or role in table:
             raise ValueError("duplicate or empty role %r" % role)
@@ -548,7 +545,7 @@ def tier_error(role, tier, dial, kind, ref, model, session_model, session_error,
             return "derived model %s is not in the profile; use a regular tier with a listed dial" % model
         return None
     if tier not in TIERS:
-        return "tier %s is not a routing tier; set tier to mainstay, crux, or rescue" % tier
+        return "set tier to mainstay or crux"
     cell = table["claude_code"].get(role, {}).get(tier)
     if cell is None:
         return "no Claude Code cell for %s at %s; select a role and tier listed in the profile" % (role, tier)

@@ -8,7 +8,7 @@ A model is a request, not an execution guarantee. Every assistant record in `~/.
 
 A background subagent can be corrected while it runs: a `SendMessage` to the `agentId` its dispatch returned is delivered at the subagent's next tool call, after any long tool call in progress returns. Send one only when an Objective, Constraint or Verification item turns out wrong, and judge acceptance against the contract plus that message. The subagent's reuse window (SKILL.md "Session reuse") counts from the timestamp of the last assistant record in its `subagents/agent-<id>.jsonl`.
 
-Contracts that run at the same time share one working directory only under the four conditions in SKILL.md "Parallelism"; otherwise each runs in its own `git worktree add` directory, with the contract's Files and Verification commands pointing into it.
+Concurrent contracts share one working directory only under the four conditions in SKILL.md "Parallelism"; otherwise each runs in a slot, a `git worktree add` directory named `wt-1`, `wt-2` …, one per concurrent writer, with its Files and Verification commands pointing into it. If a new writer's Files hold uncommitted changes, commit them or use a slot. Within a task, reuse a slot with nothing left to merge: save its receipts and logs, delete leftover pending specs, then `git reset --hard <base>` and `git clean -fd` (no `-x`); never re-create it. At the task's end, save them and remove it. The main agent's trial merge also takes a slot name. Rework continues in its original worktree, or, if that is gone and no other writer runs, as a short repair in the main directory.
 
 ## The route and the preamble
 

@@ -8,7 +8,7 @@ runner 把其 `mode` 所点名的前言（`implement` 用 `lane-preamble.md`，`
 
 ## 1. 撰写 spec
 
-在 `implement` 模式下，runner 是工作目录里唯一的执行者时，从干净的工作树开始（`git status --porcelain` 为空）：runner 用 `git status` 检测车道的变更，因此预先存在的脏状态会让空跑看起来像做了工作。按 SKILL.md「并行」的四个条件共用的工作目录不必干净；在那里，验收按该节读契约的 Files。
+在 `implement` 模式下，runner 用整个工作目录的 `git status` 检测车道的变更：开工时已不干净，空跑也不会报 `no_diff`，`changed_files` 会混入开工前已有的改动；因此验收对契约的 Files 运行 `git diff` 与 `git status --porcelain`（SKILL.md 第 1 层）。新契约的 Files 有未提交的改动时，先提交那些改动，或改用槽位；返工票续做的是车道自己的改动，不受此限。按 SKILL.md「并行」共用的工作目录同样不必干净。
 
 把五部 spec 写成 JSON，写入目标仓库的 `.fable-advisor/pending/<slug>.json`：
 
@@ -74,7 +74,7 @@ CLI 退出之后，runner 自己跑契约的 `verification` 列表；那次输�
 
 CLI 车道验收 = `error_class: complete`、非空 session id、可对照工作树抽查的核验输出，**并且** diff 通过 [SKILL.md](SKILL.md) 中的分层验收。缺失或非 complete 的 receipt 即未完成。
 
-SessionStart 钩子删除 `.fable-advisor/` 下超过 7 天的 receipt、日志、批次文件和标记，仍在 pending 的 spec 的 receipt 与核验日志除外；要更久保存某份 receipt，把它另存到别处。把 `.fable-advisor/` 加入目标仓库的 `.gitignore`：receipt 内嵌命令输出。不同的 pending 文件名不是隔离（SKILL.md「并行」）。隔离的契约以 `--cwd` 指向它自己的 `git worktree add` 目录运行；删除该 worktree 之前，先把它的 receipt 与日志另存出来。
+SessionStart 钩子删除 `.fable-advisor/` 下超过 7 天的 receipt、日志、批次文件和标记，仍在 pending 的 spec 的 receipt 与核验日志除外；要更久保存某份 receipt，把它另存到别处。把 `.fable-advisor/` 加入目标仓库的 `.gitignore`：receipt 内嵌命令输出。不同的 pending 文件名不是隔离（SKILL.md「并行」）。隔离的契约以 `--cwd` 指向一个槽位运行：槽位是名为 `wt-1`、`wt-2`……的 `git worktree add` 目录，槽位数等于同时运行的写入者数，不按工单号或日期起名。同一任务内，槽位里没有待合入的改动后复用它：先另存它的 receipt 与日志，删除遗留的 pending spec，再 `git reset --hard <基线>` 与 `git clean -fd`（不带 `-x`：被忽略的构建缓存保留）；不删除重建。任务结束时，另存后删除槽位。为隔离而建的每个工作树都用槽位名，包括主代理的试合并；批次调度器隔离的契约仍用 `.fable-advisor/worktrees/<id>`（batch-scheduler.md）。
 
 ### receipt gate
 
@@ -82,7 +82,7 @@ SessionStart 钩子删除 `.fable-advisor/` 下超过 7 天的 receipt、日志�
 
 ## 返工票
 
-返工票是一份新的五部 pending spec，其 `resume_session_id` 是被返工那次运行的 `codex_session_id`；排入它时，删除被返工那次运行的 pending spec。runner 续接那个会话，因此车道保留它的上下文，receipt 记录 `resumed_from`。返工票的形态与归因按 SKILL.md「返工票」与「升级」；升档开启新会话，所以接管 spec 省略 `resume_session_id`。
+返工票是一份新的五部 pending spec，其 `resume_session_id` 是被返工那次运行的 `codex_session_id`；排入它时，删除被返工那次运行的 pending spec。runner 续接那个会话，因此车道保留它的上下文，receipt 记录 `resumed_from`。返工票的形态与归因按 SKILL.md「返工票」与「升级」；升档开启新会话，所以接管 spec 省略 `resume_session_id`。批次调度器之外，返工在原来的工作树里续做；原工作树已删除、又没有其他写入者时，作为短小修补在主工作目录里做。
 
 runner 拒绝超出 `codex lane` 续用窗口的续接（路由档案的「会话续用窗口」）。窗口从 `--cwd` 下该 session id 的各份 receipt 中最晚的有效 `lane_finished_at` 算起；没有这样的 receipt，按超出窗口处理。非空的、带有 SKILL.md「会话续用」所要求超窗说明的 `allow_stale_reuse_reason` 跳过这项检查；这份说明是否满足那些要求，仍由主代理判断。隔离批次契约的 receipt 会复制到主工作目录，所以在主工作目录里续接它。
 
@@ -90,7 +90,7 @@ runner 拒绝超出 `codex lane` 续用窗口的续接（路由档案的「会�
 
 `mode: "report"` 把 `advisor` 角色派到 GPT 家族，且不期望 diff；runner 拒绝其他任何角色。CLI 以只读工具集和报告前言运行；`files` 是读取范围，`verification` 可为空。receipt 增加 `mode` 与 `report`，后者是车道的答案。报告模式的运行弄脏了原本干净的树（`unexpected_diff`）或返回空答案（`empty_report`）时，绝不是 `complete`。pending spec、receipt gate、等待和 `resume_session_id` 与 implement 模式相同。
 
-advisor 报告的台账记录写下第一个裁决词（`ACCEPT-WITH-REWORK`、`REJECT` 或 `ACCEPT`），以及 `blocking` 与 `suggestion` 发现各自的条数。一条发现按它自己的标签计数（`blocking` 或 `suggestion`，或以「阻断」或「建议」开头的加粗或方括号标签）；没有标签时，按它上方的分组标题计数；分组标题点名这两个词之一，或以「阻断」或「建议」开头。给每条发现加标签，计数才准确。
+advisor 报告的台账记录写下第一个裁决词（`ACCEPT-WITH-REWORK`、`REJECT` 或 `ACCEPT`），以及 `blocking` 与 `suggestion` 发现各自的条数。一条发现按它自己的标签计数（`blocking` 或 `suggestion`，或以「阻断」或「建议」开头的加粗或方括号标签）；没有标签时，按它上方的分组标题计数；分组标题点名这两个词之一，或以「阻断」或「建议」开头。给每条发现加标签，计数才准确。`rare` 发现不计数：标签只写 `rare` 或「罕见」，放在名为 `Rare` 或「罕见」的标题下。原因是含 blocking 或 suggestion、或以「阻断」或「建议」开头的标签会把这条发现计入那一类，这样的标题会把它下面没有标签的发现计入那一类。
 
 ## agy runner
 

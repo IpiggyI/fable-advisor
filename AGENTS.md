@@ -1,6 +1,6 @@
 # fable-advisor
 
-A Claude Code plugin that ships a role pool (explorer / worker / advisor at `mainstay` / `crux` / `rescue` tiers) reached through the codex, claude and handoff lanes; any model can run the main agent, which judges for each work unit who does it, itself or a role through a lane, by the delegation card the plugin injects at session start; a declaration ("orchestrate throughout" or "do it yourself this time") overrides that judgment — see [ADR 0038](docs/adr/0038-per-unit-delegation-judgment.md). This is a fork of [`DannyMac180/fable-advisor`](https://github.com/DannyMac180/fable-advisor) carrying local hardening commits — see [ADR 0001](docs/adr/0001-upstream-sync-fork.md) before syncing upstream.
+A Claude Code plugin that ships a role pool (explorer / worker / advisor at `mainstay` / `crux` tiers) reached through the codex, claude and handoff lanes; any model can run the main agent, which judges for each work unit who does it, itself or a role through a lane, by the delegation card the plugin injects at session start; a declaration ("orchestrate throughout" or "do it yourself this time") overrides that judgment — see [ADR 0038](docs/adr/0038-per-unit-delegation-judgment.md). This is a fork of [`DannyMac180/fable-advisor`](https://github.com/DannyMac180/fable-advisor) carrying local hardening commits — see [ADR 0001](docs/adr/0001-upstream-sync-fork.md) before syncing upstream.
 
 ## Agent skills
 
@@ -28,7 +28,7 @@ The card the SessionStart hook injects lives at `plugin/skills/orchestration/del
 
 The profile ships inside the plugin: `plugin/skills/orchestration/routing-profile.md`, with its Chinese translation as the mirror twin `docs/zh/skills/orchestration/routing-profile.md`. The skill reads it directly; there is no live copy, and no instruction outside the plugin names it. See [ADR 0023](docs/adr/0023-routing-profile-in-plugin.md).
 
-Edit that file (a deliverable under `plugin/**`), then release and update both sides (see "Plugin release & local update"). A changed cell is a minor version, and the declaration date in the profile's first paragraph changes with it. The profile's columns are the three tiers (`CONTEXT.md`, "档位").
+Edit that file (a deliverable under `plugin/**`), then release and update both sides (see "Plugin release & local update"). A changed cell is a minor version, and the declaration date in the profile's first paragraph changes with it. The profile's columns are the two tiers (`CONTEXT.md`, "档位").
 
 ### Delegation boundary by artifact class
 

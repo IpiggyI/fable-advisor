@@ -269,9 +269,13 @@ class AgyRunner(unittest.TestCase):
         for overrides in (dict(extra=True), dict(role="worker"), dict(mode="implement"), dict(lane="codex"),
                           dict(lane=None), dict(model="gpt-6.2-sol"), dict(effort="low"), dict(verification=None),
                           dict(verification=["echo no"]), dict(force=1), dict(tier="crux", effort="xhigh"),
-                          dict(resume_session_id="absent")):
+                          dict(tier="rescue"), dict(resume_session_id="absent")):
             with self.subTest(overrides=overrides):
                 receipt = self.run_job(error="spec_invalid", overrides=overrides)
+                if overrides.get("tier") == "rescue":
+                    self.assertIn("mainstay", receipt["reason"])
+                    self.assertIn("crux", receipt["reason"])
+                    self.assertNotIn("rescue", receipt["reason"])
                 self.assertIsNotNone(receipt["next_action"])
         self.assertEqual(self.calls(), [])
         self.assertFalse(self.cooldown.exists())

@@ -30,7 +30,8 @@ Trigger it only for a new page, a change to a core interaction flow, or paragrap
 ## Gate items during execution
 
 - Relaxing acceptance criteria: the user decides, because the user approved them.
-- The same problem failing twice: dispatch the plugin `advisor` with `--scene check`, which starts context-clean.
+- The same problem failing twice, an implementation failure such as one check still failing after two fixes: dispatch the plugin `advisor` with `--scene check`, which starts context-clean.
+- One code spot or mechanism with `blocking` findings in two consecutive review rounds is not that item and gets no `--scene check`: follow SKILL.md "Review rounds".
 - Tier 3 acceptance: the plugin `advisor`'s receipt, usually `--scene review`.
 
 ## Dispatch command

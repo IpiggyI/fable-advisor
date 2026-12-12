@@ -1,0 +1,79 @@
+# 05 — 7.2.0 说明书、版本字段、批次检查与发布
+
+Status: ready-for-agent
+
+依据：[ADR 0046](../../../docs/adr/0046-two-tiers-review-triage-worktree-slots.md) 决策 17；`docs/agents/plugin-release.md`；`AGENTS.md`「Plugin release & local update」。前置依赖：工单 [01](01-two-tier-routing-code-and-profile.md)、[02](02-two-tier-doctrine-prose.md)、[03](03-review-findings-three-levels.md)、[04](04-worktree-on-demand-and-slots.md) 都是 `resolved`。
+
+## Objective
+
+产出可安装的 7.2.0：
+
+- 版本说明书 `docs/manuals/7.2.0.html` 完整、准确；
+- 两个版本字段为 `7.2.0`；
+- spec 的批次检查全部通过；
+- 椰椰授权后推送，并更新 WSL 与 Windows 两侧。
+
+## 开工前先问椰椰
+
+`main` 上的 7.1.0 提交（`fed33f0`）还没推送，swimlane-7-1 工单 06 的推送、双端更新与全局 `CLAUDE.md` 步骤仍是 `ready-for-human`。用结构化提问请椰椰选一种：
+
+1. 先单独推送 7.1.0，并完成 swimlane-7-1 工单 06 的其余步骤，再发 7.2.0。
+2. 7.1.0 与 7.2.0 一起推送。两个提交照常都进 `origin`，用户从 7.0.0 直接更新到 7.2.0。
+
+两种选择都不影响说明书的范围：说明书写相对 7.1.0 的变更，7.1.0 有自己的说明书。选择只决定推送顺序，以及工单 06 那几步什么时候做。
+
+## Files
+
+- 新建：`docs/manuals/7.2.0.html`。
+- 版本字段（主代理）：`plugin/.claude-plugin/plugin.json` 的 `version`；`.claude-plugin/marketplace.json` 的 `plugins[0].version`。
+- 记录（主代理）：
+  - spec 的 `## Batch checks`；
+  - 本批五张工单的 `Status:`；
+  - ADR 0046 的状态行：「未发布」改为发布日期；ADR「复盘条件」的「发布后两周内」从这个日期起算。
+
+## 详细要求
+
+### 1. 说明书
+
+- 格式照 `docs/manuals/7.1.0.html`：自包含的中文 HTML，分两部分。第一部分完整描述 7.2.0 的行为，第二部分列出相对 7.1.0 的每项变更，写明改了什么、为什么、对应 ADR 与工单。
+- 执行者：同模派发的 `worker`（路由 `tier=same-model`，拨盘取执行会话自己的型号，如 `opus-5-5[high]`）。契约要求每条行为陈述带源文件锚点（`file:line`）。主代理收回后逐条对照锚点；第 3 层由插件 advisor 做事实核查。
+- 必须写到的内容，每项都以改后的随包文件为源：
+  - 两档与填充表；`tier=rescue` 被拒；升级梯 R1 至 R3；`crux` 内 `xhigh` 是非默认强度，用 `crux` 的依据；其他宿主按强度分两档；
+  - 路由档案不再声明价格、速度、段位与假设，擅长点表只有家族与擅长两列；
+  - 三级发现、频率检验、五项红线、契约点名的场景按常见处理、已列验证命令未执行即阻断；审查者的标签只是主张；只有阻断项驱动返工、再审与「同一处两轮」；没有未修好的阻断项即通过，此前定过级的发现保持原级别（ADR 0046 决策 9 末尾的裁定）；同一处两轮的三选一；不派 `--scene check`；适用于所有审查者；advisor 每条发现的格式；账本不计 `rare`；
+  - 不建树的三种情形；固定槽位与任务内复位；干净工作区前提已删，以及脏工作区下 `no_diff` 与 `changed_files` 的含义；
+  - 已知缺口：`run-batch.mjs` 的工作树命名；账本解析的未查明缺陷；脏工作区下 `no_diff` 不可信；`dispatch.mjs --scene review` 的自动差异在脏工作区收进整个工作区（ADR 0046「已知缺口」）。
+- 不得写成本版功能：spec「不做清单」里的任何一项。
+
+### 2. 版本字段
+
+两处同时改为 `7.2.0`，是次版本（`docs/agents/plugin-release.md` 的版本规则，ADR 0030 决策 10）。改后运行 `python3 tests/test_shipped_wording.py`。
+
+### 3. 批次检查
+
+按 spec `## Batch checks` 的 B1 至 B5 依次运行，结果写回 spec 的结果栏：通过、失败或待跑，附输出文件路径。B1 的输出存 `.fable-advisor/batch-7-2/`。失败时按 `SKILL.md`「Run each check once」处理：先返工追溯到的工单，再重跑失败的测试文件，最后整项重跑一次。
+
+### 4. 提交、推送与双端更新
+
+以下每一步都要椰椰当次授权：
+
+- 按文件名暂存本批交付物与协调件，不用 `git add -A`。不卷入未跟踪的 `docs/*.md` 草稿、`ONBOARDING.md`、`outputs/` 与其他任务目录。
+- 按开工前椰椰选的顺序推送 `origin main`。
+- 按 `docs/agents/plugin-release.md` 第 3、4 节更新 WSL 与 Windows 两侧。
+- 跑 B6 抽检。
+
+两侧都要重启会话才生效，在回复里告诉椰椰。
+
+## Verification
+
+1. B1 至 B5 全部通过，结果已写进 spec。
+2. `python3 tests/test_shipped_wording.py`；`grep -n '"version"' plugin/.claude-plugin/plugin.json .claude-plugin/marketplace.json` 两处都是 `7.2.0`。
+3. 说明书：主代理对照锚点抽查全部行为陈述；第 3 层事实核查的回执路径记进 `## Comments`。
+4. 授权发布后：B6 通过，结果写进 spec。
+
+## Comments
+
+- 2026-12-12 开工前提问，椰椰的回答：
+  - 推送顺序：「只提交，暂不推送，7.2.0还有改动要做」。工单 01 至 04 的改动先本地提交；说明书、版本字段、批次检查与推送等 7.2.0 其余改动完成后再做，本工单保持 `ready-for-agent`。
+  - 工单 02 列出的三处 7.1.0 缺漏放进 7.2.0：README 补 v7.1.0 升级说明；`.claude-plugin/marketplace.json` 的插件描述补 7.1.0 内容；`CONTEXT.md`「拨盘」换掉 Cursor 型号的例子。说明书第二部分要写到 README 与清单描述的这两项。
+  - `dispatch.mjs --scene review` 的自动差异保持已知缺口，本版不改代码；说明书的已知缺口写到它（本工单「必须写到的内容」已列）。

@@ -33,22 +33,19 @@ PROFILE = "\n".join([
     "",
     "## Claude Code candidates",
     "",
-    "| Role | `mainstay` | `crux` | `rescue` |",
-    "|---|---|---|---|",
-    "| explorer | %s | %s | %s |" % (
+    "| Role | `mainstay` | `crux` |",
+    "|---|---|---|",
+    "| explorer | %s | %s |" % (
         cell("haiku-5-5[medium*, high]", "haiku-4-5", "gpt-6-luna[high*, xhigh]"),
-        "sonnet-5-5[medium*, high]",
-        cell("opus-5-5[high*, xhigh]"),
+        cell("sonnet-5-5[medium*, high]", "opus-5-5[high*, xhigh]"),
     ),
-    "| worker | %s | %s | %s |" % (
+    "| worker | %s | %s |" % (
         "gpt-6.3-astra[medium]",
-        cell("opus-5-5[medium*, high]"),
-        "opus-5-5[xhigh]",
+        "opus-5-5[medium*, high, xhigh]",
     ),
-    "| advisor | %s | %s | %s |" % (
+    "| advisor | %s | %s |" % (
         cell("opus-5-5[medium*, high]", "fable-5-2[low*, medium]"),
-        cell("opus-5-5[xhigh]", "fable-5-2[high]"),
-        "fable-5-2[xhigh]",
+        cell("opus-5-5[xhigh]", "fable-5-2[high*, xhigh]"),
     ),
     "",
 ])
@@ -57,6 +54,7 @@ AGENTS = {
     "explorer-md": "medium",
     "explorer-h": "high",
     "worker-h": "high",
+    "worker-xh": "xhigh",
     "advisor-xh": "xhigh",
 }
 
@@ -268,7 +266,7 @@ def send_call(to, message, transcript, notify=None, content=None, include_messag
 def case_parse_profile():
     """Parser returns sorted Claude Code dials and stops at the next heading."""
     module = load_hook()
-    later_section = "\n## Other roles\n\n| explorer | outside-table | outside-table | outside-table |\n"
+    later_section = "\n## Other roles\n\n| explorer | outside-table | outside-table |\n"
     table = module.parse_routing_profile(PROFILE + later_section)
     assert set(table) == {"claude_code"}, table.keys()
     mainstay = table["claude_code"]["explorer"]["mainstay"]
@@ -328,7 +326,7 @@ def case_agent_malformed_route():
         payload = agent_call(prompt_of(bad), "fable-advisor:explorer-h", model="sonnet")
         assert_deny(run_hook(payload, fx.plugin), "replace the first line",
                     "`Route: role=explorer tier=crux dial=sonnet-5-5[high] basis=key-difficulty ref=<non-empty reference>`",
-                    "legal dials: sonnet-5-5[high], sonnet-5-5[medium]",
+                    "legal dials: opus-5-5[high], opus-5-5[xhigh], sonnet-5-5[high], sonnet-5-5[medium]",
                     "legal basis kinds: key-difficulty, failure, user-declaration")
 
 
@@ -409,10 +407,25 @@ def case_agent_basis_missing():
         assert_deny(run_hook(payload, fx.plugin), "basis is required at crux")
 
 
-def case_agent_basis_kind():
-    """Advisor at rescue rejects basis kind failure."""
+def case_agent_rescue():
     with fixture() as fx:
-        line = route("advisor", "rescue", "fable-5-2[xhigh]", "failure", "receipt-1")
+        line = route("explorer", "rescue", "opus-5-5[high]", "user-declaration")
+        payload = agent_call(prompt_of(line), "fable-advisor:explorer-h", model="opus")
+        reason = assert_deny(run_hook(payload, fx.plugin), "set tier to mainstay or crux")
+        assert "rescue" not in reason, reason
+
+
+def case_agent_crux_xhigh():
+    with fixture() as fx:
+        line = route("worker", "crux", "opus-5-5[xhigh]", "key-difficulty")
+        payload = agent_call(prompt_of(line), "fable-advisor:worker-xh", model="opus")
+        assert_allow(run_hook(payload, fx.plugin))
+
+
+def case_agent_basis_kind():
+    """Advisor at crux rejects basis kind failure."""
+    with fixture() as fx:
+        line = route("advisor", "crux", "fable-5-2[xhigh]", "failure", "receipt-1")
         payload = agent_call(prompt_of(line), "fable-advisor:advisor-xh", model="fable")
         result = run_hook(payload, fx.plugin)
         assert_deny(result, "not allowed")
@@ -900,7 +913,9 @@ CASES = [
     ("9: Agent dial mismatch denies", case_agent_dial_mismatch),
     ("10: Agent dial outside the cell denies", case_agent_dial_outside_cell),
     ("11: Agent basis missing at crux denies", case_agent_basis_missing),
-    ("12: Agent advisor rescue kind failure denies", case_agent_basis_kind),
+    ("12: Agent advisor crux kind failure denies", case_agent_basis_kind),
+    ("12a: Agent explorer rescue tier denies", case_agent_rescue),
+    ("12b: Agent worker crux xhigh accepts key-difficulty", case_agent_crux_xhigh),
     ("13: Agent alias redirect outside the profile denies", case_agent_redirect),
     ("14: Agent family rule derives sonnet-4-5 and denies", case_agent_family),
     ("15: Agent FORCE derives sonnet-5-5 and allows", case_agent_force),

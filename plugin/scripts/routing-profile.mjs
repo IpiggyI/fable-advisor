@@ -5,8 +5,8 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 const ROLES = ["explorer", "worker", "advisor"];
-const TIERS = ["mainstay", "crux", "rescue"];
-const HEADER = "| Role | `mainstay` | `crux` | `rescue` |";
+const TIERS = ["mainstay", "crux"];
+const HEADER = "| Role | `mainstay` | `crux` |";
 
 function parseCell(cell) {
   const dials = new Set();
@@ -28,20 +28,20 @@ function parseCell(cell) {
 }
 
 function parseTable(lines, start) {
-  if (!/^\|\s*:?-+:?\s*\|\s*:?-+:?\s*\|\s*:?-+:?\s*\|\s*:?-+:?\s*\|$/.test(lines[start + 1] ?? "")) {
-    throw new Error("Add the role table separator |---|---|---|---| after the header");
+  if (!/^\|\s*:?-+:?\s*\|\s*:?-+:?\s*\|\s*:?-+:?\s*\|$/.test(lines[start + 1] ?? "")) {
+    throw new Error("Add the role table separator |---|---|---| after the header");
   }
   const table = {};
   for (let index = start + 2; lines[index]?.startsWith("|"); index += 1) {
     const cells = lines[index].split("|").slice(1, -1).map((cell) => cell.trim());
     const role = cells[0];
-    if (cells.length !== 4 || !ROLES.includes(role) || table[role]) {
-      throw new Error(`invalid or duplicate role row: ${lines[index]}; use one row per role (explorer, worker, advisor) with three tier cells`);
+    if (cells.length !== 3 || !ROLES.includes(role) || table[role]) {
+      throw new Error(`invalid or duplicate role row: ${lines[index]}; use one row per role (explorer, worker, advisor) with two tier cells`);
     }
     table[role] = Object.fromEntries(TIERS.map((tier, i) => [tier, parseCell(cells[i + 1])]));
   }
   const missing = ROLES.filter((role) => !table[role]);
-  if (missing.length) throw new Error(`Add role rows with three tier cells for: ${missing.join(", ")}`);
+  if (missing.length) throw new Error(`Add role rows with two tier cells for: ${missing.join(", ")}`);
   return table;
 }
 
@@ -93,8 +93,8 @@ export function validateRoute(role, tier, dial, basis, tables, lane = "codex") {
   const allowed = tier === "mainstay"
     ? ["key-difficulty", "failure", "user-declaration", "low-confidence"]
     : role === "advisor"
-      ? (tier === "crux" ? ["low-confidence", "user-declaration"] : ["user-declaration"])
-      : (tier === "crux" ? ["key-difficulty", "failure", "user-declaration"] : ["failure", "user-declaration"]);
+      ? ["low-confidence", "user-declaration"]
+      : ["key-difficulty", "failure", "user-declaration"];
   const basisFix = `Set basis to an object with a non-empty string ref and kind set to one of: ${allowed.join(", ")}`;
   if (basis !== undefined) {
     if (basis === null || typeof basis !== "object" || Array.isArray(basis)

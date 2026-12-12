@@ -28,6 +28,6 @@ A value change altering no interface, structure, data shape or dependency (max o
 
 **Self-written changes.** A correctness-critical one needs Tier 3 acceptance: a context-clean plugin `advisor` receipt, cross-vendor preferred. After a failed acceptance, a local repair whose context is in the main thread may be your own unit; defects needing lane context or wider scope go back as rework.
 
-**Mainstay explorer.** `fable-advisor:explorer-md` with `model: haiku`. Prompt line 1: `Route: role=explorer tier=mainstay dial=haiku-5-5[medium]`. At `crux` or `rescue`, load the skill.
+**Mainstay explorer.** `fable-advisor:explorer-md` with `model: haiku`. Prompt line 1: `Route: role=explorer tier=mainstay dial=haiku-5-5[medium]`. At `crux`, load the skill.
 
 Load `fable-advisor:orchestration` only for other or follow-up dispatches, acceptance, and the plugin `advisor`.

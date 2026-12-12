@@ -8,7 +8,7 @@ The runner prepends the preamble its `mode` names (`lane-preamble.md` for implem
 
 ## 1. Write the spec
 
-In implement mode, a runner that is the only executor in its working directory starts from a clean working tree (`git status --porcelain` empty): the runner detects the lane's changes with `git status`, so pre-existing dirt makes an empty run look like work. A working directory shared under the four conditions in SKILL.md "Parallelism" need not be clean; acceptance there reads the contract's Files as that section says.
+In implement mode, the runner detects the lane's changes with `git status` over the whole working directory: started dirty, an empty run is not `no_diff` and `changed_files` holds the earlier changes, so acceptance runs `git diff` and `git status --porcelain` on the contract's Files (SKILL.md Tier 1). If the new contract's Files hold uncommitted changes, commit them or use a slot; a rework ticket's own changes are excepted. A working directory shared under SKILL.md "Parallelism" need not be clean either.
 
 Write the five-part spec as JSON to `.fable-advisor/pending/<slug>.json` in the target repo:
 
@@ -74,7 +74,7 @@ The runner runs the contract's `verification` list itself after the CLI exits; t
 
 CLI-lane acceptance = `error_class: complete`, a non-null session id, verification output you can spot-check against the working tree, **and** the diff passing the tiered acceptance in [SKILL.md](SKILL.md). A missing or non-complete receipt is not done.
 
-The SessionStart hook deletes receipts, logs, batch files and markers under `.fable-advisor/` older than 7 days, except the receipt and verification logs of a spec still pending; copy a receipt elsewhere to keep it longer. Add `.fable-advisor/` to the target repo's `.gitignore`: receipts embed command output. Distinct pending file names are not isolation (SKILL.md "Parallelism"). An isolated contract runs with `--cwd` in its own `git worktree add` directory; save its receipts and logs before removing the worktree.
+The SessionStart hook deletes receipts, logs, batch files and markers under `.fable-advisor/` older than 7 days, except the receipt and verification logs of a spec still pending; copy a receipt elsewhere to keep it longer. Add `.fable-advisor/` to the target repo's `.gitignore`: receipts embed command output. Distinct pending file names are not isolation (SKILL.md "Parallelism"). An isolated contract runs with `--cwd` in a slot: a `git worktree add` directory named `wt-1`, `wt-2` …, one per concurrent writer, never named after a ticket or date. Within a task, reuse a slot with nothing left to merge: save its receipts and logs, delete leftover pending specs, then `git reset --hard <base>` and `git clean -fd` (no `-x`: ignored build caches stay); never re-create it. At the task's end, save them and remove the slot. Every isolation worktree takes a slot name, the main agent's trial merge included; the batch scheduler's keep `.fable-advisor/worktrees/<id>` (batch-scheduler.md).
 
 ### The receipt gate
 
@@ -82,7 +82,7 @@ A plugin Stop hook (the **receipt gate**) blocks finishing while any spec under 
 
 ## Rework tickets
 
-A rework ticket is a new five-part pending spec whose `resume_session_id` is the reworked run's `codex_session_id`; delete the reworked run's pending spec when you queue it. The runner resumes that session, so the lane keeps its context, and the receipt records `resumed_from`. Its shape and attribution follow SKILL.md "Rework tickets" and "Escalation"; a raise opens a fresh session, so its takeover spec omits `resume_session_id`.
+A rework ticket is a new five-part pending spec whose `resume_session_id` is the reworked run's `codex_session_id`; delete the reworked run's pending spec when you queue it. The runner resumes that session, so the lane keeps its context, and the receipt records `resumed_from`. Its shape and attribution follow SKILL.md "Rework tickets" and "Escalation"; a raise opens a fresh session, so its takeover spec omits `resume_session_id`. Outside the batch scheduler, rework continues in its original worktree, or, if that is gone and no other writer runs, as a short repair in the main directory.
 
 The runner rejects a resume past the codex lane's reuse window (the routing profile's "Session reuse windows"). It counts from the latest valid `lane_finished_at` among the receipts under `--cwd` for that session id; no such receipt counts as past the window. A non-empty `allow_stale_reuse_reason` carrying the past-window note SKILL.md "Session reuse" requires skips this check; whether the note meets those requirements stays the main agent's judgment. An isolated batch contract's receipt is copied into the main working directory, so resume it there.
 
@@ -90,7 +90,7 @@ The runner rejects a resume past the codex lane's reuse window (the routing prof
 
 `mode: "report"` dispatches the advisor role to the GPT family without expecting a diff; the runner rejects any other role. The CLI runs with a read-only tool set and the report preamble; `files` is the read scope and `verification` may be empty. The receipt adds `mode` and `report`, the lane's answer. A report-mode run is never `complete` when it dirtied a clean tree (`unexpected_diff`) or returned an empty answer (`empty_report`). The pending spec, receipt gate, waiting and `resume_session_id` work as in implement mode.
 
-The ledger entry of an advisor report records the first verdict word (`ACCEPT-WITH-REWORK`, `REJECT` or `ACCEPT`) and the numbers of `blocking` and `suggestion` findings. A finding counts by its own label (`blocking` or `suggestion`, or a bold or bracketed label starting with 阻断 or 建议) or, without one, by the group heading above it; a heading names one of the two words, or starts with 阻断 or 建议. Label each finding to keep the counts exact.
+The ledger entry of an advisor report records the first verdict word (`ACCEPT-WITH-REWORK`, `REJECT` or `ACCEPT`) and the numbers of `blocking` and `suggestion` findings. A finding counts by its own label (`blocking` or `suggestion`, or a bold or bracketed label starting with 阻断 or 建议) or, without one, by the group heading above it; a heading names one of the two words, or starts with 阻断 or 建议. Label each finding to keep the counts exact. `rare` findings are not counted: label one exactly `rare` or `罕见`, under a heading `Rare` or `罕见`, because a label containing blocking or suggestion, or starting with 阻断 or 建议, counts its finding as that kind, and such a heading counts the unlabelled findings under it.
 
 ## The agy runner
 
