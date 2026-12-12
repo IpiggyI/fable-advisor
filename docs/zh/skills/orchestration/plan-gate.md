@@ -37,7 +37,7 @@
 ## 派发命令
 
 ```
-node "<plugin root>/scripts/dispatch.mjs" --scene <plan|check|ui-copy|work|review> --cwd <repo> (--objective <text> | --objective-file <path>) [--files <path>]... [--interfaces <text>] [--constraints <text>] [--verification <command>]... [--diff <base>] [--resume <session id>] [--tier <tier>] [--model <id>] [--effort <effort>] [--basis-kind <kind> --basis-ref <text>] [--slug <name>] [--force]
+node "<plugin root>/scripts/dispatch.mjs" --scene <plan|check|ui-copy|work|review> --cwd <repo> (--objective <text> | --objective-file <path>) [--files <path>]... [--interfaces <text>] [--constraints <text>] [--verification <command>]... [--diff <base>] [--resume <session id>] [--tier <tier>] [--model <id>] [--effort <effort>] [--basis-kind <kind> --basis-ref <text>] [--slug <name>] [--title <text>] [--force]
 ```
 
 - 插件根目录是包含 `scripts/` 与 `skills/` 的目录。把这条命令单独放在一次后台 Bash 调用里运行；它写出 `.fable-advisor/pending/<slug>.json`，运行该车道的 runner，并以一行要照做的 `[Next]` 结尾。

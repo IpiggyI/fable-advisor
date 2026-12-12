@@ -330,7 +330,8 @@ def case_mode_validation():
             )
             assert result.returncode != 0 and receipt["error_class"] == "spec_invalid", receipt
             assert not call_log.exists(), "invalid mode/spec spawned CLI"
-            assert receipt["mode"] in ("implement", "report")
+            expected_mode = "report" if spec.get("mode") == "report" else "implement"
+            assert receipt["mode"] == expected_mode, (spec.get("mode"), receipt["mode"])
         _, receipt = run_runner(
             runner, cwd, base_spec(mode="report", role="explorer"), bin_dir, {"CALL_LOG": str(call_log)},
         )

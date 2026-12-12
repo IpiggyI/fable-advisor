@@ -37,7 +37,7 @@ Trigger it only for a new page, a change to a core interaction flow, or paragrap
 ## Dispatch command
 
 ```
-node "<plugin root>/scripts/dispatch.mjs" --scene <plan|check|ui-copy|work|review> --cwd <repo> (--objective <text> | --objective-file <path>) [--files <path>]... [--interfaces <text>] [--constraints <text>] [--verification <command>]... [--diff <base>] [--resume <session id>] [--tier <tier>] [--model <id>] [--effort <effort>] [--basis-kind <kind> --basis-ref <text>] [--slug <name>] [--force]
+node "<plugin root>/scripts/dispatch.mjs" --scene <plan|check|ui-copy|work|review> --cwd <repo> (--objective <text> | --objective-file <path>) [--files <path>]... [--interfaces <text>] [--constraints <text>] [--verification <command>]... [--diff <base>] [--resume <session id>] [--tier <tier>] [--model <id>] [--effort <effort>] [--basis-kind <kind> --basis-ref <text>] [--slug <name>] [--title <text>] [--force]
 ```
 
 - The plugin root is the directory that holds `scripts/` and `skills/`. Run the command alone in a background Bash call; it writes `.fable-advisor/pending/<slug>.json`, runs the lane's runner and ends with a `[Next]` line to follow.

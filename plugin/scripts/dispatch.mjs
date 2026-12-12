@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { parseRoutingProfile, validateRoute } from "./routing-profile.mjs";
 import {
   COOLDOWN_MS, collectReviewDiff, errorMessage, hashSpec, monitorProcess, readCooldown, recordCooldown,
+  validateTitle,
 } from "./runner-common.mjs";
 
 const SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
@@ -17,7 +18,7 @@ const SCENE_KEYS = new Set(["scene", "lane", "role", "mode", "default_tier", "de
 const OPTIONS = new Set([
   "--scene", "--cwd", "--objective", "--objective-file", "--slug", "--files", "--interfaces",
   "--constraints", "--verification", "--diff", "--resume", "--tier", "--model", "--effort",
-  "--basis-kind", "--basis-ref", "--force",
+  "--basis-kind", "--basis-ref", "--title", "--force",
 ]);
 const REPEATABLE = new Set(["--files", "--verification"]);
 const DIFF_LIMIT = 60 * 1024;
@@ -63,6 +64,7 @@ function validateArguments(options) {
       || /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(slug))) {
     throw new Error("Use --slug with a portable file name using letters, numbers, periods, underscores or hyphens");
   }
+  if (options["--title"] !== undefined) validateTitle(options["--title"]);
 }
 
 function parseScene(raw, name) {
@@ -128,6 +130,7 @@ function buildSpec(scene, options, objective) {
   }
   if (options["--basis-kind"]) spec.basis = { kind: options["--basis-kind"], ref: options["--basis-ref"] };
   if (options["--resume"]) spec.resume_session_id = options["--resume"];
+  if (options["--title"] !== undefined) spec.title = options["--title"];
   if (scene.lane === "agy") {
     spec.lane = "agy";
     if (options["--force"]) spec.force = true;

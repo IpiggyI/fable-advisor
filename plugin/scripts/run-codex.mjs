@@ -1,9 +1,7 @@
 #!/usr/bin/env node
 
 import { spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { readFile, unlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile, unlink } from "node:fs/promises";
 import { performance } from "node:perf_hooks";
 import path from "node:path";
 import { createInterface } from "node:readline";
@@ -626,6 +624,7 @@ async function loadSpec(specPath, state) {
   state.role = value?.role ?? null;
   state.tier = value?.tier ?? null;
   state.basis = value?.basis ?? null;
+  if (value?.mode === "implement" || value?.mode === "report") state.mode = value.mode;
   const reuseReason = value?.allow_stale_reuse_reason;
   if (typeof reuseReason === "string" && reuseReason.trim()) state.staleReuseReason = reuseReason;
   return normalizeSpec(value);
@@ -637,21 +636,6 @@ async function rejectSpec(state, reason, nextAction = null) {
   state.nextAction = nextAction;
   diagnostic(`invalid spec: ${reason}`);
   return emitCodexReceipt(state);
-}
-
-async function writePromptFile(contents) {
-  const suffix = randomBytes(16).toString("hex");
-  const promptPath = path.join(tmpdir(), `codex-prompt-${process.pid}-${suffix}.md`);
-  await writeFile(promptPath, contents, { encoding: "utf8", mode: 0o600, flag: "wx" });
-  return promptPath;
-}
-
-async function removePromptFile(promptPath) {
-  try {
-    await unlink(promptPath);
-  } catch (error) {
-    diagnostic(`could not remove prompt file ${promptPath}: ${errorMessage(error)}`);
-  }
 }
 
 async function main() {
@@ -743,12 +727,10 @@ async function main() {
   const baseline = await collectChangedFiles(runtime, state.cwd);
   state.dirtyBaseline = baseline.failed ? null : baseline.files.length > 0;
 
-  let promptPath;
   try {
     const slug = path.basename(parsedArguments.specPath, ".json");
     const prompt = `[车道] ${spec.title ?? slug}\n\n${preamble}\n\n${renderPrompt(spec)}`;
-    promptPath = await writePromptFile(prompt);
-    const promptContents = await readFile(promptPath);
+    const promptContents = Buffer.from(prompt, "utf8");
     progress.phase = "cli";
     const codexResult = await executeCodex(spec, state.cwd, promptContents);
     state.codexSessionId = codexResult.codexSessionId;
@@ -765,10 +747,6 @@ async function main() {
     diagnostic(`codex execution failed: ${errorMessage(error)}`);
     state.errorClass = "codex_failed";
     state.reason = `The Codex runner could not execute the CLI (${errorMessage(error)}).`;
-  } finally {
-    if (promptPath !== undefined) {
-      await removePromptFile(promptPath);
-    }
   }
 
   let changedFilesResult = await collectChangedFiles(runtime, state.cwd);

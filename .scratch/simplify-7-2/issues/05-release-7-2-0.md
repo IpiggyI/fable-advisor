@@ -1,8 +1,8 @@
 # 05 — 7.2.0 说明书、版本字段、批次检查与发布
 
-Status: ready-for-agent
+Status: needs-info
 
-依据：[ADR 0046](../../../docs/adr/0046-two-tiers-review-triage-worktree-slots.md) 决策 17；`docs/agents/plugin-release.md`；`AGENTS.md`「Plugin release & local update」。前置依赖：工单 [01](01-two-tier-routing-code-and-profile.md)、[02](02-two-tier-doctrine-prose.md)、[03](03-review-findings-three-levels.md)、[04](04-worktree-on-demand-and-slots.md) 都是 `resolved`。
+依据：[ADR 0046](../../../docs/adr/0046-two-tiers-review-triage-worktree-slots.md) 决策 17；`docs/agents/plugin-release.md`；`AGENTS.md`「Plugin release & local update」。前置依赖：工单 [01](01-two-tier-routing-code-and-profile.md)、[02](02-two-tier-doctrine-prose.md)、[03](03-review-findings-three-levels.md)、[04](04-worktree-on-demand-and-slots.md)、[06](06-runner-backports.md) 都是 `resolved`；椰椰列出的 7.2.0 其余改动已落地并验收（2026-12-12 椰椰：「7.2.0还有改动要做」，见 `## Comments`）。
 
 ## Objective
 
@@ -14,6 +14,8 @@ Status: ready-for-agent
 - 椰椰授权后推送，并更新 WSL 与 Windows 两侧。
 
 ## 开工前先问椰椰
+
+已问（2026-12-12），回答见 `## Comments`：先本地提交、暂不推送，等 7.2.0 其余改动。下面保留原问题，不再重问。
 
 `main` 上的 7.1.0 提交（`fed33f0`）还没推送，swimlane-7-1 工单 06 的推送、双端更新与全局 `CLAUDE.md` 步骤仍是 `ready-for-human`。用结构化提问请椰椰选一种：
 
@@ -28,7 +30,7 @@ Status: ready-for-agent
 - 版本字段（主代理）：`plugin/.claude-plugin/plugin.json` 的 `version`；`.claude-plugin/marketplace.json` 的 `plugins[0].version`。
 - 记录（主代理）：
   - spec 的 `## Batch checks`；
-  - 本批五张工单的 `Status:`；
+  - 本批各工单的 `Status:`；
   - ADR 0046 的状态行：「未发布」改为发布日期；ADR「复盘条件」的「发布后两周内」从这个日期起算。
 
 ## 详细要求
@@ -42,6 +44,7 @@ Status: ready-for-agent
   - 路由档案不再声明价格、速度、段位与假设，擅长点表只有家族与擅长两列；
   - 三级发现、频率检验、五项红线、契约点名的场景按常见处理、已列验证命令未执行即阻断；审查者的标签只是主张；只有阻断项驱动返工、再审与「同一处两轮」；没有未修好的阻断项即通过，此前定过级的发现保持原级别（ADR 0046 决策 9 末尾的裁定）；同一处两轮的三选一；不派 `--scene check`；适用于所有审查者；advisor 每条发现的格式；账本不计 `rare`；
   - 不建树的三种情形；固定槽位与任务内复位；干净工作区前提已删，以及脏工作区下 `no_diff` 与 `changed_files` 的含义；
+  - runner 反哺三项（工单 06）：`dispatch.mjs` 新增 `--title`，按现行标题规则校验；codex runner 不再写临时提示词文件，送进 CLI 的字节不变；规格校验失败时，回执的 `mode` 记规格里写的 `report` 或 `implement`；
   - 已知缺口：`run-batch.mjs` 的工作树命名；账本解析的未查明缺陷；脏工作区下 `no_diff` 不可信；`dispatch.mjs --scene review` 的自动差异在脏工作区收进整个工作区（ADR 0046「已知缺口」）。
 - 不得写成本版功能：spec「不做清单」里的任何一项。
 
@@ -68,13 +71,13 @@ Status: ready-for-agent
 
 1. B1 至 B5 全部通过，结果已写进 spec。
 2. `python3 tests/test_shipped_wording.py`；`grep -n '"version"' plugin/.claude-plugin/plugin.json .claude-plugin/marketplace.json` 两处都是 `7.2.0`。
-3. 说明书：主代理对照锚点抽查全部行为陈述；第 3 层事实核查的回执路径记进 `## Comments`。
+3. 说明书：主代理对照锚点抽查全部行为陈述；第 3 层事实核查的回执路径记进 `## Comments`。事实核查的读取范围另含 README 的 v7.1.0 升级说明一段：它在本批补写，没有单独做第 3 层。
 4. 授权发布后：B6 通过，结果写进 spec。
 
 ## Comments
 
 - 2026-12-12 开工前提问，椰椰的回答：
-  - 推送顺序：「只提交，暂不推送，7.2.0还有改动要做」。工单 01 至 04 的改动先本地提交；说明书、版本字段、批次检查与推送等 7.2.0 其余改动完成后再做，本工单保持 `ready-for-agent`。
+  - 推送顺序：「只提交，暂不推送，7.2.0还有改动要做」。工单 01 至 04 的改动先本地提交；说明书、版本字段、批次检查与推送等 7.2.0 其余改动完成后再做；本工单改为 `needs-info`，等椰椰列出其余改动。已有本地提交：`73838a8`（工单 01 至 04）、`314b385`（三处 7.1.0 缺漏），都未推送。
   - 工单 02 列出的三处 7.1.0 缺漏放进 7.2.0：README 补 v7.1.0 升级说明；`.claude-plugin/marketplace.json` 的插件描述补 7.1.0 内容；`CONTEXT.md`「拨盘」换掉 Cursor 型号的例子。说明书第二部分要写到 README 与清单描述的这两项。
   - `dispatch.mjs --scene review` 的自动差异保持已知缺口，本版不改代码；说明书的已知缺口写到它（本工单「必须写到的内容」已列）。
 - 2026-12-12 三处 7.1.0 缺漏已改（主代理自做，几句话的改动）：
@@ -83,3 +86,4 @@ Status: ready-for-agent
   - `CONTEXT.md`「拨盘」删去 Cursor 型号 `composer-2.5-fast` 的例子；现行路由档案里没有不带 effort 维度的型号，所以只删例子，规则保留。
   - 检查：`test_shipped_wording` 78/78、`test_zh_mirror` 28/28，`marketplace.json` 可解析。没有派第 3 层：这三处是文档事实，每条已对照代码核实；说明书第 3 层事实核查时可一并读 README 这一段。
   - 另见：`CONTEXT.md`「拨盘」的 `_Avoid_` 仍有「sol → `high`」的松散写法，指的是旧型号 `gpt-6.2-sol` 等的 runner 默认强度；不在本次范围内，没有改。
+- 2026-12-12 工单 06（runner 反哺三项）已 `resolved`，加入前置依赖与「必须写到的内容」。椰椰另提出删除插件的自动台账（遥测），改为需要时用提示词当场挖掘会话记录与回执；方案待椰椰批准。若采纳，「必须写到的内容」里的「账本不计 `rare`」与已知缺口「账本解析的未查明缺陷」随之改写，由那张工单更新本清单。

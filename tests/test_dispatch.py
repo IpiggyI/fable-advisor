@@ -283,6 +283,7 @@ class Dispatch(unittest.TestCase):
                        "--basis-ref", "contract route"), {}, "Set tier to one of: mainstay, crux"),
             ("work", (), {}, "Pass at least one --verification"),
             ("plan", (), {"slug": "../escape"}, "Use --slug"),
+            ("check", ("--title", "Ticket 06: fix"), {}, "title must contain no decimal digits"),
         ]
         for name, args, kwargs, message in cases:
             with self.subTest(name=name, args=args, kwargs=kwargs):
@@ -311,6 +312,13 @@ class Dispatch(unittest.TestCase):
             verification=["echo alpha,beta", "echo gamma"],
         ))
         self.assertEqual([item["output_tail"].strip() for item in receipt["verification"]], ["alpha,beta", "gamma"])
+
+    def test_title_reaches_pending_spec_only_when_given(self):
+        self.init_git()
+        call, _ = self.assert_result(self.run_dispatch("check", "--title", "令牌续期接口"), "check")
+        self.assertEqual(call["spec"]["title"], "令牌续期接口")
+        call, _ = self.assert_result(self.run_dispatch("check", slug="job2"), "check")
+        self.assertNotIn("title", call["spec"])
 
     def test_review_inlines_staged_unstaged_and_untracked_diffs(self):
         self.init_git()
