@@ -77,3 +77,9 @@ Status: ready-for-agent
   - 推送顺序：「只提交，暂不推送，7.2.0还有改动要做」。工单 01 至 04 的改动先本地提交；说明书、版本字段、批次检查与推送等 7.2.0 其余改动完成后再做，本工单保持 `ready-for-agent`。
   - 工单 02 列出的三处 7.1.0 缺漏放进 7.2.0：README 补 v7.1.0 升级说明；`.claude-plugin/marketplace.json` 的插件描述补 7.1.0 内容；`CONTEXT.md`「拨盘」换掉 Cursor 型号的例子。说明书第二部分要写到 README 与清单描述的这两项。
   - `dispatch.mjs --scene review` 的自动差异保持已知缺口，本版不改代码；说明书的已知缺口写到它（本工单「必须写到的内容」已列）。
+- 2026-12-12 三处 7.1.0 缺漏已改（主代理自做，几句话的改动）：
+  - README 在 v7.2.0 与 v7.0.0 之间新增 **v7.1.0** 升级说明，来源是 `docs/manuals/7.1.0.html` 的「行为对照」与「升级步骤」两节；逐条对照代码核实：编辑门挂在 `PreToolUse`（`Edit|Write|MultiEdit|NotebookEdit`），`plan-gate.py` 挂在 `ExitPlanMode`（`plugin/hooks/hooks.json`）；`run-agy.mjs:310-313` 的 `agy_unavailable` 与 `not_logged_in`；`runner-common.mjs:541` 的 `COOLDOWN_MS = 300_000`，由 `dispatch.mjs:167-172` 与 `run-agy.mjs:424` 使用；`scenes/` 下五份模板；`run-codex.mjs:28-34` 的五个旧型号读作 `gpt-6.3-astra`。7.1.0 的「旧规格的强度要落在该档唯一强度上」在 7.2.0 的填充表下已不成立，README 改写为「effort must be one the cell allows for `gpt-6.3-astra`」，两个版本下都对。
+  - `.claude-plugin/marketplace.json` 的插件描述补上 `plugin.json` 描述里已有的三项：agy 车道、方案拍板加编辑门与方案检查、`dispatch.mjs` 场景模板。
+  - `CONTEXT.md`「拨盘」删去 Cursor 型号 `composer-2.5-fast` 的例子；现行路由档案里没有不带 effort 维度的型号，所以只删例子，规则保留。
+  - 检查：`test_shipped_wording` 78/78、`test_zh_mirror` 28/28，`marketplace.json` 可解析。没有派第 3 层：这三处是文档事实，每条已对照代码核实；说明书第 3 层事实核查时可一并读 README 这一段。
+  - 另见：`CONTEXT.md`「拨盘」的 `_Avoid_` 仍有「sol → `high`」的松散写法，指的是旧型号 `gpt-6.2-sol` 等的 runner 默认强度；不在本次范围内，没有改。
