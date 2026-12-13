@@ -175,7 +175,7 @@ _Avoid_: 把协调件当成交付物走车道；借协调件之名修改交付�
 ### 追溯
 
 **当场复盘**:
-椰椰需要评估插件的使用情况时，用提示词触发复盘；主代理当场读两侧的 Claude Code 会话记录、codex 会话记录与目标仓库 `.fable-advisor/receipts/` 下的回执（保留 30 天），不依赖事先记下的事件。写进本仓库的复盘结果把客户路径换成别名。
+椰椰需要评估插件的使用情况时，用提示词触发复盘；主代理当场读两侧的 Claude Code 会话记录、codex 会话记录与目标仓库 `.fable-advisor/receipts/` 下的回执（保留 30 天），不依赖事先记下的事件。提示词模板在 `docs/agents/periodic-review.md`。写进本仓库的复盘结果把客户路径换成别名。
 _Avoid_: **台账**（`~/.fable-advisor/telemetry.jsonl`）与**打点**（`flag.py`、`flags.jsonl`）：已由 ADR 0047 退役，插件不再写这两个文件；为复盘预先增加钩子、字段或脚本。
 
 ### 模型别名

@@ -41,7 +41,7 @@ Whenever the doctrine prose under `plugin/skills/**` (except `routing-profile.md
 
 ### Usage review
 
-The plugin keeps no telemetry ledger ([ADR 0047](docs/adr/0047-remove-telemetry-on-demand-review.md)). When the user asks for a usage review, the main agent reads the raw data on the spot: Claude Code transcripts under each side's config directories, codex session records under `$CODEX_HOME/sessions/`, and receipts under each target repo's `.fable-advisor/receipts/` (kept 30 days). [ADR 0041](docs/adr/0041-telemetry-and-audit.md) "会话记录的读法" describes the transcript format, and its "复盘口径表" can serve as a checklist; its rows that read the ledger have no data.
+The plugin keeps no telemetry ledger ([ADR 0047](docs/adr/0047-remove-telemetry-on-demand-review.md)). When the user asks for a usage review, the main agent reads the raw data on the spot: Claude Code transcripts under each side's config directories, codex session records under `$CODEX_HOME/sessions/`, and receipts under each target repo's `.fable-advisor/receipts/` (kept 30 days). The prompt for the review every one to two weeks is in [docs/agents/periodic-review.md](docs/agents/periodic-review.md). [ADR 0041](docs/adr/0041-telemetry-and-audit.md) "会话记录的读法" describes the transcript format, and its "复盘口径表" can serve as a checklist; its rows that read the ledger have no data.
 
 These sources hold client project paths and code, so they stay where they are. A review written into this repo replaces client paths with aliases and quotes no client code; read it through before committing.
 

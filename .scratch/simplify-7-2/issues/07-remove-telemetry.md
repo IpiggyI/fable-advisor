@@ -90,3 +90,4 @@ Unit: 07c ADR 0047，ADR 0041、0038、0039 状态行，CONTEXT.md，AGENTS.md�
   - 补充检查：`emitReceipt`/`emitReceiptWithStatus` 的调用方都已不传第三个参数；钩子 `py_compile` 与脚本 `node --check` 通过，没有多余的 import；其余测试 `test_context_budget` 7/7、`test_zh_mirror` 28/28、`test_shipped_wording` 75/75（被检查的随包文件少了三个）、`test_gate_list_parity` 10/10、`test_plan_gate` OK、`test_routing_profile_parity` 17/17、`test_subagent_start` 4/4。
   - `edit-gate.py` 的 `expire_markers` 仍清理 `.seen` 后缀：升级前留下的 `.seen` 标记照样过期删除，保留。删除样例后留下的空目录 `tests/fixtures/` 已移除。
   - 没有派第 3 层：07a 是车道交回的 diff，已由主代理（另一厂商）逐行读过；07b 只删文字。
+- 2026-12-12 7.2.0 发布后，椰椰：「需要有一份提示词模板，我在gemini-advisor仓库里放了」。上文「不新增……提示词模板文件」一条由此取消：模板放在 `docs/agents/periodic-review.md`，改编自 `gemini-advisor` 仓库的同名文件；ADR 0047 决策 4 已修订，见它的「2026-12-12 追记」。
