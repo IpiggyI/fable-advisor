@@ -3,7 +3,7 @@
 - **Status**: accepted（决策 1 已被 [ADR 0014](./0014-role-pool-posture.md) 决策 1 退役）
 - **Date**: 2026-07-25
 - **影响范围**: `hooks/receipt-gate.py`、`tests/test_receipt_gate.py`、`agents/implementer.md`、`skills/orchestration/SKILL.md`、`README.md`、`.claude-plugin/plugin.json`、根目录 `CONTEXT.md`；判定式在用户私有规则（仓外）
-- **关联**: [ADR 0002](./0002-codex-lane-dewrapper-receipt-gate.md)（receipt gate 选型与"后续澄清"）；spec 归档 `.scratch/model-routing-and-receipt-gate/spec.md`
+- **关联**: [ADR 0002](./0002-codex-lane-dewrapper-receipt-gate.md)（receipt gate 选型与"后续澄清"）；spec 归档 `.scratch/fix/260725-calibrate-routing-fix-receipt-gate/spec.md`
 
 ## 背景
 
@@ -74,4 +74,4 @@
 ## 备注
 
 - **残余风险**（receipt gate）：修复后模型理论上可靠"再停一次"通过 gate，但不是新增漏洞——harness 本就有连续阻断上限，绕过成本只是从九轮降到一轮；棘轮的实际强度"至少把信息说出来一次"不变。
-- 关联：[ADR 0002](./0002-codex-lane-dewrapper-receipt-gate.md)（receipt gate 选型与"后续澄清"）；spec 归档 `.scratch/model-routing-and-receipt-gate/spec.md`。
+- 关联：[ADR 0002](./0002-codex-lane-dewrapper-receipt-gate.md)（receipt gate 选型与"后续澄清"）；spec 归档 `.scratch/fix/260725-calibrate-routing-fix-receipt-gate/spec.md`。

@@ -6,7 +6,7 @@
   - 删除：`plugin/scripts/run-grok.mjs`、`plugin/skills/orchestration/lanes-cursor.md` 及其 `docs/zh/` 孪生、`cursor-hooks/`、`scripts/install-user-level.py`、`tests/test_install_user_level.py`、`tests/test_lane_family_gate.py`、`tests/test_user_level_archive.py`、`docs/agents/cursor-lane-gate.md`。
   - 修改：`plugin/skills/orchestration/routing-profile.md`（锚点、车道顺序、排名表、价格、续用窗口、到达方式、worker 行；删去 Cursor 表）、`SKILL.md`、`runners.md`、`lanes-claude-code.md`、`lanes-other-hosts.md` 及孪生；`plugin/scripts/routing-profile.mjs`、`plugin/scripts/run-batch.mjs`、`plugin/hooks/receipt-gate.py`、`plugin/hooks/session-start.py`、`plugin/hooks/hooks.json`；两个清单文件的描述；`README.md`；相关测试。
   - 协调件：`AGENTS.md`、`CONTEXT.md`、`docs/agents/plugin-release.md`。
-- **关联**: 取代 [ADR 0009](./0009-grok-lane-dewrapper-runner.md)、[ADR 0010](./0010-dual-harness-single-source.md)、[ADR 0011](./0011-cursor-lane-family-gate-user-level.md)、[ADR 0025](./0025-cursor-grok-pinned-task-only.md)，以及 [ADR 0018](./0018-post-5-1-tuning.md) 决策 5（伴生安装器）与决策 9（cursor lane）。修订 [ADR 0033](./0033-host-classes-and-runners-split.md) 的宿主分类：Cursor 归入「其他宿主」。任务件：[`.scratch/drop-grok-cursor/`](../../.scratch/drop-grok-cursor/issues/01-drop-grok-cursor-prune-window.md)。
+- **关联**: 取代 [ADR 0009](./0009-grok-lane-dewrapper-runner.md)、[ADR 0010](./0010-dual-harness-single-source.md)、[ADR 0011](./0011-cursor-lane-family-gate-user-level.md)、[ADR 0025](./0025-cursor-grok-pinned-task-only.md)，以及 [ADR 0018](./0018-post-5-1-tuning.md) 决策 5（伴生安装器）与决策 9（cursor lane）。修订 [ADR 0033](./0033-host-classes-and-runners-split.md) 的宿主分类：Cursor 归入「其他宿主」。任务件：[`.scratch/refactor/261206-drop-grok-and-cursor/`](../../.scratch/refactor/261206-drop-grok-and-cursor/issues/01-drop-grok-cursor-prune-window.md)。
 
 ## 背景
 

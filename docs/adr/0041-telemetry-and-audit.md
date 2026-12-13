@@ -8,7 +8,7 @@
   - 复盘：新增 `scripts/audit-telemetry.py`。
   - 测试：新增 `tests/test_telemetry.py`、`tests/test_flag.py`、`tests/test_audit_telemetry.py` 与 `tests/fixtures/telemetry/`；现有钩子、runner 与调度器测试的子进程环境改为临时家目录。
   - 说明：`README.md`、`plugin/skills/orchestration/runners.md` 及孪生；协调件 `AGENTS.md`、`CONTEXT.md`。
-- **关联**: 为 [ADR 0038](./0038-per-unit-delegation-judgment.md) 复盘条件 1–8 与 [ADR 0039](./0039-review-severity-and-mechanical-checks.md) 复盘条件 1–4 提供数据与判定规则（见「复盘口径表」）。同版的文字委派边界见 [ADR 0040](./0040-prose-delegation-by-on-disk-reference.md)。任务件：[工单 09](../../.scratch/posture-review-6-x/issues/09-prose-delegation-and-traceability.md)，探针结果在该工单「探针结果」一节。设计记录 `.scratch/posture-review-6-x/traceability-plan.md` 本机保留，未入库。
+- **关联**: 为 [ADR 0038](./0038-per-unit-delegation-judgment.md) 复盘条件 1–8 与 [ADR 0039](./0039-review-severity-and-mechanical-checks.md) 复盘条件 1–4 提供数据与判定规则（见「复盘口径表」）。同版的文字委派边界见 [ADR 0040](./0040-prose-delegation-by-on-disk-reference.md)。任务件：[工单 09](../../.scratch/audit/261205-review-6-x-postures/issues/09-prose-delegation-and-traceability.md)，探针结果在该工单「探针结果」一节。设计记录 `.scratch/audit/261205-review-6-x-postures/traceability-plan.md` 本机保留，未入库。
 
 ## 背景
 

@@ -3,7 +3,7 @@
 - **Status**: accepted
 - **Date**: 2026-07-26
 - **影响范围**: `skills/orchestration/SKILL.md`、根目录 `CONTEXT.md`、`README.md`、`.claude-plugin/plugin.json`；用户侧 profile 在私有规则 `~/.claude/rules/fable-advisor.md`（仓外）。零代码改动，`hooks/`、`scripts/`、`tests/` 不触碰
-- **关联**: [ADR 0006](./0006-pareto-lane-routing-inhouse-promotion.md)（两段式路由与 profile 分层，本车道是其 stage 2 的条件成员）；[ADR 0002](./0002-codex-lane-dewrapper-receipt-gate.md)（receipt gate 的职责边界）；[ADR 0001](./0001-upstream-sync-fork.md)（分叉纪律）；spec 归档 `.scratch/handoff-lane/spec.md`
+- **关联**: [ADR 0006](./0006-pareto-lane-routing-inhouse-promotion.md)（两段式路由与 profile 分层，本车道是其 stage 2 的条件成员）；[ADR 0002](./0002-codex-lane-dewrapper-receipt-gate.md)（receipt gate 的职责边界）；[ADR 0001](./0001-upstream-sync-fork.md)（分叉纪律）；spec 归档 `.scratch/feature/260726-add-handoff-lane/spec.md`
 
 ## 背景
 

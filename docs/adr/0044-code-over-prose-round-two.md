@@ -1,12 +1,12 @@
 # 0044 — 第二批代码替代文本：散文验收豁免、C2-1 至 C2-5、批次调度器拆为按需文件、预设硬上限
 
-- **Status**: accepted（2026-12-06 椰椰确认 `.scratch/posture-review-6-x/review.md` 第十一节；未发布，并入 7.0.0；决策 7、8 的按需文件与预设上限延续到 `plan-gate.md` 与 `agy-lane.md`，见 [ADR 0045](./0045-swimlane-workflow-agy-lane-and-edit-gate.md) 决策 8）
+- **Status**: accepted（2026-12-06 椰椰确认 `.scratch/audit/261205-review-6-x-postures/review.md` 第十一节；未发布，并入 7.0.0；决策 7、8 的按需文件与预设上限延续到 `plan-gate.md` 与 `agy-lane.md`，见 [ADR 0045](./0045-swimlane-workflow-agy-lane-and-edit-gate.md) 决策 8）
 - **Date**: 2026-12-06
 - **影响范围**:
   - 代码：`plugin/scripts/run-codex.mjs`、`plugin/scripts/run-batch.mjs`、`plugin/hooks/route-gate.py`、`plugin/hooks/hooks.json`，新增 `plugin/hooks/subagent-start.py`。
   - 运行时 md：`plugin/skills/orchestration/` 下 `SKILL.md`、`runners.md`、`lanes-claude-code.md`、`delegation-card.md`、`lane-preamble.md`、`handoff-lane.md`、`lanes-other-hosts.md`，新增 `batch-scheduler.md`；`plugin/agents/*.md`；以上的 `docs/zh/` 孪生；`README.md`。
   - 测试：`tests/test_runner_contract.py`、`tests/test_batch_scheduler.py`、`tests/test_route_gate.py`、`tests/test_session_start.py`、`tests/test_context_budget.py`，新增 `tests/test_subagent_start.py`。
-- **关联**: 修订 [ADR 0043](./0043-posture-retirement-and-code-over-prose.md) 决策 10（上限的定法与数值）与「未采纳」第 2 条（拦截 Bash 轮询循环的钩子）；扩展 ADR 0043 决策 3 的口径；把 [ADR 0034](./0034-lane-session-title-marker.md) 决策 3、4 的标题边界交给 runner 检查；分工按 [ADR 0040](./0040-prose-delegation-by-on-disk-reference.md)。任务件：[工单 12](../../.scratch/posture-review-6-x/issues/12-code-over-prose-round-two.md)。
+- **关联**: 修订 [ADR 0043](./0043-posture-retirement-and-code-over-prose.md) 决策 10（上限的定法与数值）与「未采纳」第 2 条（拦截 Bash 轮询循环的钩子）；扩展 ADR 0043 决策 3 的口径；把 [ADR 0034](./0034-lane-session-title-marker.md) 决策 3、4 的标题边界交给 runner 检查；分工按 [ADR 0040](./0040-prose-delegation-by-on-disk-reference.md)。任务件：[工单 12](../../.scratch/audit/261205-review-6-x-postures/issues/12-code-over-prose-round-two.md)。
 
 ## 背景
 
@@ -39,7 +39,7 @@
 5. **C2-4：`PreToolUse` 钩子拦截包在 runner 外面的轮询循环。** 这一条推翻 ADR 0043「未采纳」第 2 条。
    - 那条否决的理由是误拦风险：本仓库的维护命令里有 `grep … run-codex.mjs | while read` 这类写法，而收益只是一段散文。现在两点都变了。
      - 误拦风险：检测改为对命令分词后判断，只看命令词，不看原始文本。只有某个命令词真的以 `node` 调用 `run-codex.mjs` 或 `run-batch.mjs`，同一条命令里又有 `sleep`、`while`、`until` 或 `pgrep` 作为命令词时，才会拒绝。检索管道、`git commit -m "…"` 的引号文本、`echo` 的参数都不会命中。
-     - 收益：E1 实证（`.scratch/posture-review-6-x/rule-frequency.md`）显示，散文存在时这条规则仍有 11 个会话、20 次违规。
+     - 收益：E1 实证（`.scratch/audit/261205-review-6-x-postures/rule-frequency.md`）显示，散文存在时这条规则仍有 11 个会话、20 次违规。
    - `hooks.json` 为 `Bash` 新增一个独立的 `PreToolUse` 条目，原有 `Agent|SendMessage` 条目不变。这样 `Bash` 的快速放行路径不会绕过路由门。
    - 壳层入口只用 POSIX `case` 匹配负载：负载里没有 `run-codex.mjs` 和 `run-batch.mjs` 时，直接输出 `{}`，不启动 Python。命中时交给 `route-gate.py` 判断。
    - 拒绝信息给出两种标准写法：前台直接运行 runner，或者把 runner 本身作为 `run_in_background: true` 的后台调用。

@@ -3,7 +3,7 @@
 - **Status**: accepted（2026-09-13 用户确认 GPT 审查后的最终方案，五项待定"全部按推荐"；决策 1 中填充表位置的部分已被 [ADR 0023](./0023-routing-profile-in-plugin.md) 取代；决策 1 的"本仓不留副本"先经 [ADR 0017](./0017-routing-profile-edit-source.md) 决策 1 修订；决策 4 的 `|` 记法已被 [ADR 0018](./0018-post-5-1-tuning.md) 决策 8 退役；实施段的词数上限已由 [ADR 0020](./0020-one-executor-per-check-list.md) 决策 6 上调；决策 10 的描述已被 [ADR 0022](./0022-orchestration-load-on-events.md) 决策 2 修订）
 - **Date**: 2026-09-13
 - **影响范围**: `plugin/skills/orchestration/`（`SKILL.md`、`lanes-claude-code.md`、`lanes-cursor.md`、`lane-preamble.md`）、`plugin/agents/`（`fable-advisor.md`、`worker.md`）、`README.md`、`docs/zh/**`、`user-rules/**`（删除）、`cursor-hooks/zh/fable-lane-pin.mdc`（迁入）、`tests/test_user_level_archive.py`、`docs/agents/**`、根目录 `AGENTS.md` / `CONTEXT.md`；版本 5.1.0。不改 runner 与 hook 代码。
-- **关联**: [ADR 0006](./0006-pareto-lane-routing-inhouse-promotion.md)（机制入库、判断入用户规则——本次判断的落点从用户规则改为按需档案）、[ADR 0011](./0011-cursor-lane-family-gate-user-level.md)（用户级存档与漂移检测——本次只保留 pin 规则一项）、[ADR 0012](./0012-orchestration-skill-progressive-disclosure.md)（词数预算——本次沿用 ≤ 1950）、[ADR 0013](./0013-delivery-contract-not-build-instructions.md)（前言单源——本次加一句边界从句）、[ADR 0014](./0014-role-pool-posture.md)（决策类型门清单——本次退役第六项；填充表位置——本次改）。任务件与审查记录 `.scratch/global-orchestration-handoff/`（`spec.md`、`review.md`、`issues/01`–`09`）；上游交接 `/mnt/d/Development/Local/prompts/docs/plans/fable-advisor-orchestration-handoff-2026-09.md`。
+- **关联**: [ADR 0006](./0006-pareto-lane-routing-inhouse-promotion.md)（机制入库、判断入用户规则——本次判断的落点从用户规则改为按需档案）、[ADR 0011](./0011-cursor-lane-family-gate-user-level.md)（用户级存档与漂移检测——本次只保留 pin 规则一项）、[ADR 0012](./0012-orchestration-skill-progressive-disclosure.md)（词数预算——本次沿用 ≤ 1950）、[ADR 0013](./0013-delivery-contract-not-build-instructions.md)（前言单源——本次加一句边界从句）、[ADR 0014](./0014-role-pool-posture.md)（决策类型门清单——本次退役第六项；填充表位置——本次改）。任务件与审查记录 `.scratch/audit/260916-review-global-orchestration-handoff/`（`spec.md`、`review.md`、`issues/01`–`09`）；上游交接 `/mnt/d/Development/Local/prompts/docs/plans/fable-advisor-orchestration-handoff-2026-09.md`。
 
 ## 背景
 
@@ -39,11 +39,11 @@
 - 收窄低置信度逃生门（GPT Q02）：ADR 0006 决策，触发稀少，不改。
 - 删 `docs/agents/issue-tracker.md` 的 Wayfinding 段：仓内无 `map.md` 只证明尚未用，不证明不用。
 - 同族多步改动的 Tier 3 条件不放宽（Q01 的另一半）。
-- 把三条披露删除记为 ADR 0014 决策 10 的变更：那三条来自 `.scratch/role-pool-posture/spec.md`，不是 ADR 决策。
+- 把三条披露删除记为 ADR 0014 决策 10 的变更：那三条来自 `.scratch/refactor/260911-split-roles-from-model-identity/spec.md`，不是 ADR 决策。
 
 ## 实施
 
-工单 `.scratch/global-orchestration-handoff/issues/01`–`07`。编排姿态：01–03（doctrine 散文）同模派发；04、05、06 grok 车道；07 协调件架构师亲写。advisor 验收形状（Fable，Cursor 本轮 allowlist 唯一 Fable 变体为 xhigh）裁决 ACCEPT-WITH-REWORK：一处返工（README 合并片段对同一门下两次指令）、一处契约不一致（Tier 3 触发条数）返工补齐；两处返工复用原车道会话；返工后 `SKILL.md` 1952 词，词数上限相应改为 1960。终态：五个测试脚本全绿，`git diff --check` 干净，退役短语零命中，六对中英文件标题数一致。为满足 ≤ 1950 词，01 车道在契约之外删了六句与文中其他段落重复的句子（Stage 1 尾句、Stage 2 handoff 条件成员句、"senior 亦可首选"、"契约没说怎么做不是缺口"、姿态段"门约束两种姿态"、档案条目须带前置条件与失效条件句），各有同文他处覆盖，验收时接受；最后一句的要求（档案条目带日期与失效条件）随档案归 prompts 仓库维护。
+工单 `.scratch/audit/260916-review-global-orchestration-handoff/issues/01`–`07`。编排姿态：01–03（doctrine 散文）同模派发；04、05、06 grok 车道；07 协调件架构师亲写。advisor 验收形状（Fable，Cursor 本轮 allowlist 唯一 Fable 变体为 xhigh）裁决 ACCEPT-WITH-REWORK：一处返工（README 合并片段对同一门下两次指令）、一处契约不一致（Tier 3 触发条数）返工补齐；两处返工复用原车道会话；返工后 `SKILL.md` 1952 词，词数上限相应改为 1960。终态：五个测试脚本全绿，`git diff --check` 干净，退役短语零命中，六对中英文件标题数一致。为满足 ≤ 1950 词，01 车道在契约之外删了六句与文中其他段落重复的句子（Stage 1 尾句、Stage 2 handoff 条件成员句、"senior 亦可首选"、"契约没说怎么做不是缺口"、姿态段"门约束两种姿态"、档案条目须带前置条件与失效条件句），各有同文他处覆盖，验收时接受；最后一句的要求（档案条目带日期与失效条件）随档案归 prompts 仓库维护。
 
 ## 复盘条件
 
@@ -61,7 +61,7 @@
 
 ## 追记（2026-09-16）：工单 08 核对结果，决策 7 定案
 
-核对在 Claude Code 2.1.273（WSL）真实会话完成，会话模型 `claude-opus-5`、档位 xhigh，装的插件仍是 5.0.0。证据取自子代理转写 `~/.claude/projects/<项目>/<会话>/subagents/agent-*.jsonl` 与同名 `.meta.json`：meta 记请求模型，转写每条 assistant 记录带实跑 `model` 与 `effort`。完整记录见 `.scratch/global-orchestration-handoff/issues/08-explorer-probe.md` 的 `## Comments`。
+核对在 Claude Code 2.1.273（WSL）真实会话完成，会话模型 `claude-opus-5`、档位 xhigh，装的插件仍是 5.0.0。证据取自子代理转写 `~/.claude/projects/<项目>/<会话>/subagents/agent-*.jsonl` 与同名 `.meta.json`：meta 记请求模型，转写每条 assistant 记录带实跑 `model` 与 `effort`。完整记录见 `.scratch/audit/260916-review-global-orchestration-handoff/issues/08-explorer-probe.md` 的 `## Comments`。
 
 **测到的三件事。** 一，按次 `model` 生效：内置 Explore 带 `model: sonnet` 实跑 `claude-sonnet-5`，不带时实跑会话模型。二，子代理 effort 不继承会话，而是取"它实际运行的那个模型"的配置档位（本机 `~/.claude/settings.json` 的 `effortLevel` 与 `modelSettings`）；只有子代理模型与会话模型相同时两者才相等。三，内置 Explore 持有 Bash，探针实际用它跑了 `rg`，因此角色表承诺的 explorer 只读权限在内置 Explore 上不成立。成本侧，同一取证契约下 sonnet/medium 用 1,964 输出 token、3 次工具调用，opus/xhigh 用 4,566 输出 token、7 次工具调用，证据质量相同。
 

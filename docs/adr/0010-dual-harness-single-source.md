@@ -52,7 +52,7 @@ Cursor 原生支持多厂商模型的子代理委派：Task 派发可按次钉�
 
 - 别名解析证据为子代理自报告（系统提示声明），属弱证据但方向一致；`model: opus` 未单独实测，按同机制推定，标注为推断。
 - 干跑证据存于 2026-08-12 会话：Grok 4.5 分析 `hooks/receipt-gate.py`、GPT-5.6 Sol 分析 `scripts/run-grok.mjs`，行号抽查（L17/L59、L468/L531/L543-544）全对。
-- spec 与票据见 `.scratch/dual-harness-doctrine/`。
+- spec 与票据见 `.scratch/feature/260812-unify-dual-harness-doctrine/`。
 
 ## 追记（2026-08-12）— readonly 机制强制被证伪
 

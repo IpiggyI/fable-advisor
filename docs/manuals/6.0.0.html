@@ -575,7 +575,7 @@ node "&lt;plugin-root&gt;/scripts/run-grok.mjs" --spec .fable-advisor/pending/&l
   <div class="card">
     <p><strong>改了什么</strong>两条 runner 退役注入句 <code class="mono">Run the verification command and include its actual output in your final message.</code>。<code class="mono">verification</code> 非空时改为告诉车道：runner 在车道退出后自己跑这份列表，退出码与输出进 receipt，非零退出仍算车道的失败，车道不把列表当收尾步骤再跑。列表为空时不注入。runner 自己那次执行与 receipt 结构不变。契约测试新增用例证明 runner 恰好执行一次。</p>
     <p><strong>为什么</strong>车道照旧句执行后，runner 又跑同一份列表，每次派发至少执行两次，两次之间工作树没有变化。</p>
-    <p><strong>依据</strong>ADR 0020 决策 1；<code class="mono">.scratch/verification-batching/</code> 工单 01。</p>
+    <p><strong>依据</strong>ADR 0020 决策 1；<code class="mono">.scratch/feature/260921-batch-verification-by-one-executor/</code> 工单 01。</p>
   </div>
 
   <h3>契约第 5 部只写判定本契约的检查</h3>
@@ -637,7 +637,7 @@ node "&lt;plugin-root&gt;/scripts/run-grok.mjs" --spec .fable-advisor/pending/&l
 
 <section class="manual-section changes" id="section-15" aria-labelledby="heading-15">
   <h2 id="heading-15"><span class="section-number">15</span>6.0.0 的档位、路由与 codex runner（ADR 0021）</h2>
-  <p>6.0.0 是主版本：路由档案的列名改变，codex runner 删除旧型号并取消自动换模型，都是不兼容改动。决定经一次多模型讨论形成，用户在 2026-09-26 整理规格时又作了四项决定。任务件在 <code class="mono">.scratch/tiers-and-routing-6-0/</code>。</p>
+  <p>6.0.0 是主版本：路由档案的列名改变，codex runner 删除旧型号并取消自动换模型，都是不兼容改动。决定经一次多模型讨论形成，用户在 2026-09-26 整理规格时又作了四项决定。任务件在 <code class="mono">.scratch/feature/260927-introduce-tiers-and-routing-6-0-0/</code>。</p>
 
   <h3>三档改名为 <code class="mono">mainstay</code> / <code class="mono">crux</code> / <code class="mono">rescue</code></h3>
   <div class="card">

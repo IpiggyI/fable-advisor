@@ -638,7 +638,7 @@ node "&lt;plugin-root&gt;/scripts/run-grok.mjs" --spec .fable-advisor/pending/&l
     <tr><td>会话型号的读取</td><td>会话型号取会话记录里最后一条带真实型号的助手记录（<code class="mono">&lt;synthetic&gt;</code> 记录被跳过），而 hook 运行时本条回复还没写进记录。所以会话第一条回复里的同模派发被拒；用 <code class="mono">/model</code> 换型号后的第一条回复里，hook 看到的仍是旧型号；会话型号读不到时，别名解析跳过家族这一步。</td><td>同模派发放到会话的第一条回复之后；换型号后的第一条回复里不做同模派发。</td></tr>
     <tr><td>runner 的校验宽于单个宿主</td><td>runner 按 Claude Code 表与 Cursor 表的并集校验。在 Claude Code 里，runner 也接受只出现在 Cursor 表里的拨盘。</td><td>按所在宿主的表选拨盘。</td></tr>
     <tr><td>强制型号变量</td><td><code class="mono">CLAUDE_CODE_SUBAGENT_MODEL_FORCE</code> 为真、<code class="mono">CLAUDE_CODE_SUBAGENT_MODEL</code> 未设时，子代理继承会话型号。这一条取自 Claude Code 2.1.287 的代码，没有样本。</td><td>用到这个组合时读子代理记录确认型号。</td></tr>
-    <tr><td>宿主版本</td><td>hook 的输入、<code class="mono">SendMessage</code> 的字段和子代理记录的格式会随 Claude Code 版本变化。hook 的输入格式在 2.1.287 上用探针核实过。hook 遇到不认识的输入时拒绝。</td><td>Claude Code 升级后 hook 拒绝合法输入时，先重跑任务件 <code class="mono">.scratch/trial-6-1-0-feedback/spec.md</code> 记载的探针（样本在 <code class="mono">.scratch/trial-6-1-0-feedback/evidence/phase0/</code>）。</td></tr>
+    <tr><td>宿主版本</td><td>hook 的输入、<code class="mono">SendMessage</code> 的字段和子代理记录的格式会随 Claude Code 版本变化。hook 的输入格式在 2.1.287 上用探针核实过。hook 遇到不认识的输入时拒绝。</td><td>Claude Code 升级后 hook 拒绝合法输入时，先重跑任务件 <code class="mono">.scratch/feedback/261004-fix-6-1-0-trial-issues/spec.md</code> 记载的探针（样本在 <code class="mono">.scratch/feedback/261004-fix-6-1-0-trial-issues/evidence/phase0/</code>）。</td></tr>
     <tr><td>已安装插件上的 route gate</td><td>route gate 的端到端检查用 <code class="mono">claude -p</code> 加 <code class="mono">--plugin-dir</code> 做过，没有在已安装的 6.2.0 上做。</td><td>更新并重启后，在新会话里派一次不带路由行的 <code class="mono">fable-advisor:explorer-h</code>，确认被拒。</td></tr>
     <tr><td>codex <code class="mono">profile</code></td><td><code class="mono">--profile</code> 的位置按本机 <code class="mono">codex-cli 0.162.1</code> 的帮助核对（2026-10-14）：<code class="mono">codex exec</code> 列出该选项，<code class="mono">codex exec resume</code> 没有列出。发布前只用假 CLI 测过，没有用真实的 profile 跑过。profile 是否存在、内容是否正确，runner 不检查；名字写错时由 CLI 报错，receipt 记 <code class="mono">codex_failed</code> 一类的错误。</td><td>首次使用某个 profile 时，读会话记录确认实际的供应商与型号。</td></tr>
     <tr><td>续用窗口</td><td>续用窗口没有机械校验。窗口取值是椰椰声明的续用政策，不是实测的缓存寿命。</td><td>按 ADR 0030 复盘条件统计超出窗口的续用。</td></tr>
@@ -766,14 +766,14 @@ node "&lt;plugin-root&gt;/scripts/run-grok.mjs" --spec .fable-advisor/pending/&l
   <div class="card">
     <p><strong>改了什么</strong><code class="mono">plugin/skills/orchestration/lanes-claude-code.md</code> 的 <code class="mono">title</code> 条目（及其中文孪生 <code class="mono">docs/zh/skills/orchestration/lanes-claude-code.md</code>）新增写法规则：CLI 的会话列表把这一行显示为会话名，所以它的读者是用户；写一个短语，用用户的语言，说明会话目标，不超过 12 个汉字或 6 个英文词，例如「令牌续期接口」；不带票据编号、基名、「（后端）」这类层标签、子项清单，也不在冒号后接细节，这些细节由五个部分承载。<code class="mono">title</code> 键的字段含义、校验和省略默认值不变（见第 6 节的 spec 键表，该表已补上这条写法）。</p>
     <p><strong>为什么</strong>codex 与 grok 的会话列表里，车道会话的标题是很长的任务摘要；宿主自己生成的标题则是短的目标短语。会话名的读者是用户，过长的摘要在列表里认不出是哪件事。</p>
-    <p><strong>依据</strong>没有 ADR；这条规则没有单独的任务件，与下一节的排查合成一个补丁版本，见 <code class="mono">.scratch/shipped-text-audit/spec.md</code>「修复计划」。这是文本规则：runner 不检查字数，也不拒绝较长的 <code class="mono">title</code>。</p>
+    <p><strong>依据</strong>没有 ADR；这条规则没有单独的任务件，与下一节的排查合成一个补丁版本，见 <code class="mono">.scratch/audit/261017-audit-shipped-wording/spec.md</code>「修复计划」。这是文本规则：runner 不检查字数，也不拒绝较长的 <code class="mono">title</code>。</p>
   </div>
 </section>
 
 <section class="manual-section changes" id="section-18" aria-labelledby="heading-18">
   <h2 id="heading-18"><span class="section-number">18</span>发布文本规范排查与修正</h2>
   <div class="card">
-    <p><strong>改了什么</strong>任务件 <code class="mono">.scratch/shipped-text-audit/spec.md</code> 按项目规范（<code class="mono">AGENTS.md</code> 的发布文本措辞、规范记法、中文镜像，以及 <code class="mono">CONTEXT.md</code> 的术语与 <code class="mono">_Avoid_</code>）排查 <code class="mono">plugin/**</code>、<code class="mono">docs/zh/**</code> 与 <code class="mono">README.md</code>，确认 12 项，全部修正：</p>
+    <p><strong>改了什么</strong>任务件 <code class="mono">.scratch/audit/261017-audit-shipped-wording/spec.md</code> 按项目规范（<code class="mono">AGENTS.md</code> 的发布文本措辞、规范记法、中文镜像，以及 <code class="mono">CONTEXT.md</code> 的术语与 <code class="mono">_Avoid_</code>）排查 <code class="mono">plugin/**</code>、<code class="mono">docs/zh/**</code> 与 <code class="mono">README.md</code>，确认 12 项，全部修正：</p>
     <ul class="tight">
       <li><code class="mono">plugin/hooks/receipt-gate.py</code> 的文档字符串：「the architect」改为「the main agent」；「not the primary guardrail」改为「this gate only backstops the main session itself; it is not the primary check.」，不再笼统称 guardrail（结果第 1、2 项）。</li>
       <li><code class="mono">plugin/skills/orchestration/lanes-cursor.md</code>「Pin explicitly, every time」一条删去「even when an example names another generation」，那句话说的是文本自身的示例（第 3 项）。</li>
@@ -783,7 +783,7 @@ node "&lt;plugin-root&gt;/scripts/run-grok.mjs" --spec .fable-advisor/pending/&l
       <li><code class="mono">docs/zh/skills/orchestration/SKILL.md</code> 里一处指向不存在标签「重路由」的交叉引用改为该文件的节名「改道」（第 7 项）。</li>
     </ul>
     <p><strong>为什么</strong>这些文本违反项目已有的规范，现有测试都拦不住：<code class="mono">tests/test_shipped_wording.py</code> 只查已知的几种措辞，<code class="mono">tests/test_zh_mirror.py</code> 只查孪生文件是否存在，不查内容。</p>
-    <p><strong>依据</strong>任务件 <code class="mono">.scratch/shipped-text-audit/spec.md</code> 的「结果」第 1–12 项与「验收」。没有 ADR。</p>
+    <p><strong>依据</strong>任务件 <code class="mono">.scratch/audit/261017-audit-shipped-wording/spec.md</code> 的「结果」第 1–12 项与「验收」。没有 ADR。</p>
     <p><strong>没有变的</strong>runner 契约、receipt 字段、hook 行为和路由档案的表格都没有变；中文镜像的改动只是术语和措辞。</p>
   </div>
 </section>
@@ -810,7 +810,7 @@ node "&lt;plugin-root&gt;/scripts/run-grok.mjs" --spec .fable-advisor/pending/&l
 </main>
 <footer>
   <div class="footer-title"><span>fable-advisor · 6.4.1 版本说明书</span><a href="#overview">回到顶部 ↑</a></div>
-  真源：<code class="mono">plugin/skills/orchestration/</code>、<code class="mono">plugin/scripts/run-*.mjs</code>、<code class="mono">plugin/scripts/routing-profile.mjs</code>、<code class="mono">plugin/agents/</code>、<code class="mono">plugin/hooks/</code>、<code class="mono">scripts/install-user-level.py</code>、<code class="mono">cursor-hooks/</code>、<code class="mono">tests/</code>、<code class="mono">docs/adr/0019-report-mode-skips-git-status-failed.md</code>、<code class="mono">docs/adr/0020-one-executor-per-check-list.md</code>、<code class="mono">docs/adr/0021-tiers-mainstay-crux-rescue.md</code>、<code class="mono">docs/adr/0022-orchestration-load-on-events.md</code>、<code class="mono">docs/adr/0023-routing-profile-in-plugin.md</code>、<code class="mono">docs/adr/0026-sol-6-1-advisor-row-and-segments.md</code>、<code class="mono">docs/adr/0027-runner-running-marker-and-background-wait.md</code>、<code class="mono">docs/adr/0028-mid-run-correction.md</code>、<code class="mono">docs/adr/0029-scoped-contract-checks-and-batch-defaults.md</code>、<code class="mono">docs/adr/0030-global-plan-route-gate-reuse-window.md</code>、<code class="mono">docs/adr/0031-haiku-5-5-rework-limit-other-hosts.md</code>、<code class="mono">docs/adr/0032-codex-profile-spec-key.md</code>、<code class="mono">.scratch/shipped-text-audit/spec.md</code>、<code class="mono">CONTEXT.md</code>。填充表取值以插件内的 <code class="mono">routing-profile.md</code> 为准，本页不将其当作插件机制。
+  真源：<code class="mono">plugin/skills/orchestration/</code>、<code class="mono">plugin/scripts/run-*.mjs</code>、<code class="mono">plugin/scripts/routing-profile.mjs</code>、<code class="mono">plugin/agents/</code>、<code class="mono">plugin/hooks/</code>、<code class="mono">scripts/install-user-level.py</code>、<code class="mono">cursor-hooks/</code>、<code class="mono">tests/</code>、<code class="mono">docs/adr/0019-report-mode-skips-git-status-failed.md</code>、<code class="mono">docs/adr/0020-one-executor-per-check-list.md</code>、<code class="mono">docs/adr/0021-tiers-mainstay-crux-rescue.md</code>、<code class="mono">docs/adr/0022-orchestration-load-on-events.md</code>、<code class="mono">docs/adr/0023-routing-profile-in-plugin.md</code>、<code class="mono">docs/adr/0026-sol-6-1-advisor-row-and-segments.md</code>、<code class="mono">docs/adr/0027-runner-running-marker-and-background-wait.md</code>、<code class="mono">docs/adr/0028-mid-run-correction.md</code>、<code class="mono">docs/adr/0029-scoped-contract-checks-and-batch-defaults.md</code>、<code class="mono">docs/adr/0030-global-plan-route-gate-reuse-window.md</code>、<code class="mono">docs/adr/0031-haiku-5-5-rework-limit-other-hosts.md</code>、<code class="mono">docs/adr/0032-codex-profile-spec-key.md</code>、<code class="mono">.scratch/audit/261017-audit-shipped-wording/spec.md</code>、<code class="mono">CONTEXT.md</code>。填充表取值以插件内的 <code class="mono">routing-profile.md</code> 为准，本页不将其当作插件机制。
 </footer>
 </div>
 <script>

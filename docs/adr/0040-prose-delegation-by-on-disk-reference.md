@@ -7,7 +7,7 @@
   - `plugin/skills/orchestration/SKILL.md`：「The delegation boundary」「Routing — two stages」的 Stage 1、「Parallelism」。
   - 以上两份的 `docs/zh/` 孪生；`README.md`。
   - 协调件：`AGENTS.md`「Delegation boundary by artifact class」、`CONTEXT.md`。
-- **关联**: 修订 [ADR 0038](./0038-per-unit-delegation-judgment.md) 决策 2（委派默认加「无源工作自己做」的例外）；修订 [ADR 0013](./0013-delivery-contract-not-build-instructions.md) 决策 5（本仓同模派发的范围），并回应它的复盘条件「同模派发的 edit/diff 往返并未少于跨厂车道 → 撤回该拨盘」。同版的追溯机制见 [ADR 0041](./0041-telemetry-and-audit.md)。任务件：[工单 09](../../.scratch/posture-review-6-x/issues/09-prose-delegation-and-traceability.md)。设计记录 `.scratch/posture-review-6-x/prose-delegation-plan.md` 本机保留，未入库。
+- **关联**: 修订 [ADR 0038](./0038-per-unit-delegation-judgment.md) 决策 2（委派默认加「无源工作自己做」的例外）；修订 [ADR 0013](./0013-delivery-contract-not-build-instructions.md) 决策 5（本仓同模派发的范围），并回应它的复盘条件「同模派发的 edit/diff 往返并未少于跨厂车道 → 撤回该拨盘」。同版的追溯机制见 [ADR 0041](./0041-telemetry-and-audit.md)。任务件：[工单 09](../../.scratch/audit/261205-review-6-x-postures/issues/09-prose-delegation-and-traceability.md)。设计记录 `.scratch/audit/261205-review-6-x-postures/prose-delegation-plan.md` 本机保留，未入库。
 
 ## 背景
 

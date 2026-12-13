@@ -10,7 +10,7 @@
   - 两条 runner 的运行中标记（`.fable-advisor/running/<spec_hash>.json`）：新增 `session_id` 字段。
   - 两条 runner 的停止流程（`killProcessTree`）：POSIX 上先发 SIGINT，宽限期后再发 SIGKILL。
   - 以上 `.md` 在 `docs/zh/` 下的孪生；`tests/test_runner_contract.py` 断言注入句的用例。
-- **关联**: 修订 [ADR 0020](./0020-one-executor-per-check-list.md) 决策 1（车道不把列表当收尾再跑）；触发的是 ADR 0020 复盘条件第 4 条（`verification_failed` 占比上升）。[ADR 0009](./0009-grok-lane-dewrapper-runner.md) 决策 1（静默截止、`timeout_sec` 无默认值）不变，本次补上主代理何时可以写 `timeout_sec`。[ADR 0029](./0029-scoped-contract-checks-and-batch-defaults.md) 的批次规则不变，本次只收紧复跑。调查件 `.scratch/cc-usage-task-duration/`（问题报告第 1、4、7 节，问题单 01、03、04）。
+- **关联**: 修订 [ADR 0020](./0020-one-executor-per-check-list.md) 决策 1（车道不把列表当收尾再跑）；触发的是 ADR 0020 复盘条件第 4 条（`verification_failed` 占比上升）。[ADR 0009](./0009-grok-lane-dewrapper-runner.md) 决策 1（静默截止、`timeout_sec` 无默认值）不变，本次补上主代理何时可以写 `timeout_sec`。[ADR 0029](./0029-scoped-contract-checks-and-batch-defaults.md) 的批次规则不变，本次只收紧复跑。调查件 `.scratch/audit/261018-investigate-cc-usage-task-duration/`（问题报告第 1、4、7 节，问题单 01、03、04）。
 
 ## 背景
 

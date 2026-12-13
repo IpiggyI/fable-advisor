@@ -1333,7 +1333,7 @@ Route: role=worker tier=crux dial=opus-5-5[medium] basis=key-difficulty ref=三�
       </tbody>
     </table>
     </div>
-    <p class="cap">原始核查记录与三张反馈工单在 <code>.scratch/post-7-0-0-feedback/</code>：工单 01 判断行缺写与失真、后端默认被跳过、第 3 层覆盖缺口；工单 02 中文分组计数；工单 03 <code>--since</code> 预过滤。核查记录的索引另列一项「排查类请求在没有修改指示时直接改了源码或配置」，另案跟踪。核查记录本身统计到 2026-12-11，数字与上面不同；本页采用 ADR 0045 的数字。</p>
+    <p class="cap">原始核查记录与三张反馈工单在 <code>.scratch/feedback/261212-review-usage-after-7-0-0/</code>：工单 01 判断行缺写与失真、后端默认被跳过、第 3 层覆盖缺口；工单 02 中文分组计数；工单 03 <code>--since</code> 预过滤。核查记录的索引另列一项「排查类请求在没有修改指示时直接改了源码或配置」，另案跟踪。核查记录本身统计到 2026-12-11，数字与上面不同；本页采用 ADR 0045 的数字。</p>
   </div>
 </section>
 
@@ -1379,7 +1379,7 @@ Route: role=worker tier=crux dial=opus-5-5[medium] basis=key-difficulty ref=三�
 
 <section class="sec" id="c-adr">
   <h2><span class="no">20</span>决策与工单</h2>
-  <p class="lede">ADR 0045 定下本版的全部变化；五份旧 ADR 的状态行加了回指。工单目录是 <code>.scratch/swimlane-7-1/issues/</code>。括号里是 ADR 0045 的决策编号。</p>
+  <p class="lede">ADR 0045 定下本版的全部变化；五份旧 ADR 的状态行加了回指。工单目录是 <code>.scratch/feature/261212-add-swimlane-workflow-7-1-0/issues/</code>。括号里是 ADR 0045 的决策编号。</p>
   <div class="grid g3">
     <div class="panel">
       <h3><span class="chip c-acc">流程</span> 泳道与拍板</h3>
@@ -1611,7 +1611,7 @@ Route: role=worker tier=crux dial=opus-5-5[medium] basis=key-difficulty ref=三�
 </section>
 
 <footer>
-  依据：<code>plugin/</code> 下的运行时文档、钩子与脚本；<code>scripts/audit-telemetry.py</code>；<code>tests/</code>；ADR 0045 及 ADR 0038、0039、0041、0042、0044 的状态行；<code>.scratch/swimlane-7-1/issues/</code> 的工单 01–07；<code>.scratch/post-7-0-0-feedback/</code> 的核查记录与反馈工单（只取摘要）；<code>git diff 1e088e4</code> 与未跟踪文件。字符数用 Python 按解码后的字符计。行号按 2026-12-12 的工作树。
+  依据：<code>plugin/</code> 下的运行时文档、钩子与脚本；<code>scripts/audit-telemetry.py</code>；<code>tests/</code>；ADR 0045 及 ADR 0038、0039、0041、0042、0044 的状态行；<code>.scratch/feature/261212-add-swimlane-workflow-7-1-0/issues/</code> 的工单 01–07；<code>.scratch/feedback/261212-review-usage-after-7-0-0/</code> 的核查记录与反馈工单（只取摘要）；<code>git diff 1e088e4</code> 与未跟踪文件。字符数用 Python 按解码后的字符计。行号按 2026-12-12 的工作树。
 </footer>
 
 </main>

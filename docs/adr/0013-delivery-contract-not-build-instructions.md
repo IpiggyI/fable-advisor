@@ -111,4 +111,4 @@
 - 与上游 v5.0.0 方向相反（上游钉死 Fable 5.1 当架构师、强制终审、六段 spec）；按 [ADR 0001](./0001-upstream-sync-fork.md) 纪律记为有意分叉。`docs/upstream-sync/2026-09-05-digest.md` 的两项吸收（空 diff 不得 complete、退出机器级编排默认）随本批落地，后者扩展为 `lane-preamble.md`。
 - 决策链见本会话 grilling Q1–Q26；用户在 GPT 讨论中的两条关键裁定：没有「组长自己出的方案」（方案来自上游任务件）；小任务例外破坏角色独立性，不设。
 - 术语已入 `CONTEXT.md`：架构师层（重写）、交付契约（spec）、契约缺口、未规定的实现选择、返工票、交付物、协调件、同模派发。
-- 2026-09-29 追记：决策 4 的路径映射已写进本仓 `AGENTS.md` 的 "Delegation boundary by artifact class" 一节，包括同模派发的触发类别：`plugin/skills/**`（`routing-profile.md` 除外，它记录用户声明的取值）与 `plugin/agents/**`。插件的 `SKILL.md` 只写机制，并指向所在仓库的 `AGENTS.md`。来源：`.scratch/doc-healthcheck-6-0/review.md` 的 P08、R09。
+- 2026-09-29 追记：决策 4 的路径映射已写进本仓 `AGENTS.md` 的 "Delegation boundary by artifact class" 一节，包括同模派发的触发类别：`plugin/skills/**`（`routing-profile.md` 除外，它记录用户声明的取值）与 `plugin/agents/**`。插件的 `SKILL.md` 只写机制，并指向所在仓库的 `AGENTS.md`。来源：`.scratch/audit/260929-check-repo-docs-before-6-0-0/review.md` 的 P08、R09。

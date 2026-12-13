@@ -580,13 +580,13 @@ node "&lt;plugin-root&gt;/scripts/run-grok.mjs" --spec .fable-advisor/pending/&l
 <div class="part-heading"><span>02</span><h2>相对上一版的变化</h2></div>
 <section class="manual-section changes" id="section-14" aria-labelledby="heading-14">
   <h2 id="heading-14"><span class="section-number">14</span>检查范围、批次检查与完整输出（ADR 0029）</h2>
-  <p>6.0.0 的最后一个已推送提交是 <code class="mono">7c458e4</code>（2026-09-29）。本节的改动来自两次编排会话里的重复检查：cc-usage 的一次会话跑了 96 次检查，约 4.7 小时；rustpad 的一次会话跑了 138 次。调查结论是多方成因叠加：插件让契约默认带全量回归，返工票带整份列表，2,000 字符的输出尾部迫使主代理为查看失败而重跑；项目记忆要求验证命令一律写全量测试；codex 车道经宿主全局规则在车道内另做验收。证据、计数口径与各方成因在 <code class="mono">.scratch/verification-defaults/problem-report.md</code>。</p>
+  <p>6.0.0 的最后一个已推送提交是 <code class="mono">7c458e4</code>（2026-09-29）。本节的改动来自两次编排会话里的重复检查：cc-usage 的一次会话跑了 96 次检查，约 4.7 小时；rustpad 的一次会话跑了 138 次。调查结论是多方成因叠加：插件让契约默认带全量回归，返工票带整份列表，2,000 字符的输出尾部迫使主代理为查看失败而重跑；项目记忆要求验证命令一律写全量测试；codex 车道经宿主全局规则在车道内另做验收。证据、计数口径与各方成因在 <code class="mono">.scratch/fix/261002-stop-duplicate-verification/problem-report.md</code>。</p>
 
   <h3>契约第 5 部只放本契约范围内的检查</h3>
   <div class="card">
     <p><strong>改了什么</strong>worker 契约的 Verification 只放范围限于本契约改动及其调用方的检查：至少一条在 Objective 点名的行为未达成时会失败，永不延后；先用能做到这一点的最便宜检查（现有测试，文本类改动用 grep），之后才写新的测试代码。批次检查不进契约，票据列出的也不进。存在上游任务件时，契约内联「本契约自己的检查」，不再内联「验证命令」。</p>
     <p><strong>为什么</strong>「判定本契约的检查」与「内联验证命令」两条，让票据或记忆里的全量命令原样进入每份契约。cc-usage 的 7 份 CLI 契约都带全量测试，runner 因此跑了 7 次全量测试。</p>
-    <p><strong>依据</strong>ADR 0029 决策 1，修订 ADR 0020 决策 2；任务件 <code class="mono">.scratch/verification-defaults/spec.md</code>。</p>
+    <p><strong>依据</strong>ADR 0029 决策 1，修订 ADR 0020 决策 2；任务件 <code class="mono">.scratch/fix/261002-stop-duplicate-verification/spec.md</code>。</p>
   </div>
 
   <h3>昂贵的宽检查归批次，并有预算</h3>

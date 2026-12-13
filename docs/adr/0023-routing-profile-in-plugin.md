@@ -3,13 +3,13 @@
 - **Status**: accepted（2026-09-28 椰椰要求内置并确认四项实施决定；实施决定经 `gpt-6-astra` medium advisor 裁决；2026-09-29 椰椰要求安装器不再处理旧版游离文件，决策 3、6 相应修订，同经 advisor 裁决；2026-10-18 决策 2 的"首次分配前读取"由 [ADR 0033](./0033-host-classes-and-runners-split.md) 决策 6 限定为 Claude Code 与 Cursor）
 - **Date**: 2026-09-28
 - **影响范围**: `docs/agents/fable-advisor-routing.md` 移到 `plugin/skills/orchestration/routing-profile.md`，中文译本移到 `docs/zh/skills/orchestration/routing-profile.md`；`plugin/skills/orchestration/SKILL.md` "User routing profile" 段与中文孪生；`scripts/install-user-level.py`、`tests/test_install_user_level.py`、`tests/test_user_level_archive.py`；`README.md`；`plugin/.claude-plugin/plugin.json` 与 `.claude-plugin/marketplace.json` 的描述；`docs/manuals/6.0.0.html`；`AGENTS.md`、`CONTEXT.md`。并入未发布的 6.0.0，不另开版本号。
-- **关联**: 取代 [ADR 0017](./0017-routing-profile-edit-source.md) 决策 1、2、4、5；取代 [ADR 0015](./0015-global-orchestration-entry.md) 决策 1 中"填充表在调用方指定的档案、插件不持有"的部分；取代 [ADR 0006](./0006-pareto-lane-routing-inhouse-promotion.md) 决策 2 中"持久判断写用户级规则文件"的部分；撤销 [ADR 0018](./0018-post-5-1-tuning.md) 决策 5 中安装器的退役清单。任务件 `.scratch/tiers-and-routing-6-0/issues/06-routing-profile-in-plugin.md`。codex-advisor 早已如此（该仓 ADR 0004）。
+- **关联**: 取代 [ADR 0017](./0017-routing-profile-edit-source.md) 决策 1、2、4、5；取代 [ADR 0015](./0015-global-orchestration-entry.md) 决策 1 中"填充表在调用方指定的档案、插件不持有"的部分；取代 [ADR 0006](./0006-pareto-lane-routing-inhouse-promotion.md) 决策 2 中"持久判断写用户级规则文件"的部分；撤销 [ADR 0018](./0018-post-5-1-tuning.md) 决策 5 中安装器的退役清单。任务件 `.scratch/feature/260927-introduce-tiers-and-routing-6-0-0/issues/06-routing-profile-in-plugin.md`。codex-advisor 早已如此（该仓 ADR 0004）。
 
 ## 背景
 
 6.0.0 之前，填充表是用户级档案：编辑源在 `docs/agents/`，伴生安装器把它复制到两侧 `~/.claude/docs/fable-advisor-routing.md`，技能只读"调用方指令点名"的档案，用户的全局提示词负责点名。一张表因此有编辑源、两份活体、一份 prompts 仓库快照和一行全局指令五个落点。2026-09-28 核对时两侧活体仍是旧表（安装器 `--check` 退出 1），就是这种维护压力的实例。
 
-椰椰要求"模型路由表不再游离在外而是内置到插件中，减少维护压力"。这一条在交接到本仓时丢失：`.scratch/tiers-and-routing-6-0/fable-advisor-tier-and-consult-handoff-2026-09.md:107` 把"不随插件发布（ADR 0017）"写成既定事实，6.0.0 的 spec 没有收录，ADR 0021 沿用了 ADR 0017。
+椰椰要求"模型路由表不再游离在外而是内置到插件中，减少维护压力"。这一条在交接到本仓时丢失：`.scratch/feature/260927-introduce-tiers-and-routing-6-0-0/fable-advisor-tier-and-consult-handoff-2026-09.md:107` 把"不随插件发布（ADR 0017）"写成既定事实，6.0.0 的 spec 没有收录，ADR 0021 沿用了 ADR 0017。
 
 ## 决策
 

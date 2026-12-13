@@ -1,6 +1,6 @@
 # 0043 — 「姿态」与「架构师」退役；意图能写成代码的不写散文；回执加 `reason` 与 `next_action`；runner 检查续用窗口
 
-- **Status**: accepted（2026-12-06 椰椰确认 `.scratch/posture-review-6-x/review.md` 第九节；未发布，并入 7.0.0；决策 10 的上限定法与数值、「未采纳」第 2 条已被 [ADR 0044](./0044-code-over-prose-round-two.md) 修订）
+- **Status**: accepted（2026-12-06 椰椰确认 `.scratch/audit/261205-review-6-x-postures/review.md` 第九节；未发布，并入 7.0.0；决策 10 的上限定法与数值、「未采纳」第 2 条已被 [ADR 0044](./0044-code-over-prose-round-two.md) 修订）
 - **Date**: 2026-12-06
 - **影响范围**:
   - 运行时 md：`plugin/skills/orchestration/` 下 `SKILL.md`、`delegation-card.md`、`runners.md`、`lanes-claude-code.md`、`lanes-other-hosts.md`、`handoff-lane.md`、`lane-preamble.md`、`lane-preamble-report.md`；`plugin/agents/*.md`；以上的 `docs/zh/` 孪生。
@@ -8,7 +8,7 @@
   - 清单与说明：`plugin/.claude-plugin/plugin.json`、`.claude-plugin/marketplace.json`、`README.md`。
   - 测试：`tests/test_runner_contract.py`、`tests/test_route_gate.py`、`tests/test_receipt_gate.py`、`tests/test_routing_profile_parity.py`、`tests/test_batch_scheduler.py`，新增 `tests/test_context_budget.py`。
   - 协调件：`CONTEXT.md`、`AGENTS.md`、`docs/agents/issue-tracker.md`。
-- **关联**: 修订 [ADR 0038](./0038-per-unit-delegation-judgment.md) 决策 7 的用语（行为不变）；修订 [ADR 0014](./0014-role-pool-posture.md) 留下的「姿态」「架构师」两个词；修订 [ADR 0030](./0030-global-plan-route-gate-reuse-window.md) 决策 9（恢复按文件的字符上限，只覆盖主会话加载路径上的文件）；接续 [ADR 0039](./0039-review-severity-and-mechanical-checks.md) 决策 5（机械检查守住的规则从散文删掉）；按 [ADR 0040](./0040-prose-delegation-by-on-disk-reference.md) 分工；补记 [ADR 0042](./0042-drop-grok-cursor-prune-codex-window.md) 遗留的 `readonly: true`。任务件：[工单 10](../../.scratch/posture-review-6-x/issues/10-posture-retirement-and-text-diet.md)。
+- **关联**: 修订 [ADR 0038](./0038-per-unit-delegation-judgment.md) 决策 7 的用语（行为不变）；修订 [ADR 0014](./0014-role-pool-posture.md) 留下的「姿态」「架构师」两个词；修订 [ADR 0030](./0030-global-plan-route-gate-reuse-window.md) 决策 9（恢复按文件的字符上限，只覆盖主会话加载路径上的文件）；接续 [ADR 0039](./0039-review-severity-and-mechanical-checks.md) 决策 5（机械检查守住的规则从散文删掉）；按 [ADR 0040](./0040-prose-delegation-by-on-disk-reference.md) 分工；补记 [ADR 0042](./0042-drop-grok-cursor-prune-codex-window.md) 遗留的 `readonly: true`。任务件：[工单 10](../../.scratch/audit/261205-review-6-x-postures/issues/10-posture-retirement-and-text-diet.md)。
 
 ## 背景
 

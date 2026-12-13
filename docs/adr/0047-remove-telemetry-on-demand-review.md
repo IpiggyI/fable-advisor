@@ -8,7 +8,7 @@
   - 保留期：`session-start.py` 的 `RETENTION_SECONDS` 由 7 天改为 30 天；`tests/test_session_start.py` 随之调整。
   - 测试：`tests/test_edit_gate.py`、`test_agy_runner.py`、`test_batch_scheduler.py`、`test_dispatch.py` 中的台账断言与 `telemetry.mjs` 复制。
   - 说明：`README.md`、`plugin/skills/orchestration/runners.md` 及孪生；协调件 `AGENTS.md`、`CONTEXT.md`。
-- **关联**: 取代 [ADR 0041](./0041-telemetry-and-audit.md)；删去 [ADR 0045](./0045-swimlane-workflow-agy-lane-and-edit-gate.md) 决策 6、9 中的台账部分；修订 [ADR 0042](./0042-drop-grok-cursor-prune-codex-window.md) 决策 5 的保留期。[ADR 0038](./0038-per-unit-delegation-judgment.md) 复盘条件 1–8、[ADR 0039](./0039-review-severity-and-mechanical-checks.md) 复盘条件 1–4 与 ADR 0045 复盘条件 8 改为当场复盘时从原始数据判断（决策 4）。任务件：[工单 07](../../.scratch/simplify-7-2/issues/07-remove-telemetry.md)。
+- **关联**: 取代 [ADR 0041](./0041-telemetry-and-audit.md)；删去 [ADR 0045](./0045-swimlane-workflow-agy-lane-and-edit-gate.md) 决策 6、9 中的台账部分；修订 [ADR 0042](./0042-drop-grok-cursor-prune-codex-window.md) 决策 5 的保留期。[ADR 0038](./0038-per-unit-delegation-judgment.md) 复盘条件 1–8、[ADR 0039](./0039-review-severity-and-mechanical-checks.md) 复盘条件 1–4 与 ADR 0045 复盘条件 8 改为当场复盘时从原始数据判断（决策 4）。任务件：[工单 07](../../.scratch/refactor/261212-simplify-for-7-2-0/issues/07-remove-telemetry.md)。
 
 ## 背景
 

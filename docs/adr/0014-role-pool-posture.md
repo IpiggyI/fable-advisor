@@ -3,7 +3,7 @@
 - **Status**: accepted（2026-09-11 用户确认 Q1–Q22 共识并批准工单拆分；决策 2 第六项已被 [ADR 0015](./0015-global-orchestration-entry.md) 决策 3 退役；决策 3 的档位名已被 [ADR 0021](./0021-tiers-mainstay-crux-rescue.md) 决策 1 取代；决策 5 已被 [ADR 0015](./0015-global-orchestration-entry.md) 决策 1 与 [ADR 0021](./0021-tiers-mainstay-crux-rescue.md) 决策 3 修订；决策 6 已被 [ADR 0018](./0018-post-5-1-tuning.md) 决策 6、7 修订；决策 10 已被 [ADR 0015](./0015-global-orchestration-entry.md) 决策 7 与 [ADR 0016](./0016-effort-per-agent-file-role-pool.md) 决策 1、3 取代；决策 11 已被 [ADR 0018](./0018-post-5-1-tuning.md) 决策 1、4 修订；决策 12 已被 [ADR 0016](./0016-effort-per-agent-file-role-pool.md) 决策 8 修订；决策 1 的选择器已被 [ADR 0038](./0038-per-unit-delegation-judgment.md) 决策 1、7 取代：任务件一步退役，姿态只剩声明；决策 2 已被 ADR 0038 决策 10 加排除项、决策 20 允许以宿主自带的 advisor 工具完成决策咨询；决策 7 第三句已被 ADR 0038 决策 8 修订；「姿态」「编排姿态」「实现姿态」「架构师」四个词已被 [ADR 0043](./0043-posture-retirement-and-code-over-prose.md) 决策 2 退役；决策 4 的 grok lane、决策 11 的 grok spec 与决策 12 的 Cursor 已随 [ADR 0042](./0042-drop-grok-cursor-prune-codex-window.md) 决策 1、2 移除；决策 11 的报告模式已被 ADR 0043 决策 8 收紧为只收 advisor）
 - **Date**: 2026-09-11
 - **影响范围**: `plugin/skills/orchestration/`（五个英文 md）、`plugin/agents/`（`implementer.md` → `worker.md`，`fable-advisor.md` 改写）、`plugin/scripts/run-grok.mjs`（`effort`）、两条 runner（`mode: "report"`）、`tests/test_runner_contract.py`、`cursor-hooks/**` 与 `tests/test_lane_family_gate.py`、`README.md`、`docs/zh/**`、根目录 `CONTEXT.md`（已改写）、`AGENTS.md`；版本 5.0.0；用户私有规则（仓外）
-- **关联**: [ADR 0005](./0005-model-routing-and-receipt-gate.md)（架构师层按系列判定——本次退役）、[ADR 0006](./0006-pareto-lane-routing-inhouse-promotion.md)（两段式路由与 profile 分层——本次保留机制、改索引对象）、[ADR 0011](./0011-cursor-lane-family-gate-user-level.md)（家族门——本次放宽为只查显式 pin）、[ADR 0012](./0012-orchestration-skill-progressive-disclosure.md)（词数预算与分支文件——本次沿用）、[ADR 0013](./0013-delivery-contract-not-build-instructions.md)（产物类别边界与前言单源——本次边界改随姿态、前言瘦身）；讨论记录 `docs/issues/chatgpt_模型编排模式比较_6aa2cfb9.md`（本地，不入库）；spec 与工单 `.scratch/role-pool-posture/`
+- **关联**: [ADR 0005](./0005-model-routing-and-receipt-gate.md)（架构师层按系列判定——本次退役）、[ADR 0006](./0006-pareto-lane-routing-inhouse-promotion.md)（两段式路由与 profile 分层——本次保留机制、改索引对象）、[ADR 0011](./0011-cursor-lane-family-gate-user-level.md)（家族门——本次放宽为只查显式 pin）、[ADR 0012](./0012-orchestration-skill-progressive-disclosure.md)（词数预算与分支文件——本次沿用）、[ADR 0013](./0013-delivery-contract-not-build-instructions.md)（产物类别边界与前言单源——本次边界改随姿态、前言瘦身）；讨论记录 `docs/issues/chatgpt_模型编排模式比较_6aa2cfb9.md`（本地，不入库）；spec 与工单 `.scratch/refactor/260911-split-roles-from-model-identity/`
 
 ## 背景
 
@@ -115,7 +115,7 @@
 
 ## 实施代价
 
-见 `.scratch/role-pool-posture/spec.md` 与 `issues/01`–`09`。分派：runner（01、02）走 codex lane（Cursor 下经 Shell 跑 runner，隔离 worktree），advisor 验收形状做 Tier 3；准则散文（03、04）同模派发；Cursor 门（06）、中文镜像（05）、README（07）走 grok lane；ADR / `AGENTS.md` / 用户规则文本（08）与发布（09）架构师亲做。
+见 `.scratch/refactor/260911-split-roles-from-model-identity/spec.md` 与 `issues/01`–`09`。分派：runner（01、02）走 codex lane（Cursor 下经 Shell 跑 runner，隔离 worktree），advisor 验收形状做 Tier 3；准则散文（03、04）同模派发；Cursor 门（06）、中文镜像（05）、README（07）走 grok lane；ADR / `AGENTS.md` / 用户规则文本（08）与发布（09）架构师亲做。
 
 ## 复盘条件
 

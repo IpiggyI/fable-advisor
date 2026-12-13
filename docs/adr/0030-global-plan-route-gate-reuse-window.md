@@ -14,7 +14,7 @@
   - `docs/zh/` 下五份孪生、`README.md`、`docs/manuals/6.2.0.html`、两个版本字段。
   - 协调件：`CONTEXT.md`、`docs/agents/issue-tracker.md`、`docs/agents/plugin-release.md`，以及 ADR 0009、0021、0022、0024、0029 的状态行。
   - 插件之外：cc-usage 的四条项目记忆（椰椰授权）。
-  - 任务件 `.scratch/trial-6-1-0-feedback/spec.md`，问题报告 `.scratch/trial-6-1-0-feedback/problem-report.md`。
+  - 任务件 `.scratch/feedback/261004-fix-6-1-0-trial-issues/spec.md`，问题报告 `.scratch/feedback/261004-fix-6-1-0-trial-issues/problem-report.md`。
 - **关联**:
   - 修订 [ADR 0021](./0021-tiers-mainstay-crux-rescue.md) 决策 1（档位划分）与决策 10（grok 跟随 CLI 默认型号），连同 [ADR 0009](./0009-grok-lane-dewrapper-runner.md) 的同一做法；推翻 ADR 0021「未采纳」中的「为观察档位使用增加标记、日志或统计」。
   - 取代 ADR 0021 决策 11、[ADR 0022](./0022-orchestration-load-on-events.md) 决策 5、[ADR 0029](./0029-scoped-contract-checks-and-batch-defaults.md) 决策 8 的 `SKILL.md` 词数上限，以及 [ADR 0024](./0024-orchestration-files-by-lane-and-word-budgets.md) 决策 4 的词数预算。

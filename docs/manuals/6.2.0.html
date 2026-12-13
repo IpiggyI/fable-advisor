@@ -634,7 +634,7 @@ node "&lt;plugin-root&gt;/scripts/run-grok.mjs" --spec .fable-advisor/pending/&l
     <tr><td>会话型号的读取</td><td>会话型号取会话记录里最后一条带真实型号的助手记录（<code class="mono">&lt;synthetic&gt;</code> 记录被跳过），而 hook 运行时本条回复还没写进记录。所以会话第一条回复里的同模派发被拒；用 <code class="mono">/model</code> 换型号后的第一条回复里，hook 看到的仍是旧型号；会话型号读不到时，别名解析跳过家族这一步。</td><td>同模派发放到会话的第一条回复之后；换型号后的第一条回复里不做同模派发。</td></tr>
     <tr><td>runner 的校验宽于单个宿主</td><td>runner 按 Claude Code 表与 Cursor 表的并集校验。在 Claude Code 里，runner 也接受只出现在 Cursor 表里的拨盘。</td><td>按所在宿主的表选拨盘。</td></tr>
     <tr><td>强制型号变量</td><td><code class="mono">CLAUDE_CODE_SUBAGENT_MODEL_FORCE</code> 为真、<code class="mono">CLAUDE_CODE_SUBAGENT_MODEL</code> 未设时，子代理继承会话型号。这一条取自 Claude Code 2.1.287 的代码，没有样本。</td><td>用到这个组合时读子代理记录确认型号。</td></tr>
-    <tr><td>宿主版本</td><td>hook 的输入、<code class="mono">SendMessage</code> 的字段和子代理记录的格式会随 Claude Code 版本变化。hook 的输入格式在 2.1.287 上用探针核实过。hook 遇到不认识的输入时拒绝。</td><td>Claude Code 升级后 hook 拒绝合法输入时，先重跑任务件 <code class="mono">.scratch/trial-6-1-0-feedback/spec.md</code> 记载的探针（样本在 <code class="mono">.scratch/trial-6-1-0-feedback/evidence/phase0/</code>）。</td></tr>
+    <tr><td>宿主版本</td><td>hook 的输入、<code class="mono">SendMessage</code> 的字段和子代理记录的格式会随 Claude Code 版本变化。hook 的输入格式在 2.1.287 上用探针核实过。hook 遇到不认识的输入时拒绝。</td><td>Claude Code 升级后 hook 拒绝合法输入时，先重跑任务件 <code class="mono">.scratch/feedback/261004-fix-6-1-0-trial-issues/spec.md</code> 记载的探针（样本在 <code class="mono">.scratch/feedback/261004-fix-6-1-0-trial-issues/evidence/phase0/</code>）。</td></tr>
     <tr><td>已安装插件上的 route gate</td><td>route gate 的端到端检查用 <code class="mono">claude -p</code> 加 <code class="mono">--plugin-dir</code> 做过，没有在已安装的 6.2.0 上做。</td><td>更新并重启后，在新会话里派一次不带路由行的 <code class="mono">fable-advisor:explorer-h</code>，确认被拒。</td></tr>
     <tr><td>续用窗口</td><td>续用窗口没有机械校验。窗口取值是椰椰声明的续用政策，不是实测的缓存寿命。</td><td>按 ADR 0030 复盘条件统计超出窗口的续用。</td></tr>
   </table></div>
@@ -741,13 +741,13 @@ node "&lt;plugin-root&gt;/scripts/run-grok.mjs" --spec .fable-advisor/pending/&l
 <div class="part-heading"><span>02</span><h2>相对上一版的变化</h2></div>
 <section class="manual-section changes" id="section-16" aria-labelledby="heading-16">
   <h2 id="heading-16"><span class="section-number">16</span>全局规划、按结果验收与宽检查（ADR 0030 决策 1 至 3）</h2>
-  <p>椰椰 2026-10-03 报告了 6.1.0 试用中的三个问题，证据来自 cc-usage 的一次会话（2026-10-02 至 10-03，加载 6.1.0）。本节与后两节逐个说明。第一个问题是逐票验证：前端 5 张票逐张派发、逐张验收、逐张提交，下一张等上一张提交后才派；01 与 02 改同一张表，03 与 04 改同一张图表，都没有并成一份契约，而合票规则当时已写在 <code class="mono">SKILL.md</code> 里；会话至少跑了 141 次检查，其中定向检查至少 104 次；主代理把「每票验收后提交」作为推荐项提给椰椰，没有给出按契约提交的选项。椰椰 2026-10-04 的说明把重点放在主代理的全局意识上。证据与诊断在 <code class="mono">.scratch/trial-6-1-0-feedback/problem-report.md</code>。</p>
+  <p>椰椰 2026-10-03 报告了 6.1.0 试用中的三个问题，证据来自 cc-usage 的一次会话（2026-10-02 至 10-03，加载 6.1.0）。本节与后两节逐个说明。第一个问题是逐票验证：前端 5 张票逐张派发、逐张验收、逐张提交，下一张等上一张提交后才派；01 与 02 改同一张表，03 与 04 改同一张图表，都没有并成一份契约，而合票规则当时已写在 <code class="mono">SKILL.md</code> 里；会话至少跑了 141 次检查，其中定向检查至少 104 次；主代理把「每票验收后提交」作为推荐项提给椰椰，没有给出按契约提交的选项。椰椰 2026-10-04 的说明把重点放在主代理的全局意识上。证据与诊断在 <code class="mono">.scratch/feedback/261004-fix-6-1-0-trial-issues/problem-report.md</code>。</p>
 
   <h3>派发前做全局规划，只等真实的依赖</h3>
   <div class="card">
     <p><strong>改了什么</strong>任务有两张以上的票时，主代理在第一次派发前把依赖、契约、隔离、宽检查四项写进任务件。没有全局的阶段屏障：一份契约在它需要的契约验收通过、判定检查就绪后就派发，只有它需要的结果只能由某项宽检查证明时才等这项宽检查。提交仍按授权和回滚边界拆，与验收分开；向椰椰问提交粒度时给出按契约提交的选项。同时进行的契约若共用工作目录，各用独立的工作目录，只换分支名而共用一个工作目录不算隔离；Cursor 的普通 <code class="mono">Task</code> 共用工作区，并发契约改用 <code class="mono">best-of-n-runner</code> 或依次执行。</p>
     <p><strong>为什么</strong>椰椰 2026-10-04 的说明要点：关键在主代理要有全局意识；没有依赖关系的票尽量并发，可以用规定修改范围、切分支等方式来限制；测试是某个环节要结束了验收完好进行下一个环节。</p>
-    <p><strong>依据</strong>ADR 0030 决策 1；任务件 <code class="mono">.scratch/trial-6-1-0-feedback/spec.md</code> D1 第 1、2 条。Cursor 的隔离是 ADR 0030「决策门核对」第 6 项里主代理补定的。</p>
+    <p><strong>依据</strong>ADR 0030 决策 1；任务件 <code class="mono">.scratch/feedback/261004-fix-6-1-0-trial-issues/spec.md</code> D1 第 1、2 条。Cursor 的隔离是 ADR 0030「决策门核对」第 6 项里主代理补定的。</p>
   </div>
 
   <h3>按结果验收，不只看测试</h3>
@@ -815,7 +815,7 @@ node "&lt;plugin-root&gt;/scripts/run-grok.mjs" --spec .fable-advisor/pending/&l
   <div class="card">
     <p><strong>改了什么</strong>读会话型号或子代理的实际配置时，route gate 取最后一条带真实型号的助手记录，跳过 <code class="mono">message.model</code> 为 <code class="mono">&lt;synthetic&gt;</code> 的记录；全是 synthetic 记录时按没有助手记录处理。</p>
     <p><strong>为什么</strong>宿主在 API 报错等情况下写入 <code class="mono">&lt;synthetic&gt;</code> 记录，这类记录的 <code class="mono">message.model</code> 不是真实型号。</p>
-    <p><strong>依据</strong>ADR 0030「已知能力上限」。契约 04 的修正契约（<code class="mono">&lt;synthetic&gt;</code> 记录、拒绝理由列出合法拨盘）记在 <code class="mono">.scratch/trial-6-1-0-feedback/handoff-2026-10-04.md</code> 与 <code class="mono">evidence/04/acceptance.md</code>；任务件 D2 没有单列这一条。</p>
+    <p><strong>依据</strong>ADR 0030「已知能力上限」。契约 04 的修正契约（<code class="mono">&lt;synthetic&gt;</code> 记录、拒绝理由列出合法拨盘）记在 <code class="mono">.scratch/feedback/261004-fix-6-1-0-trial-issues/handoff-2026-10-04.md</code> 与 <code class="mono">evidence/04/acceptance.md</code>；任务件 D2 没有单列这一条。</p>
   </div>
 
   <h3>hook 拒绝任何 name 键</h3>
@@ -932,7 +932,7 @@ node "&lt;plugin-root&gt;/scripts/run-grok.mjs" --spec .fable-advisor/pending/&l
 </main>
 <footer>
   <div class="footer-title"><span>fable-advisor · 6.2.0 版本说明书</span><a href="#overview">回到顶部 ↑</a></div>
-  真源：<code class="mono">plugin/skills/orchestration/</code>、<code class="mono">plugin/scripts/run-*.mjs</code>、<code class="mono">plugin/scripts/routing-profile.mjs</code>、<code class="mono">plugin/agents/</code>、<code class="mono">plugin/hooks/</code>、<code class="mono">scripts/install-user-level.py</code>、<code class="mono">cursor-hooks/</code>、<code class="mono">tests/</code>、<code class="mono">docs/adr/0019-report-mode-skips-git-status-failed.md</code>、<code class="mono">docs/adr/0020-one-executor-per-check-list.md</code>、<code class="mono">docs/adr/0021-tiers-mainstay-crux-rescue.md</code>、<code class="mono">docs/adr/0022-orchestration-load-on-events.md</code>、<code class="mono">docs/adr/0023-routing-profile-in-plugin.md</code>、<code class="mono">docs/adr/0026-sol-6-1-advisor-row-and-segments.md</code>、<code class="mono">docs/adr/0027-runner-running-marker-and-background-wait.md</code>、<code class="mono">docs/adr/0028-mid-run-correction.md</code>、<code class="mono">docs/adr/0029-scoped-contract-checks-and-batch-defaults.md</code>、<code class="mono">docs/adr/0030-global-plan-route-gate-reuse-window.md</code>、<code class="mono">.scratch/trial-6-1-0-feedback/spec.md</code>、<code class="mono">.scratch/trial-6-1-0-feedback/problem-report.md</code>、<code class="mono">CONTEXT.md</code>。填充表取值以插件内的 <code class="mono">routing-profile.md</code> 为准，本页不将其当作插件机制。
+  真源：<code class="mono">plugin/skills/orchestration/</code>、<code class="mono">plugin/scripts/run-*.mjs</code>、<code class="mono">plugin/scripts/routing-profile.mjs</code>、<code class="mono">plugin/agents/</code>、<code class="mono">plugin/hooks/</code>、<code class="mono">scripts/install-user-level.py</code>、<code class="mono">cursor-hooks/</code>、<code class="mono">tests/</code>、<code class="mono">docs/adr/0019-report-mode-skips-git-status-failed.md</code>、<code class="mono">docs/adr/0020-one-executor-per-check-list.md</code>、<code class="mono">docs/adr/0021-tiers-mainstay-crux-rescue.md</code>、<code class="mono">docs/adr/0022-orchestration-load-on-events.md</code>、<code class="mono">docs/adr/0023-routing-profile-in-plugin.md</code>、<code class="mono">docs/adr/0026-sol-6-1-advisor-row-and-segments.md</code>、<code class="mono">docs/adr/0027-runner-running-marker-and-background-wait.md</code>、<code class="mono">docs/adr/0028-mid-run-correction.md</code>、<code class="mono">docs/adr/0029-scoped-contract-checks-and-batch-defaults.md</code>、<code class="mono">docs/adr/0030-global-plan-route-gate-reuse-window.md</code>、<code class="mono">.scratch/feedback/261004-fix-6-1-0-trial-issues/spec.md</code>、<code class="mono">.scratch/feedback/261004-fix-6-1-0-trial-issues/problem-report.md</code>、<code class="mono">CONTEXT.md</code>。填充表取值以插件内的 <code class="mono">routing-profile.md</code> 为准，本页不将其当作插件机制。
 </footer>
 </div>
 <script>
