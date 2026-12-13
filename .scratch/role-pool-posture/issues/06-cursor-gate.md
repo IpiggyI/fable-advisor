@@ -4,7 +4,7 @@
 
 **Blocked by:** None（可立即开始）
 
-**Status:** ready-for-agent
+Status: resolved
 
 上游：`.scratch/role-pool-posture/spec.md` "Cursor" 节；`docs/agents/cursor-lane-gate.md`；[ADR 0011](../../../docs/adr/0011-cursor-lane-family-gate-user-level.md)（门的存在理由：防静默继承）。范围：`cursor-hooks/**`、`tests/test_lane_family_gate.py`；`docs/agents/cursor-lane-gate.md` 若有家族措辞一并改。
 
@@ -21,3 +21,4 @@
 **范围外改动披露**：车道为让 ADR 0011 的漂移用例（live 副本 == 仓内正典）保持绿，把新版门脚本与 pin 规则同步拷到了 WSL 与 Windows 的 live 路径（`~/.cursor/hooks/`、`~/.cursor/rules/`、`/mnt/c/Users/Shy/.cursor/...`）。不在契约 Files 内，属外部变更；先保留，待用户裁定是否回滚。
 
 另：门脚本原有 2026-08-31 的补丁（fable-advisor 只许 inherit、钉 Fable slug 反而拒绝，理由 Fable 5 额度）被本票按 ADR 0014 决策八反转为"必须显式非 inherit"。若额度理由仍成立需另议。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

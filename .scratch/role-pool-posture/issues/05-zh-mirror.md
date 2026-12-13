@@ -4,7 +4,7 @@
 
 **Blocked by:** 03、04
 
-**Status:** ready-for-agent
+Status: resolved
 
 上游：`AGENTS.md` "Chinese mirror of runtime docs"；`docs/agents/plugin-release.md` §1b。范围：`docs/zh/**`。
 
@@ -17,3 +17,4 @@
 ## Comments
 
 2026-09-12 — 已实现（grok lane，cursor-grok-4.6-xhigh）。七个孪生按今日英文全文重译，`worker.md` 孪生新增、`implementer.md` 孪生删除；`python3 tests/test_zh_mirror.py` 7/7；标题数逐文件对齐；旧术语 grep 为零。架构师抽读 zh 前言全文与 `SKILL.md` 姿态节，术语与 `CONTEXT.md` 一致。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

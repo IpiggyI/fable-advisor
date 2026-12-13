@@ -1,6 +1,6 @@
 # 7.0.0 开发产出评审验收记录
 
-Status: ready-for-human
+Status: resolved
 
 - 评审日期：`2026-12-06`
 - 评审范围：`76e64b5..ca1ff32`（本地 `main` 的 `HEAD`）
@@ -584,3 +584,6 @@ Status: ready-for-human
 - **测试与结构校验**：WSL 下全部 15 个 `tests/test_*.py` 退出码均为 `0`（含 [test_context_budget.py](../../tests/test_context_budget.py) `5/5`、[test_zh_mirror.py](../../tests/test_zh_mirror.py) `21/21`、[test_shipped_wording.py](../../tests/test_shipped_wording.py) `59/59`、[test_route_gate.py](../../tests/test_route_gate.py) `48/48` 及单独串行运行的 [test_runner_contract.py](../../tests/test_runner_contract.py) `27/27`）；[7.0.0.html](../../docs/manuals/7.0.0.html) 通过 `html.parser` 严格标签闭合解析，23 个唯一标识、29 处内部锚点及 13 张流程图连线端点全部有效，除 SVG 命名空间外零外部链接，第一部分零退役词，第 20 节相对于 `76e64b5` 不含 `.scratch/` 的变更文件数仍为 `113`（新增 `33`、修改 `68`、删除 `12`）。
 - **工单与版本字段状态**：[plugin.json](../../plugin/.claude-plugin/plugin.json)（`:3`）与 [marketplace.json](../../.claude-plugin/marketplace.json)（`:13`）版本字段均为 `7.0.0`；[issues/11-manual-rewrite.md](issues/11-manual-rewrite.md) 与 [issues/12-code-over-prose-round-two.md](issues/12-code-over-prose-round-two.md) 已标为 `resolved`；下一步转入 [issues/07-release-7-0-0.md](issues/07-release-7-0-0.md) 第 3 至第 5 步（经椰椰当次授权后推送 `origin`、两侧更新插件并执行实机加载行为对照）与仓外 [issues/08-global-entry.md](issues/08-global-entry.md)。
 
+## Comments
+
+- 2026-12-13 文档整理清账：状态由 `ready-for-human` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

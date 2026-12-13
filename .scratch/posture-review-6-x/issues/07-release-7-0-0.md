@@ -1,6 +1,6 @@
 # 07 — 版本说明书与发布 7.0.0
 
-Status: ready-for-human
+Status: resolved
 
 上游：[spec](../spec.md)；[ADR 0038](../../../docs/adr/0038-per-unit-delegation-judgment.md) 决策 17；流程见 `docs/agents/plugin-release.md`。版本号 7.0.0（major）已经椰椰确认（spec「椰椰的决定」第 5 项）。依赖工单 01–06、09 验收通过，以及 spec「Batch checks」的全量测试通过。
 
@@ -60,3 +60,4 @@ Status: ready-for-human
   - 发布前全量测试：WSL 下 15 个 `tests/test_*.py` 全部通过。
   - Codex 的 fast：两侧 `~/.codex/config.toml` 已是 `service_tier = "fast"`，`[features] fast_mode = true`；椰椰确认现状满足，不改插件，两侧更新后复查。
 - 2026-12-07 步骤 3、4 完成：推送 `76e64b5..1e088e4`；WSL 与 Windows 都报告 6.7.0 更新到 7.0.0。两侧缓存 `7.0.0/` 与 `plugin/` 逐文件一致（Windows 侧忽略 CRLF 后比较）。两侧 Codex 配置仍是 `service_tier = "fast"`。步骤 5（加载行为对照）等椰椰重启会话后再做。
+- 2026-12-13 文档整理清账：状态由 `ready-for-human` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。步骤 5（7.0.0 加载对照）已被之后的版本取代，7.2.0 发布时核对过两侧加载。

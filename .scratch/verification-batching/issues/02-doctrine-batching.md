@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+Status: resolved
 
 来源：`../spec.md` 实现决定第 2、3、4、5 条（逐字给出目标句）。范围：`plugin/skills/orchestration/` 的四份文件与 `docs/zh/skills/orchestration/` 的四份孪生。
 
@@ -34,3 +34,4 @@
   1. **词数 2101，超出当时写死的 2100 一词。** 裁决为上调上限到 2110 并记入 ADR 0020 决策 6，不删无关句子抵扣。车道同时查明：HEAD 为 1958，改动前工作树为 1953——差额来自一处在途未提交改动删掉了 `Selector` 段末 `Model identity never selects posture.`（5 词）；那处若不落地则为 2106，仍在上限内。
   2. **术语 `合同` 对 `契约`。** 本工单词表写了 `合同`，但 `CONTEXT.md` 与四份孪生通篇用 `契约`。车道选了 `契约`。裁决：正确，工单词表有误，以 `CONTEXT.md` 为准。
 - 架构师验收：读了英文四份与中文四份的完整 diff。中文按位翻译，术语与 `CONTEXT.md` 一致，未增删条目。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

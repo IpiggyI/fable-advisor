@@ -1,6 +1,6 @@
 # 7.2.0 档位简化、路由档案瘦身、三档审查复判与工作树纪律 — Gemini 独立方案
 
-Status: needs-triage
+Status: resolved
 
 日期：`2026-12-12`。提出方：Gemini（7.1.0 盲双轨规则下的 Gemini 独立方案）。目标版本：`7.2.0`（归入 7.x 迭代，不升 `8.0.0`，待 7.1.0 发布落地后在其基线上实施）。
 
@@ -142,3 +142,7 @@ Status: needs-triage
 2. **7.1.0 最终定稿基线**：当前 7.1.0 更新任务仍在另一会话中执行，其最终提交后的 `SKILL.md`、`runners.md` 精确字符数与行号尚未定型。
 3. **`gpt-6.3-astra` 安全审计拒答现象**：仅从外部仓库 `phuryn/product-engineering` 的 `static-audit` 文档核实到其 `2026-12-12` 观察记录，未在本机通过 `codex` CLI 实测复现。
 4. **`plugin/scripts/run-codex.mjs` 其余非关键区段**：本次只核实了 `tier` 校验（第 149–150 行）与 `dirty_baseline` / `unexpected_diff` / `no_diff` 逻辑（第 548–605、779–805 行），未逐行通读全文 800 余行。
+
+## Comments
+
+- 2026-12-13 文档整理清账：状态由 `needs-triage` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

@@ -2,7 +2,7 @@
 
 **What to build:** `README.md` 按 [spec.md](../spec.md) 的 A1、A2、A6、B5、B10、C1–C6、N05、Q01a 修订。只改这一个文件。
 
-**Status:** ready-for-agent
+Status: resolved
 
 **Blocked by:** 无
 
@@ -36,3 +36,7 @@ rg -n "IpiggyI/fable-advisor|DannyMac180|routing profile|Tier 3|lanes-cursor.md|
 wc -w README.md   # 期望明显低于 2100
 git diff --stat -- README.md
 ```
+
+## Comments
+
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

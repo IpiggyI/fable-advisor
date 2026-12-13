@@ -1,6 +1,6 @@
 # 核验去重与批次验收：一份检查列表一个执行者
 
-Status: ready-for-agent
+Status: resolved
 
 日期：2026-09-20。目标版本 5.3.0（runner 提示词与 doctrine 语义改变，向后兼容，minor）。上游交接：`/mnt/d/Development/Local/prompts/docs/plans/fable-advisor-verification-handoff-2026-09.md`（2026-09-19，只读核对过源码，未跑插件测试）。词表见 `CONTEXT.md`。
 
@@ -148,3 +148,4 @@ advisor 同时确认：`plugin/agents/**`、`lanes-cursor.md` 未发现新增重
 ### 2026-09-26 — 发布安排
 
 - 本批（ADR 0019、0020，提交 `e5d65a4`）不单独发布 5.3.0，随 6.0.0 发布：说明书见 `.scratch/tiers-and-routing-6-0/issues/04-version-manual-6-0-0.md`，发布见 `issues/05-release-6-0-0.md`（依据 `.scratch/tiers-and-routing-6-0/spec.md` 决定 N1）。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

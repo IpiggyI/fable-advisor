@@ -1,6 +1,6 @@
 # 2026-10-15 的 Grok 车道每次工具调用多出约 3 秒
 
-Status: needs-triage
+Status: wontfix
 
 ## 问题
 
@@ -25,3 +25,7 @@ Status: needs-triage
 ## 处理记录
 
 - 2026-10-18：6.6.0 没有处理本单，原因没有查到（ADR 0035「未采纳」）。
+
+## Comments
+
+- 2026-12-13 文档整理清账：状态由 `needs-triage` 改为 `wontfix`。针对的 grok 车道已随 7.0.0 删除（ADR 0042），依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` B 组。

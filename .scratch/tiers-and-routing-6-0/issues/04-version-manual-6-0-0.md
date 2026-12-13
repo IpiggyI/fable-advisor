@@ -1,6 +1,6 @@
 # 04：6.0.0 版本说明书与视觉对照
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 03
 
 **要做什么：** 椰椰打开一个自包含的中文 HTML 就知道 6.0.0 装上的是什么、相对 5.2.0 改了什么；它和 5.2.0 说明书是同一套视觉体系，并有逐场景截图对照为证。
@@ -59,3 +59,4 @@ Blocked by: 03
 worker 报告的遗留：ADR 0019 与 5.2.0 样式改版没有单独工单；runner 生命周期加固没有 ADR 与工单，说明书的"为什么"标为依据文档与测试推断；ADR 0021 决策 4 的卡片提到 composer 在 Cursor explorer `mainstay` 首位，这是一条决定而不是逐格取值，保留。
 
 结论：本票验收项全部满足。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

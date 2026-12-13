@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+Status: resolved
 
 来源：`../spec.md` 实现决定第 1、2、4、15 条。范围：两条 runner 脚本、runner 契约测试、`lanes-claude-code.md` 对应句与其中文孪生。
 
@@ -26,3 +26,4 @@
 - TDD：改 runner 前 10/17 红（7 个新用例失败），落地后 17/17 绿；`test_zh_mirror` 14/14。
 - 验收：架构师复跑 17/17；读了两条 runner 的 diff（`dirty_baseline` 在 spawn 前采集、`spec_invalid` 路径下为 null；报告模式 `unexpected_diff` 加 `dirtyBaseline !== true` 条件；prompt 首行 `title ?? slug`；sol 进 `DEFAULT_EFFORTS`，回退条件仍限 `DEFAULT_MODEL`）；`git diff --stat` 只含五个契约文件。
 - 报告模式 overlay 未动，归工单 02。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

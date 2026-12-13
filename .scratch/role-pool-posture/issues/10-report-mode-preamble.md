@@ -4,7 +4,7 @@
 
 **Blocked by:** 09（发布后再动运行时文本，避免与 5.0.0 同批）
 
-**Status:** wontfix
+Status: wontfix
 
 来源：`/code-review` Standards 轴对 `25ddc8d...HEAD` 的判断项；ADR 0014 决策九、十一。范围：`plugin/skills/orchestration/`（新增报告前言文件或在 `lane-preamble.md` 内分节）、两条 runner 的前言加载、`lanes-claude-code.md` / `lanes-cursor.md` 对应句、`docs/zh/` 孪生、契约测试（前言缺失 fail-loud 用例扩到报告前言）。
 

@@ -4,7 +4,7 @@
 
 **Blocked by:** None（可从 spec 直接写；实现阶段发现的事实作追记）
 
-**Status:** ready-for-agent
+Status: resolved
 
 产物类别：协调件，架构师亲写。
 
@@ -22,3 +22,4 @@
 2026-09-13 — 仓外文档改为仓库正典：英文填充表在 `user-rules/`（与活体字节一致），中文备份在 `user-rules/zh/`（含 pin 规则译文，不安装）。`.scratch/role-pool-posture/user-rules/` 只留 `MOVED.md`。`python3 tests/test_user_level_archive.py` 查漂移与中文孪生存在。
 
 2026-09-13 — 第三份工作副本写入 `D:\Development\Local\prompts\current-prompts\rules\`（v4 旧文件归档到该仓库 `historical-documents/09-13/`）。英文与活体字节一致；中文镜像用该仓库的 `*.zh.md` 约定，不安装到 `~/.claude/rules/`。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

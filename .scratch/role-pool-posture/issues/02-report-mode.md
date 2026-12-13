@@ -4,7 +4,7 @@
 
 **Blocked by:** 01（非语义依赖：同一 runner 文件与同一契约测试文件，串行落地）
 
-**Status:** ready-for-agent
+Status: resolved
 
 上游：`.scratch/role-pool-posture/spec.md` "runner 契约" 节。只读工具集的具体 flag（grok 的 `--tools` / `--disallowed-tools` 取值，codex 的 `--sandbox read-only`）由本票以一手探针确定，并把确定的 argv 形状固化进契约测试。
 
@@ -24,3 +24,4 @@
 advisor 验收形状（Fable，读 worktree 代码）：ACCEPT。两处非阻塞标记：codex 报告模式 resume 路径的 `--sandbox` 位置（已由上条探针补验）；报告模式脏树会覆盖已置位的 `*_failed` 分类（`child_exit_code` 仍可审计，记作已知）。一处契约空白：`complete` 不要求 `report` 非空——已开修正契约 02b（新错误类 `empty_report`，同会话续跑）。
 
 2026-09-11 — 02b 完成（同会话，astra[medium]，receipt `complete`）：两条 runner 各加两行，优先序 `unexpected_diff` > `empty_report` > `complete`；契约测试 15/15、receipt gate 8/8。`lane/runner-contract` 已合入 `main`（`b8b2b9d`），main 上契约测试复跑 15/15。02 全部验收项完成。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

@@ -1,6 +1,6 @@
 # 承接全局提示词"编排协作"入口：最终调整方案
 
-Status: ready-for-agent
+Status: resolved
 
 日期：2026-09-13。本文件是综合 GPT 审查（[review.md](review.md)）后的最终方案，取代同日的初版清单。每条保留原编号，标注最终处置。末节五个决定椰椰已于 22:21 全部按推荐确认：D2 取值照写；Q01 只做（a）；C6 改 `IpiggyI/fable-advisor`；N02、Q02 不做；A8 由椰椰自行执行。工单见 `issues/01`–`09`。本轮不修改业务代码（`plugin/scripts/**`、`plugin/hooks/*.py`、`cursor-hooks/*.py`）。
 
@@ -141,6 +141,7 @@ Status: ready-for-agent
 - 验证：`test_zh_mirror` 7/7、`test_lane_family_gate` 16/16、`test_user_level_archive` 5/5（三处 pin 活体逐字节一致）、`test_receipt_gate` 8/8、`test_runner_contract` 15/15；`git diff --check` 干净；退役短语在 `plugin/`、`README.md`、`docs/zh/`、`CONTEXT.md`、`AGENTS.md`、`docs/agents/` 零命中；六对中英文件标题数一致。`git diff HEAD --stat`：27 files, +143 / −397。
 - 未做：提交、push、两侧 `claude plugin update`、两种姿态与 explorer 的真实场景（须在 5.1.0 上跑）、工单 08、工单 09 转出项。均待椰椰授权或执行。
 - 范围外披露：工作树另有两个未跟踪文件 `docs/fable-advisor-healthcheck-2026-09.md`、`docs/fable-advisor-orchestration-handoff-2026-09.md`（review.md 的相对链接目标），不在任何工单 Files 内，处置待椰椰定。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。椰椰 2026-12-13 按建议定案，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` D 组第 4 项。
 
 ## 验证
 

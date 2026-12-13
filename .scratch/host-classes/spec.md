@@ -1,6 +1,6 @@
 # 宿主分三类与 runner 拆分
 
-Status: ready-for-agent
+Status: resolved
 
 依据：[ADR 0033](../../docs/adr/0033-host-classes-and-runners-split.md)，执行 [ADR 0024](../../docs/adr/0024-orchestration-files-by-lane-and-word-budgets.md) 的 P11。旧实施契约 `.scratch/doc-healthcheck-6-0/p11-contract.md` 以 6.0.0 为基线、含已取消的词数预算测试，不再沿用；本目录取代它。
 
@@ -28,3 +28,4 @@ Status: ready-for-agent
   - Claude Code 两项（只跑 runner、只派 claude 车道）：pending，在加载 6.5.0 的新会话里由主代理执行。
 
 ## Comments
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。椰椰 2026-12-13 按建议定案，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` D 组第 2 项。

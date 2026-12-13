@@ -4,7 +4,7 @@
 
 **Blocked by:** 01、02、03、04、05、06（说明的是最终状态）
 
-**Status:** ready-for-agent
+Status: resolved
 
 来源：`../spec.md` 实现决定第 26–29 条；`CONTEXT.md` 词条 版本说明书。范围：说明书目录下的 `5.2.0.html`、`docs/agents/plugin-release.md`（发布流程加一步）。
 
@@ -22,3 +22,4 @@
 - `docs/manuals/5.2.0.html`（53 KB，13 个编号二级标题，第 13 节 12 条改动 + 升级后要做什么）；`plugin-release.md` 加第 0 步。
 - 验收：架构师核对标题清单与字段名命中（`dirty_baseline`、错误类、`resume_session_id`、`service_tier`、`lane-preamble-report`、agent 文件名、安装器旗标、新记法）；`html.parser` 平衡检查无未闭合。浏览器渲染未验证：Cursor 内置浏览器拒绝 `file://`，也连不上 WSL 的本地 HTTP 服务；留给椰椰打开文件确认。
 - 架构师修一处语言纯度：`plugin-release.md` 第 0 步中的中文词 "版本说明书" 改为 "version manual"（英文文档）。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

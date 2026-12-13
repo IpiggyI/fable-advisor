@@ -1,0 +1,21 @@
+- [先扫本机 GitHub 目录找既有实现](scan-local-github-prior-art-first.md) — 实现前先查 ~/develop/personal/GitHub/ 下的同类项目,照形态重写而非从零设计
+- [grok lane 已恢复,是默认实现车道](grok-lane-blocked-by-permission-ask.md) — 2026-09-05 复测:七次派活全 complete;别预探活,让回执决定改道
+- [P1 交接文档位置与票据进度](p1-handoff-pointer.md) — 接手先读 .scratch/…/handoff.md + specs/;票据 01–10 全部已提交,界面待人工验收
+- [归属分不出中转是环境缺口不是代码问题](cc-usage-tagging-blocked-by-path.md) — 四处交叉查环境;PATH 那条 2026-08-01 已修好,claudehub 那档仍缺 CC_USAGE_PROVIDER
+- [codex 是可用的主实现 lane](codex-lane-is-primary-implementation-lane.md) — 回执驱动但仍须自己读 diff 复跑;并发 lane 别都跑仓库级 typecheck
+- [两个回填缺口不是一回事](cc-usage-backfill-gaps.md) — 全量重扫 5 秒能救会话标题,救不了 project_path(upsert 守卫挡住)
+- [UI 票据必须补渲染验收](ui-tickets-need-render-verification.md) — P1 毛坯房复盘:视觉条款要与数据条款同精度,验收必须亲眼看渲染页面;视觉参照见 prior-art 第七节
+- [渲染验收怎么跑](render-verification-via-headless-chrome.md) — playwright 缓存里的 chrome-headless-shell + CDP 脚本,能截亮暗两模式、点按钮、触发悬停
+- [规格里必须写 bun run test](spec-must-say-bun-run-test.md) — 写成 `bun test` 会让 trend.test.ts 假红;契约写指定文件,无参数的全量是批次检查
+- [Codex 纳入这档活的交接入口](codex-agent-handoff-pointer.md) — 先读 .scratch/codex-agent/handoff.md;十票全完、改动未提交、界面待验收;价格快照进不了存量库那个坑已修
+- [本机有两个 Codex 家目录](codex-two-home-dirs.md) — CODEX_HOME(第三方注入、超集、含当日)vs ~/.codex;查「某天为 0」先看文件落在哪
+- [占位回声导致的契约冲突](codex-placeholder-echo-contract-conflicts.md) — 前序票的占位被测试钉死,后续票实现真语义必撞红;先判是不是占位回声再决定授权
+- [P2 打开即细查迭代入口](p2-drilldown-handoff-pointer.md) — 票据 01–08 全部实现并过架构侧验收(259 pass);改动未提交,界面待人工验收
+- [并发车道的验收范围要跟文件所有权一起划](concurrent-lane-verification-scoping.md) — 仓库级 typecheck/全量 test 放进并发车道必假红,完全拿掉又漏真错;跨票签名变更要指明测试归谁改
+- [resets_at 有秒级抖动,不能精确比对](quota-resets-at-jitter.md) — 抖 1 秒被当成跨窗口重置,把 32% 的用量累加成 839%;一律用 5 分钟容差
+- [bun 的 hide-console 不改 PE 子系统](bun-hide-console-does-not-set-pe-subsystem.md) — 参数是空转的,隐藏控制台要构建后自己改写 Subsystem 字段;以产物为准
+- [grok 的 20 分钟墙只在并发时出现](grok-lane-20-minute-session-wall.md) — 串行实测能跑 28.8 分钟并 complete;串行给 timeout_sec 2400+,并发才按 15 分钟切
+- [P4 十五票全部提交,只剩 Windows 侧人工验收](p4-batch1-handoff-pointer.md) — 入口读 evidence/15-end-to-end/acceptance.md;Status 行已校正可当真
+- [桌面壳 Rust 能在 WSL 里 cargo check](tauri-cargo-check-on-linux-host.md) — 宿主目标 + 占位 sidecar 就行;Windows 目标被 llvm-rc 挡死,且不覆盖 cfg(windows) 分支
+- [app.ts 是并发的咽喉](cc-usage-app-ts-is-the-parallelism-chokepoint.md) — 唯一装配点,几乎每票都改它;同区域的票并成一份契约、验收一次,提交按授权和回滚边界拆
+- [检查预算:能一起验的集中一起验](test-run-budget.md) — 契约只带判定检查;全量测试与渲染截图每批次一轮,别逐票截图(10-03 被指太慢)

@@ -1,6 +1,6 @@
 # 7.1.0 之后的五项改动：盲双轨合并稿
 
-Status: resolved（分歧全部定案，记入 [ADR 0046](../../docs/adr/0046-two-tiers-review-triage-worktree-slots.md)：2a 选窄红线；3、6 按 Claude 的倾向；随后按 `gemini-review-adr-0046.md` 精简，分歧 3 改为不设硬校验，分歧 5 改为本版不做基线差分）
+Status: resolved
 
 日期：`2026-12-12`。两侧来源：[claude-draft.md](claude-draft.md)（先写成）、[gemini-plan.md](gemini-plan.md)（后读）。基线：`main` 的 `fed33f0`（7.1.0 已提交，行号与字符数按此核对）。
 
@@ -63,3 +63,7 @@ Unit: 版本说明书 who=worker basis=多源合成长文，ADR 0040 dial=opus-5
 ## 待查缺陷（不需要椰椰决定）
 
 账本解析：5 次裁决为 `ACCEPT-WITH-REWORK` 但阻断数与建议数都是 0，另有多次裁决词解析为 `None`。原因尚未查明，并入审查工单排查。
+
+## Comments
+
+- 2026-12-13 状态行原有说明移到此处：（分歧全部定案，记入 [ADR 0046](../../docs/adr/0046-two-tiers-review-triage-worktree-slots.md)：2a 选窄红线；3、6 按 Claude 的倾向；随后按 `gemini-review-adr-0046.md` 精简，分歧 3 改为不设硬校验，分歧 5 改为本版不做基线差分）

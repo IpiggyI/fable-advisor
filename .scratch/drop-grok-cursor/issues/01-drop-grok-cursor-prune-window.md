@@ -1,6 +1,6 @@
 # 01 — 移除 grok 车道与 Cursor、清理 `.fable-advisor/` 过期文件、codex 续用窗口 1 小时（并入 7.0.0）
 
-Status: ready-for-human
+Status: resolved
 
 决策：[ADR 0042](../../../docs/adr/0042-drop-grok-cursor-prune-codex-window.md)。发布流程见 `docs/agents/plugin-release.md`；版本说明书与发布步骤归 [posture-review-6-x 工单 07](../../posture-review-6-x/issues/07-release-7-0-0.md)。
 
@@ -45,3 +45,4 @@ Status: ready-for-human
   - 其余：`test_zh_mirror.py` 与 `test_shipped_wording.py` 通过；`plugin/**`、`docs/zh/**` 与几份协调件没有断链。
   - 状态 `ready-for-human`：推送随 7.0.0 发布，由工单 07 处理；「留给椰椰」各项等椰椰处理。
   - 第 3 层判断：主代理自写的改动不另做第 3 层验收。理由：解析器与调度器的改动由跨厂商车道写的测试覆盖，包括 Claude Code 格以外的拨盘被拒绝、`grok` 判为 `batch_invalid`；散文改动以删除为主，靠 grep、链接检查和孪生检查核对。说明书定稿后的第 3 层验收归工单 07。
+- 2026-12-13 文档整理清账：状态由 `ready-for-human` 改为 `resolved`。椰椰 2026-12-13 按建议定案，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` D 组第 3 项。两侧家目录 Cursor 文件的手动删除是可选步骤，见 README 升级说明。

@@ -2,7 +2,7 @@
 
 **What to build:** `plugin/skills/orchestration/SKILL.md` 按 [spec.md](../spec.md) 的 A1、A2、A3a、A4、A5、A9、B1、B5、B6、B8、B10、D1、N01、Q01a、Q09 修订。只改这一个文件；`docs/zh/` 孪生由工单 06 处理。
 
-**Status:** ready-for-agent
+Status: resolved
 
 **Blocked by:** 无
 
@@ -42,3 +42,7 @@ rg -n "user's rules|highest unit price|longer than an interface signature|bills 
 rg -n "first-round options|escalation-only|keeps in its own session|three layers|reads the matching|routing profile" plugin/skills/orchestration/SKILL.md
 git diff --stat -- plugin/skills/orchestration/SKILL.md
 ```
+
+## Comments
+
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

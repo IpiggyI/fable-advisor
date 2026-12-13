@@ -2,7 +2,7 @@
 
 **What to build:** 工单 01、02、03 改动的六个运行时 md 的中文孪生同步：`docs/zh/skills/orchestration/{SKILL,lanes-claude-code,lanes-cursor,lane-preamble}.md`、`docs/zh/agents/{fable-advisor,worker}.md`。只改这六个文件。
 
-**Status:** needs-triage
+Status: resolved
 
 **Blocked by:** 01、02、03
 
@@ -29,3 +29,7 @@ for f in SKILL lanes-claude-code lanes-cursor lane-preamble; do echo "$f: en $(g
 for f in fable-advisor worker; do echo "$f: en $(grep -c '^#' plugin/agents/$f.md) zh $(grep -c '^#' docs/zh/agents/$f.md)"; done
 git diff --stat -- docs/zh/
 ```
+
+## Comments
+
+- 2026-12-13 文档整理清账：状态由 `needs-triage` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

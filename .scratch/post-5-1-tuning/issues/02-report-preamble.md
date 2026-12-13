@@ -4,7 +4,7 @@
 
 **Blocked by:** 01（同一批 runner 文件与契约测试；prompt 首行已改为标题）
 
-**Status:** ready-for-agent
+Status: resolved
 
 来源：`../spec.md` 实现决定第 3 条；ADR 0013（执行侧契约单源）、ADR 0014 决策 11。范围：两条 runner 的前言加载与 prompt 拼装、报告前言新文件（与 worker 前言同目录）、契约测试、`lanes-claude-code.md` 报告模式段、两份前言的中文孪生。
 
@@ -25,3 +25,4 @@
 - TDD：15/17 红 → 17/17 绿；`test_zh_mirror` 15/15。
 - 验收：架构师复跑 17/17、15/15；读了报告前言全文与 runner diff。工单 10 已由架构师关闭为 `wontfix`。
 - 追加修正契约（同会话）：`lanes-claude-code.md` 返工段 "higher-tier worker" 对齐升级梯。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

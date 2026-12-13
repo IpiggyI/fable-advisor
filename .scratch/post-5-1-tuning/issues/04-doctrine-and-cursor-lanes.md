@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)。doctrine 散文，同模派发。
 
-**Status:** ready-for-agent
+Status: resolved
 
 来源：`../spec.md` 实现决定第 10–14、16、17 条；`CONTEXT.md` 词条 首轮档位 / 拨盘 / 升级梯 / cursor lane；ADR 0015 决策 4（本票退役其 `|` 记法）。范围：`SKILL.md`、`lanes-cursor.md` 及二者中文孪生。
 
@@ -26,3 +26,4 @@
 - 验收项 3 的"角色默认 effort 句"在 `SKILL.md` 本就不存在，无可删。
 - 车道上报范围外不一致五处：`SKILL.md` 接管句、`lanes-cursor.md` 返工句 / 首段车道清单 / "Two differences" 引出句 → 修正契约同会话处理；`lanes-claude-code.md:107` "higher-tier worker" → 工单 02 车道回报后追加；`plugin.json` description → 并入工单 06。
 - 修正契约落地：接管句改为 "A raise (ladder R2) runs under a takeover contract: contract shape, not tier."；`lanes-cursor.md` 首段列 cursor lane、Rework 项按升级梯、grok runner 段独立成段；孪生同改；1958 词；架构师复核 `wc -w` 与 diff。工单 04 验收完成。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

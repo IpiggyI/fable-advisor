@@ -4,7 +4,7 @@
 
 **Blocked by:** 01、02、03、04、05、06、07、08
 
-**Status:** ready-for-agent
+Status: resolved
 
 上游：`docs/agents/plugin-release.md`；`.scratch/role-pool-posture/spec.md` "Testing Decisions" 的行为场景。commit / push / 两侧 `claude plugin update` 需要用户当次授权。
 
@@ -17,3 +17,4 @@
 ## Comments
 
 2026-09-13 — 发布半截已落地：`c5b52a7` 推到 `origin/main`；WSL Claude 2.1.270 与 Windows Claude 2.1.267 均 `4.2.0 → 5.0.0`；缓存 `5.0.0/` 只有 `agents/` `hooks/` `scripts/` `skills/`，有 `worker.md`、无 `implementer.md`。仓外用户规则已安装（见工单 08）。两边都提示 Restart。两个姿态场景未跑。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

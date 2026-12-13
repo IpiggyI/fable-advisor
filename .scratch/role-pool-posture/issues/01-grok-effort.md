@@ -4,7 +4,7 @@
 
 **Blocked by:** None（可立即开始）
 
-**Status:** ready-for-agent
+Status: resolved
 
 上游：`.scratch/role-pool-posture/spec.md` "runner 契约" 节。约束性事实：grok CLI 1.0.25 的 `--effort` / `--reasoning-effort` 取值为 `xhigh, high, medium, low`（2026-09-11 实测）。
 
@@ -17,3 +17,4 @@
 ## Comments
 
 2026-09-11 — 已实现（codex lane，gpt-6-astra[medium]，隔离 worktree `lane/runner-contract`，receipt `complete`，会话 `01a0911d-2119-7a23-933b-74dbc124b460`）。契约测试 12/12；diff +59 行，架构师读完 Tier 2（车道自写的测试）。runner 契约的 advisor 验收在 02 落地后对合并 diff 做一次。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

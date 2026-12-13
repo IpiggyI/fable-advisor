@@ -6,7 +6,7 @@
 
 **Blocked by:** 无 — 可立即开始。这是 prefactor：03/04/05 要重写多处散文，没有统一口径就会各写各的。
 
-**Status:** ready-for-agent
+Status: resolved
 
 **Spec:** `.scratch/model-routing-and-receipt-gate/spec.md`
 
@@ -23,3 +23,4 @@
 ## Comments
 
 2026-07-25 — 已实现并通过双轴评审；验收清单逐项核对通过（回归证据见 tests/test_receipt_gate.py 7/7，决策记录见 docs/adr/0005）。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

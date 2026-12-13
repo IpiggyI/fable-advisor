@@ -1,6 +1,6 @@
 # 对 Claude 合并稿与 ADR 0046 的复核与防过度设定审查汇总（带回 Claude 会话）
 
-Status: ready-for-human
+Status: resolved
 
 日期：`2026-12-12`。复核范围：[merged.md](merged.md)、[claude-draft.md](claude-draft.md)、[ADR 0046](../../docs/adr/0046-two-tiers-review-triage-worktree-slots.md)，对照基线 `fed33f0` 源码与 WSL 全量历史会话记录核验。
 
@@ -66,3 +66,7 @@ Status: ready-for-human
 2. **决策 14（基线差分引擎）**：按原报告延后、本批不改 `run-codex.mjs` 变更检测（仅改 `runners.md` 靠 Tier 1 路径核对），还是仍要本批实施？
 3. **决策 8（`rare_count` 台账解析）**：不动台账字段与解析代码、仅靠提示词与主代理复判落地，还是仍要改代码加 `rare_count`？
 4. **决策 7 / 9 / 10（审查三档拉直）**：按上面把纯风格结构意见归低档只列不修、且让再审与同处两轮停补统一只看高优（同时省去决策 3 的不重叠新测试）？
+
+## Comments
+
+- 2026-12-13 文档整理清账：状态由 `ready-for-human` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

@@ -2,7 +2,7 @@
 
 **What to build:** 按 [spec.md](../spec.md) 的 A7、Q06：删除 `user-rules/` 下两份规则存档及其中文孪生；`user-rules/zh/fable-lane-pin.mdc` 迁到 `cursor-hooks/zh/fable-lane-pin.mdc`；`tests/test_user_level_archive.py` 只保留 pin 规则的存在性、中文孪生与漂移检查。`AGENTS.md` 与 `docs/agents/**` 的对应句由主代理另改（协调件）。
 
-**Status:** ready-for-agent
+Status: resolved
 
 **Blocked by:** 无
 
@@ -37,3 +37,7 @@ python3 tests/test_lane_family_gate.py
 rg -n "user-rules" plugin/ tests/ cursor-hooks/ README.md ; echo "exit=$?"   # 期望无输出、exit=1
 git status --short -- user-rules cursor-hooks tests
 ```
+
+## Comments
+
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

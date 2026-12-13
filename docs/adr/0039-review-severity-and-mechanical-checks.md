@@ -7,7 +7,7 @@
   - `plugin/skills/orchestration/lane-preamble-report.md`（advisor 答复格式）、`plugin/agents/advisor-*.md`（裁决格式）。
   - `plugin/skills/orchestration/routing-profile.md`「Advisor mapping」加一行。
   - `lanes-claude-code.md`、`runners.md` 等运行时 md 中删减清单列出的段落；以上文件的 `docs/zh/` 孪生；`README.md` 对应段落。
-- **关联**: 修订 [ADR 0013](./0013-delivery-contract-not-build-instructions.md) 决策 6（返工依据只取阻断项）。与 [ADR 0031](./0031-haiku-5-5-rework-limit-other-hosts.md) 的返工上限各自计数。外部实践稿 `docs/多模型协助.md`（作者 `@Khazix0918`，2026-11-18，椰椰提供，未入库）；Gemini 的对照见任务件 [`.scratch/posture-review-6-x/problem-report.md`](../../.scratch/posture-review-6-x/problem-report.md) 第 8 节（脱敏后本机保留，不入库）。
+- **关联**: 修订 [ADR 0013](./0013-delivery-contract-not-build-instructions.md) 决策 6（返工依据只取阻断项）。与 [ADR 0031](./0031-haiku-5-5-rework-limit-other-hosts.md) 的返工上限各自计数。[外部实践稿](https://x.com/Khazix0918/status/2124680457623425334)（作者 `@Khazix0918`，2026-11-18，椰椰提供）；Gemini 的对照见任务件 `.scratch/posture-review-6-x/problem-report.md` 第 8 节（脱敏后本机保留，不入库）。
 
 ## 背景
 

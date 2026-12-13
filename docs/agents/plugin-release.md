@@ -29,7 +29,7 @@ git diff --cached --stat
 git commit && git push origin main
 ```
 
-Not `git add -A`: `.scratch/` is tracked and `outputs/` is not ignored, so `-A` sweeps in-flight tickets and local artifacts into the release commit.
+Not `git add -A`: `.scratch/` is tracked, so `-A` sweeps in-flight tickets and local artifacts into the release commit.
 
 Commit style: English imperative summary naming the change, the ADR, and the bump — see `git log --oneline` for precedent.
 

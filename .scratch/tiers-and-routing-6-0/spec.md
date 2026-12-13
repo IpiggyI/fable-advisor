@@ -1,6 +1,6 @@
 # 6.0.0：档位改为 mainstay / crux / rescue，换用新路由表，codex runner 不再自动换模型
 
-Status: ready-for-agent
+Status: resolved
 
 日期：2026-09-26。目标版本 `6.0.0`（不兼容：路由档案的列名改变，codex runner 删除旧型号、取消自动换模型）。基线：`HEAD` `e5d65a4d8843ef28fd528dbc2d1f89da3af979e8`（未推送；`origin/main` 停在 `9ac6dee`）。执行者：本检出里的主代理，编排姿态。词表：`CONTEXT.md`，由工单 03 改写相关词条。决策记录：ADR 0021，由工单 03 写。
 
@@ -647,3 +647,4 @@ Status: ready-for-agent
 - 第 480 行是工单 05 全仓扫描仍在使用的验收范围，已原地删去不存在的 `docs/agents/fable-advisor-routing.zh.md`。它的内容现在位于 `docs/zh/` 范围内。
 - 来源：`.scratch/doc-healthcheck-6-0/review.md` 的 R14。
 - 第 410 行 RP-8 的调用入口句（`grok-4.7` 的 `medium`、`high` 经 Shell 走 grok runner）已被 ADR 0025 取代：Cursor 下 Grok 只经钉型号的 `Task` 到达。该行保留原文。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。剩余的 REL-4 拨盘、PRB-3 与 Cursor 核对针对 grok 与 Cursor，已随 7.0.0 删除（ADR 0042）。

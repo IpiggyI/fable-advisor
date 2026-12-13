@@ -4,7 +4,7 @@
 
 **Blocked by:** None — can start immediately.
 
-**Status:** ready-for-agent
+Status: resolved
 
 - [x] `agents/fable-advisor.md` frontmatter 加 `readonly: true`，正文与 `tools:` 行不动
 - [x] 行为验证：Cursor 侧派发 fable-advisor 子代理，确认其无法编辑文件 → **测试完成，结果为证伪**：`readonly: true` 对插件兼容路径加载的 agent 既未剥离可变工具也未拦截调用（用户第一方实测，2026-08-12，插件 3.9.0）。归档见 ADR 0010 追记；Cursor 侧只读性降级为行为约定
@@ -18,3 +18,4 @@
 2026-08-12（第二次）— Cursor 侧行为验证回报：`readonly: true` 无机制效力（工具清单未剥离、调用未拦截）。加固目标未达成，但 flag 保留（无害，解析行为改善即自动生效）；证伪与降级措辞归档于 ADR 0010 追记，README "mechanically enforced" 措辞已更正。`.cursor/agents/` 原生定义入口未测。剩余残留仅 Claude Code 侧回归一项。
 
 2026-08-12（第三次）— 第二项证伪回报：裸派发 `fable-advisor` inherit 父模型，frontmatter `model:` 不被采纳；SKILL.md Cursor 节改为"每次派发显式钉模型"，README 同步，版本 3.9.1。详见 ADR 0010 第二批追记。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

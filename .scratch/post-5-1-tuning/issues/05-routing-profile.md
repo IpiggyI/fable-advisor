@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)。协调件，架构师可亲写或派发。
 
-**Status:** ready-for-agent
+Status: resolved
 
 来源：`../spec.md` 实现决定第 18–22 条。范围：`docs/agents/fable-advisor-routing.md` 与 `.zh.md`。安装到活体由工单 03 的安装器完成（发布票执行）。
 
@@ -17,3 +17,7 @@
 - [ ] 调整方法一节：改格 → 跑安装器；技能在档案变化时重读
 - [ ] 旧句删除：`advisor (default senior)`、角色默认 effort 句、`|` 记法
 - [ ] `.zh.md` 同步改写，含中文且不安装
+
+## Comments
+
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

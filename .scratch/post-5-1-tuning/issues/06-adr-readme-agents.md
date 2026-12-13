@@ -4,7 +4,7 @@
 
 **Blocked by:** 01、02、03（README 与 ADR 记录实际落地的契约与安装器行为）
 
-**Status:** ready-for-agent
+Status: resolved
 
 来源：`../spec.md` 实现决定第 24、25、27 条。ADR 与 `AGENTS.md` 是协调件，架构师亲写；README 是交付物，经 worker。
 
@@ -22,3 +22,4 @@
 - ADR 0018、`AGENTS.md`（发布流程、Companion installer 节、类别表、路由档案节）：架构师亲写。
 - README 与两处 description：grok 车道（`cursor-grok-4.6-xhigh`，requested, not confirmed）。README 改 Tiers 句、车道表 codex 行、技能概述、伴生安装器段、codex 车道 bullet、Report mode bullet、Escalation 段、v5.2.0 升级段；两处 description 改为 "escalation climbs a ladder (rework ticket, then a raise) and the senior tier is gated"，`version` 未动。
 - 验收：架构师复核 JSON 有效、退役短语零命中、diff 只含三个文件。车道披露：README 的 Escalation 段为守四句省略 R4（`SKILL.md` 保有）；安装器 bullet 未写 `--also`。二者接受。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+Status: resolved
 
 来源：`../spec.md` 实现决定第 1、6 条。范围：两条 runner 脚本的 `renderPrompt`、`tests/test_runner_contract.py`。
 
@@ -30,3 +30,4 @@
 - 落地：两条 runner 的 `renderPrompt` 改成 `sections` 数组加条件 `push`，两份实现逐字符相同（`diff` 比对为空）；新用例 `case_runner_owns_verification_list` 已登记进 `CASES`。
 - 架构师验收：读了两条 `renderPrompt` 与新用例。计数断言 `counter.read_text().splitlines() == ["ran"]` 成立即证明 runner 执行一次——假 CLI 不执行核验命令，唯一执行者是 runner；文件不存在会直接抛错，所以漏跑也红。空列表分支用 `empty_fence` 断言渲染与改动前一致。
 - 本工单之外、同一工作树里的在途改动（runner 生命周期、报告模式 `git_status_failed`）未被触碰。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

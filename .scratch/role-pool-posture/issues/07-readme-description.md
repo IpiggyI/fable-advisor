@@ -4,7 +4,7 @@
 
 **Blocked by:** 02、03、04、06
 
-**Status:** ready-for-agent
+Status: resolved
 
 上游：`.scratch/role-pool-posture/spec.md` "文档与版本" 节；术语以 `CONTEXT.md` 为准。范围：`README.md`、`plugin/.claude-plugin/plugin.json`（仅 description）、`.claude-plugin/marketplace.json`（仅两处 description）。
 
@@ -17,3 +17,4 @@
 ## Comments
 
 2026-09-11 — 已实现（grok lane，cursor-grok-4.6-xhigh）。首轮为满足旧名 grep 改写了 Upgrading 历史段落，与“历史叙述不改写”冲突（契约两条约束相撞，架构师责任）；返工票（同会话 resume）已把历史段落还原为与 HEAD 逐字节一致，v5.0.0 条目追加在其后并直呼 `implementer`。旧名 grep（历史段落之外）为零；两处 JSON 解析通过、version 仍 4.2.0。架构师读了 README 前 34 行的定位与两张表。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

@@ -1,6 +1,6 @@
 # 06：路由档案随插件发布
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: —
 
 **要做什么：** 路由档案成为插件文件。技能直接读插件内的档案，不再依赖调用方指令点名路径；伴生安装器不再复制档案，也不再处理旧文件，两侧的活体副本在迁移时手动删除一次；两侧装上 6.0.0 之后，全局提示词删掉 "Model allocation" 一行。以后改档案就是改插件文件、发版、两侧更新。
@@ -39,7 +39,7 @@ Blocked by: —
 - [ ] `SKILL.md` 与中文孪生的档案链接指向存在的文件。
 - [ ] 全仓扫描：`docs/agents/fable-advisor-routing`、"the caller's instructions name"、"the caller names"、"调用方指令指定"、"调用方指令指名" 在交付物、`AGENTS.md`、`CONTEXT.md` 零命中（ADR 与 `.scratch/` 历史记录除外）；退役路径字面量 `.claude/docs/fable-advisor-routing.md` 只允许出现在 ADR、`.scratch/` 任务件、旧版说明书与 6.0.0 说明书的迁移说明（不兼容点与升级步骤）（2026-09-29 修订）。
 - [ ] 说明书：`html.parser` 完整解析；新增内容写明档案位置、改档案的流程与 D5 的升级步骤。
-- [ ] 发布后（归工单 05）：逐侧独立断言活体档案已不存在，不以 `--check` 通过代替（安装器不处理这份文件，`--check` 通过不说明它已删除）；一次新会话的模型分配读取的是插件缓存里的 `routing-profile.md`；真实家目录的 `test_user_level_archive.py` 在安装器运行后再跑一次。
+- [x] 发布后（归工单 05）：逐侧独立断言活体档案已不存在，不以 `--check` 通过代替（安装器不处理这份文件，`--check` 通过不说明它已删除）；一次新会话的模型分配读取的是插件缓存里的 `routing-profile.md`；真实家目录的 `test_user_level_archive.py` 在安装器运行后再跑一次。（2026-09-29：两侧逐侧断言已不存在，见工单 05 Comments。）
 
 ## Held for batch acceptance
 
@@ -66,7 +66,7 @@ Blocked by: —
 
 来源：椰椰 2026-09-29 要求移除对旧版本游离文档（如 `fable-advisor-routing.md`）的处理。理由：这些文档只在本机存在，一次性删掉后不会再出现，不需要维护处理逻辑。
 
-现状（2026-09-29 只读检查）：两侧的 `~/.claude/rules/fable-advisor.md` 与 `~/.cursor/rules/fable-advisor.mdc` 都已不存在。两份档案活体仍在：WSL `~/.claude/docs/fable-advisor-routing.md`（6314 字节，2026-09-16）与 `/mnt/c/Users/Shy/.claude/docs/fable-advisor-routing.md`（6314 字节，2026-09-18）。两侧 `~/.claude/CLAUDE.md:132` 仍点名这份活体，两侧装的仍是 5.2.0，所以活体现在不能删。`plugin/**` 里没有这类处理，处理逻辑只在伴生安装器、它的测试和文档里。
+现状（2026-09-29 只读检查）：两侧的 `~/.claude/rules/fable-advisor.md` 与 `~/.cursor/rules/fable-advisor.mdc` 都已不存在。两份档案活体仍在：WSL `~/.claude/docs/fable-advisor-routing.md`（6314 字节，2026-09-16）与 `/mnt/c/Users/<user>/.claude/docs/fable-advisor-routing.md`（6314 字节，2026-09-18）。两侧 `~/.claude/CLAUDE.md:132` 仍点名这份活体，两侧装的仍是 5.2.0，所以活体现在不能删。`plugin/**` 里没有这类处理，处理逻辑只在伴生安装器、它的测试和文档里。
 
 决定的改动：
 - D4 改为：安装器 `MANIFEST` 删去档案一项；删除 `RETIRE` 清单与 `process_retire`，安装器不再删除任何文件；`--also` 只写两份。
@@ -108,3 +108,4 @@ Blocked by: —
 验收（Tier 3，同族 diff）：`gpt-6-astra` / `low`（现行档案验收形状的 `light` 格；提交值，未观测），会话 `01a0eb45-e93c-7251-b3a3-0c9e6c52aa75`。第一轮"有条件通过"：预置文件用例缺文件集合断言（违反契约 3a）、说明书第 6 步缺停止条件、主代理契约漏列其余测试与全目录扫描。前两点经同一 worker 会话返工修复，第三点由主代理补跑。第二轮"验收通过"，置信度高。
 
 遗留：两侧活体的一次性手动删除归工单 05（D5 顺序），需椰椰当次授权。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。剩余的 REL-4 拨盘、PRB-3 与 Cursor 核对针对 grok 与 Cursor，已随 7.0.0 删除（ADR 0042）。

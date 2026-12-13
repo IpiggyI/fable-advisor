@@ -6,7 +6,7 @@ ADR 要记的不只是选了什么，更是**为什么否决了替代方案**，
 
 **Blocked by:** 02, 03, 04 — 既有 ADR 的「实施代价」一节记录实际改了什么、付出什么代价，要等三张实现票落地才写得实。
 
-**Status:** ready-for-agent
+Status: resolved
 
 **Spec:** `.scratch/model-routing-and-receipt-gate/spec.md`
 
@@ -23,3 +23,4 @@ ADR 要记的不只是选了什么，更是**为什么否决了替代方案**，
 ## Comments
 
 2026-07-25 — 已实现并通过双轴评审；验收清单逐项核对通过（回归证据见 tests/test_receipt_gate.py 7/7，决策记录见 docs/adr/0005）。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

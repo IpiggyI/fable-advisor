@@ -1,6 +1,6 @@
 # 01：codex runner 换用 gpt-6 白名单，取消自动换模型
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 无
 
 **要做什么：** 主代理按新表派 `gpt-6-luna`、`gpt-6-sol` 时 codex runner 接受；派 `gpt-5.6-*` 时判 `spec_invalid`；astra 在会话建立前失败时 runner 只报告失败，不换成任何其他型号，回执结构不变；README 里 codex 车道的描述与之一致。
@@ -60,3 +60,4 @@ Blocked by: 无
 实现选择：两个原回退用例改写后沿用旧函数名，后在工单 03 的 README 契约里改名为 `case_codex_no_model_switch`、`case_codex_no_model_switch_boundaries`（显示名 `codex no model switch`、`codex no model switch boundaries`），改名后 `19/19` 通过。
 
 结论：本票验收项全部满足（Windows 原生运行除外，已注明）。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

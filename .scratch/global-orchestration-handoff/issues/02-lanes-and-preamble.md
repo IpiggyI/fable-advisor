@@ -2,7 +2,7 @@
 
 **What to build:** `plugin/skills/orchestration/lanes-claude-code.md`、`lanes-cursor.md`、`lane-preamble.md` 按 [spec.md](../spec.md) 的 A3a、A4、A5、A6、B7、B10、D4、N05、Q09 修订。只改这三个文件；`docs/zh/` 孪生由工单 06 处理。
 
-**Status:** ready-for-agent
+Status: resolved
 
 **Blocked by:** 无
 
@@ -50,3 +50,7 @@ rg -n "reserved operations" plugin/skills/orchestration/lane-preamble.md
 awk 'END{print NR" lines"}' plugin/skills/orchestration/lane-preamble.md   # 仍为三段
 git diff --stat -- plugin/skills/orchestration/lanes-claude-code.md plugin/skills/orchestration/lanes-cursor.md plugin/skills/orchestration/lane-preamble.md
 ```
+
+## Comments
+
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

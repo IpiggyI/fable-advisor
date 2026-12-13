@@ -1,6 +1,6 @@
 # 编排工作树过度创建：现状调查与改动清单
 
-Status: needs-triage
+Status: resolved
 
 日期：`2026-12-12`。统计范围：`2026-10-01` 至 `2026-12-12` 的 `cc-usage` 调用记录、`codey` 与 `cc-usage` 仓库同步及开发记录，以及 `fable-advisor` 规则与脚本基线。
 
@@ -120,3 +120,7 @@ Status: needs-triage
 3. `python3 tests/test_shipped_wording.py`：核验交付文案口径与规范型号记法。
 4. 如落地 `P1-3`：`python3 tests/test_batch_scheduler.py` 与 `node tests/test_batch_lifecycle_windows.cjs` 通过。
 5. 实效复盘观测：发布更新后观察 `2` 至 `4` 轮多合同任务，核对「纯单跑建树数为 `0`」「宽检查单独建树数为 `0`」「新建工作树收敛于固定槽位名」。
+
+## Comments
+
+- 2026-12-13 文档整理清账：状态由 `needs-triage` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。P1-3（批次调度器的槽位）记为 ADR 0046 决策 15 的已知缺口。

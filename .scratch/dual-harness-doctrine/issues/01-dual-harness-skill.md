@@ -4,7 +4,7 @@
 
 **Blocked by:** None — can start immediately.
 
-**Status:** ready-for-agent
+Status: resolved
 
 - [x] `skills/orchestration/SKILL.md` 车道表 Invoke 列按 harness 双写；新增 harness 判别与 Cursor 调用小节；Parallelism 补单消息并行 Task 一句
 - [x] Claude Code 节（runner、pending/receipt、receipt gate、dispatch-not-probes、Handoff）经路径限定 diff 审读确认零语义改动
@@ -15,3 +15,4 @@
 ## Comments
 
 2026-08-12 — 已实现。干跑证据为同日会话两次实测（Grok 4.5 分析 receipt-gate.py、GPT-5.6 Sol 分析 run-grok.mjs，行号抽查全对）；diff 审读确认 Claude Code 节仅标题加 "(Claude Code)" 标注与表格单元格 harness 前缀，正文零改动；回归 7/7 passed（脚本为自带 runner，`python3 tests/test_receipt_gate.py` 直跑，非 pytest 收集）。准则散文按 stage 1（spec 无法承载的判断）由架构师亲写，未委派。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

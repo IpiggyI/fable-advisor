@@ -1,6 +1,6 @@
 # 契约只放本契约范围内的检查，昂贵的宽检查归批次，并票按契约验收
 
-Status: resolved（2026-10-02 随 6.1.0 发布；跨厂商验收第三轮修改后接受，措辞修正已并入。椰椰 2026-10-02 审阅通过修订稿，确认 `SKILL.md` 词数上限 2340）
+Status: resolved
 
 日期：2026-10-01。决策见 [ADR 0029](../../docs/adr/0029-scoped-contract-checks-and-batch-defaults.md)，证据见 [问题报告](problem-report.md)。上游交接：`/mnt/d/Development/Local/prompts/docs/plans/fable-advisor-verification-handoff-2026-09.md`。
 
@@ -461,3 +461,4 @@ git diff --check
 - 真实 runner 跑一条输出 200 MiB 的检查：两条 runner 的日志完整（209,715,207 字节），尾部含末尾标记，没有触发上限。
 
 ## Comments
+- 2026-12-13 状态行原有说明移到此处：（2026-10-02 随 6.1.0 发布；跨厂商验收第三轮修改后接受，措辞修正已并入。椰椰 2026-10-02 审阅通过修订稿，确认 `SKILL.md` 词数上限 2340）

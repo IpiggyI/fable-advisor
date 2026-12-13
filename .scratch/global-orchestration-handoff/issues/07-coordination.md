@@ -2,7 +2,7 @@
 
 **What to build:** 主代理亲写的协调件：`CONTEXT.md` 词条（拨盘、填充表、决策类型门）；ADR 0015 记录本次决策；`AGENTS.md` 用户级填充表节改写；`docs/agents/cursor-lane-gate.md`（C10、C11、中文备份新路径）、`docs/agents/plugin-release.md`（C7、C8、C9、Q08）、`docs/agents/domain.md`（B9）、`docs/agents/triage-labels.md`（C13）；版本 5.1.0 两处。
 
-**Status:** ready-for-agent
+Status: resolved
 
 **Blocked by:** 05（`AGENTS.md` 与 `cursor-lane-gate.md` 的路径句要对应迁移后的位置；可与 05 并行起草，05 完成后核对）
 
@@ -27,3 +27,7 @@ rg -n "git add -A" docs/agents/plugin-release.md ; echo "exit=$?"   # 期望无�
 test -f docs/adr/0015-*.md && echo "adr present"
 git diff --check
 ```
+
+## Comments
+
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

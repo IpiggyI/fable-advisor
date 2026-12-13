@@ -2,7 +2,7 @@
 
 **What to build:** 新增 `plugin/agents/explorer.md`（`tools: Read, Grep, Glob`，不写 `effort:`）与中文孪生 `docs/zh/agents/explorer.md`；改 `SKILL.md:62`、`lanes-claude-code.md:3`、`lanes-claude-code.md:5` 三处被实测证伪的 effort 与 `/tasks` 表述。
 
-**Status:** ready-for-agent
+Status: wontfix
 
 **Blocked by:** 无。与 07 的发布互不阻塞；若在 5.1.0 推送前完成，并入 5.1.0，不再单独升版。
 
@@ -43,3 +43,7 @@ git diff --check
 ```
 
 失败判据：`rg` 两条期望无输出的命令任一有命中，或 `SKILL.md` 超过 1960 词，或任一测试脚本非零退出。
+
+## Comments
+
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `wontfix`。椰椰 2026-12-13 按建议定案，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` D 组第 4 项。

@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+Status: resolved
 
 来源：`../spec.md` 实现决定第 5–9 条；ADR 0011（本票修订其"活体须手动拷"）。形态参照 codex-advisor 的 `install-agents.sh`，覆盖策略与之相反（无条件覆盖）。范围：新安装器脚本、新安装器测试、`tests/test_user_level_archive.py`、`docs/agents/plugin-release.md`、`docs/agents/cursor-lane-gate.md`。正典位置不变。
 
@@ -28,3 +28,4 @@
 - 验收：架构师复跑 8/8；读了脚本全文；`git diff --stat` 只含契约内文件。
 - 未完成项：真实家目录安装留给工单 08。当前 `test_user_level_archive.py` 4/6：两侧路由档案活体落后于正典（工单 05 已重写），`--check` 报 differs 并非零退出；退役文件只警告。发布票跑安装器后转绿。
 - 备注：`--check` 对漂移目标打印的是 `warning differs …` 前缀并以非零退出；前缀词表沿用四个，语义靠退出码区分。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

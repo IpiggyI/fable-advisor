@@ -1,6 +1,6 @@
 # 03：三档、格内选择、升级梯与新路由表（端到端）
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01, 02
 
 **要做什么：** 主代理读到的技能正文、车道文档、两个 agent 文件、路由档案、词表、`AGENTS.md`，以及用户读到的 README 与两个清单描述，都用 `mainstay`、`crux`、`rescue` 讲同一套首轮准入、格内选择、换车道和升级梯；路由档案换成用户的新表、新排名、两条已声明假设和 advisor 映射；ADR 0021 记下本批决定。本票落地后仓库不再有任何地方把 light、standard、senior 当现行档位。
@@ -97,3 +97,4 @@ Tier 3 advisor 验收：codex 车道报告模式 `gpt-6-astra[low]`（旧档案 
 - `lanes-cursor.md` 第 14 行"An ad-hoc model pin carries a fixed effort tier"与中文"固定的 effort 档"用 tier/档 指强度。
 - `worker-h`、`worker-xh`、`advisor-md`、`advisor-xh`、`advisor-l`、`explorer-h`（"The claude lane's default explorer"）仍有替档案做路由选择的句子；AG-2、AG-3 只覆盖 `worker-md` 与 `advisor-h`，规格第十五节把其他 advisor 文件列为范围外。
 - 中文车道文档多处用"档位"指 effort（`lanes-claude-code.md` 第 3、7、9、11、13 行等），与 `CONTEXT.md` 的"档位"定义冲突；基线即如此。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

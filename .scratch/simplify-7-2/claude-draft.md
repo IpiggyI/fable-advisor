@@ -1,6 +1,6 @@
 # 7.1.0 之后的五项改动：Claude 独立草稿
 
-Status: needs-triage
+Status: resolved
 
 日期：`2026-12-12`。本稿在阅读 `gemini-plan.md` 之前写成，作为盲双轨的 Claude 一侧。每条结论标明「已核实」或「推断」。
 
@@ -136,3 +136,7 @@ Status: needs-triage
 - 第 2 项修改公开接口，第 4 项放宽验收标准，都命中决策类型门。定案前需要 advisor 咨询与椰椰确认，并写一份新 ADR。
 - 第 2 项决定版本号：采纳则 8.0.0，不采纳则 7.2.0。
 - 预算只够在第 2、3 项删字之后容纳第 4、5 项的新增文字，四项宜同版。
+
+## Comments
+
+- 2026-12-13 文档整理清账：状态由 `needs-triage` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

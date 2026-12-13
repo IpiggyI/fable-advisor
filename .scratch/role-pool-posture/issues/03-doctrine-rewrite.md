@@ -4,7 +4,7 @@
 
 **Blocked by:** None（可立即开始；接口以 spec 为准，不等 01 / 02 落地）
 
-**Status:** ready-for-agent
+Status: resolved
 
 上游：`.scratch/role-pool-posture/spec.md` 的 Solution 与 "概念层（doctrine）" 节为约束性内容；术语以根目录 `CONTEXT.md` 为准。范围：`plugin/skills/orchestration/` 下五个英文 md（中文孪生归 05 票）。产物类别：准则散文。
 
@@ -20,3 +20,4 @@
 ## Comments
 
 2026-09-11 — 已实现（同模派发，inherit）。退役短语 grep exit 1；`SKILL.md` 1955 词（预算约 1.9k，超 5 词，接受）；zh 镜像测试 7/7（文件集未变）。架构师通读 `SKILL.md`、前言全文与两个 harness 文件的新增节，语义与 ADR 0014 十五条决策一致。`handoff-lane.md` 无旧车道名，未改。待办：02b 的 `empty_report` 错误类需补进 `lanes-claude-code.md`（并入 04 票）。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

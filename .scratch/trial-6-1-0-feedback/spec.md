@@ -1,6 +1,6 @@
 # 6.2.0：全局规划与按结果验收、档位校验、会话续用窗口
 
-Status: ready-for-agent（`gpt-6-astra[xhigh]` 评审裁决为「修改后采纳」，本稿已按意见修订；椰椰 2026-10-04 授权了文末第 1、2 项）。进度与未完成的事见 [handoff-2026-10-04.md](handoff-2026-10-04.md)。
+Status: resolved
 
 日期：2026-10-04。证据与诊断见 [问题报告](problem-report.md)。决策将记入 ADR 0030。
 
@@ -313,3 +313,8 @@ D8。
 | 钩子端到端检查 | 阶段一合入后 | 通过，2026-10-04，Claude Code 2.1.287，主会话 `sonnet`，`bypassPermissions`，cwd 为 `/tmp/fa-e2e/cwd`。init 记录的插件表里 fable-advisor 只有 `fable-advisor@inline`，已安装的 6.1.0 被取代。第一次运行：合法路由放行（子代理跑 `claude-haiku-4-5-20251001`）；缺路由行、缺 `model`（理由带合法拨盘）、拨盘不在格里、同模派发的型号不是会话型号，都被拒；`SendMessage` 带路由放行，缺路由被拒（理由给出目标拨盘 `haiku-4-5`），找不到的 agentId 被拒，名字目标和只订阅不被钩子拒绝（宿主自己回 `success: false`）；同模派发 `sonnet-5-5[high]` 放行（子代理跑 `claude-sonnet-5-5`，强度 `high`）；内置 `Explore` 放行。第二次运行设 `ANTHROPIC_DEFAULT_OPUS_MODEL=claude-sonnet-5-5`：`opus` 推出 `sonnet-5-5[high]`，路由写 `opus-5-5[high]` 被拒。第三次运行设 `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` 与 `CLAUDE_CODE_SUBAGENT_MODEL=haiku`：路由写 `sonnet-5-5[high]` 被拒（推出 `haiku-4-5`），写 `haiku-4-5` 放行。所有拒绝理由都以 `fable-advisor route gate:` 开头。`name` 无法覆盖：本版本的 `Agent` 没有 `name` 参数。记录与摘要在 `evidence/batch/e2e/`。范围：这次运行用的是 advisor 返工之前的钩子逻辑；返工改的同模型号核对与 `name` 空值由 `test_route_gate.py` 43/43 覆盖，`hooks.json` 与钩子接线没有再改 |
 | advisor 验收（02 至 05，含行为场景） | 阶段一合入后 | 第一轮：2026-10-03 17:35Z 至 17:41Z，`gpt-6.1-sol[medium]`（已提交，未观测），codex 报告模式，会话 `01a102d5-f0d1-7390-b5b0-5ab1a0561b18`，回执 `evidence/batch/advisor-acceptance-1.json`。裁决「完成以下修改后接受」，提出三处修改，主会话全部采纳：同模派发也要求推出的型号是档案里的型号（改机制，D2 规则 2）；`README.md:76` 仍写证据加差异统计是默认验收（D1 第 3 条）；`name` 为空值时被放行（D2 规则 6）。中文孪生和四个行为场景都通过。三处修改按返工票完成，主会话读差异验收（`evidence/04/acceptance.md`「批次 advisor 验收后的返工」）。复核：同一会话续用，17:48Z 至 17:50Z，回执 `evidence/batch/advisor-acceptance-2.json`，裁决「接受」，三处都已解决，没有引入新的条文与机制差异。**通过** |
 | 说明书渲染检查（`docs/manuals/6.2.0.html`） | 契约 06 验收后 | 通过，2026-10-04。`chrome-headless-shell` 1243，经 DevTools 协议把第 14、15、16、20 节滚到视口顶部后截图，宽度 1440×1000 与 390×844（移动模式）。四节在两种宽度下标题都停在顶部 36 像素处（与 `scroll-padding-top` 一致），排版、代码块、表格正常。两种宽度下页面 `scrollWidth` 都等于 `clientWidth`，没有横向溢出；窄屏超出视口的只有表格，装在带「左右滑动查看完整表格」提示的滑动容器里。观察项，不阻塞：侧栏目录是可滚动容器，停在第 20 节时高亮条目在视口下方，侧栏不自动跟随；这是 6.1.0 沿用的脚本行为，契约要求 CSS 与 JS 与 6.1.0 逐字节相同。说明书没有暗色模式。截图在 `evidence/manual-render/` |
+
+## Comments
+
+- 2026-12-13 状态行原有说明移到此处：（`gpt-6-astra[xhigh]` 评审裁决为「修改后采纳」，本稿已按意见修订；椰椰 2026-10-04 授权了文末第 1、2 项）。进度与未完成的事见 [handoff-2026-10-04.md](handoff-2026-10-04.md)。
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。路由门在真实会话里的拒绝没有单独模拟，由后续真实任务观察（本文件「实施记录」）。

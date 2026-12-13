@@ -2,7 +2,7 @@
 
 **What to build:** `plugin/agents/fable-advisor.md`、`plugin/agents/worker.md` 按 [spec.md](../spec.md) 的 B2、B3、B4、B5、Q01a 修订。只改这两个文件；`docs/zh/` 孪生由工单 06 处理。
 
-**Status:** ready-for-agent
+Status: resolved
 
 **Blocked by:** 无
 
@@ -31,3 +31,7 @@ rg -n "Tier 3|Re-read your diff|own diff" plugin/agents/fable-advisor.md plugin/
 head -8 plugin/agents/fable-advisor.md plugin/agents/worker.md
 git diff --stat -- plugin/agents/
 ```
+
+## Comments
+
+- 2026-12-13 文档整理清账：状态由 `ready-for-agent` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。

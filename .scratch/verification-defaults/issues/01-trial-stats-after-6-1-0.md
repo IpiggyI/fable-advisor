@@ -1,6 +1,6 @@
 # 01: 6.1.0 试用后的统计
 
-Status: needs-info
+Status: wontfix
 
 椰椰会在 cc-usage 里照常做一轮编排开发，用来试用 6.1.0。试用不为评估加任何检查。试用结束后，椰椰在任一会话里说「统计一下」，本票就转为 `ready-for-agent`。统计只读回执和会话记录，不执行任何测试命令。背景见 [前因后果记录](../record.md)。
 
@@ -25,3 +25,4 @@ Status: needs-info
 5. 结果写在本票的 `## Comments` 下，然后把 `Status:` 改为 `resolved`。
 
 ## Comments
+- 2026-12-13 文档整理清账：状态由 `needs-info` 改为 `wontfix`。椰椰 2026-12-13 按建议定案，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` D 组第 5 项。

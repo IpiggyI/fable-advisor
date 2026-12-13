@@ -2,7 +2,7 @@
 
 **What to build:** 本仓不动，只提供文本与清单，由椰椰在 prompts 仓库与用户目录执行。
 
-**Status:** ready-for-human
+Status: wontfix
 
 **Blocked by:** 无
 
@@ -40,3 +40,7 @@
 部署顺序：先把 `fable-advisor-routing.md` 放到两侧 `~/.claude/docs/` 并确认可读 → 换 `~/.claude/CLAUDE.md`、`~/.codex/AGENTS.md` 为新工作副本 → Cursor 真实会话确认入口生效 → 撤旧规则活体（`~/.claude/rules/fable-advisor.md`、`~/.cursor/rules/fable-advisor.mdc`，Windows 同）。
 
 可选清理：`~/.claude/docs/fable-advisor-rule.zh.md`（v4 中文对照，自注不参与加载）；`~/.claude/rules/*.bak-*`、`~/.cursor/rules/*.bak-*` 至少各留一份可恢复版本。
+
+## Comments
+
+- 2026-12-13 文档整理清账：状态由 `ready-for-human` 改为 `wontfix`。椰椰 2026-12-13 按建议定案，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` D 组第 4 项。

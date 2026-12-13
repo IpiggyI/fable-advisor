@@ -2,7 +2,7 @@
 
 **What to build:** 在更新到 5.1.0 的插件上，于 Claude Code 真实会话核对"内置 Explore + 按次 `model`"能否满足只读取证契约与 effort 控制，据结果决定是否新增 `plugin/agents/explorer.md`。
 
-**Status:** needs-info
+Status: wontfix
 
 **Blocked by:** 07（发布）；用户授权两侧 `claude plugin update`
 
@@ -206,3 +206,4 @@
 **g1 反例经另一会话独立核实。** 该会话读本机文件核对（非转述）：`0b5d9469` 会话的 `agent-a07c3b08daa84b969`（meta 记 `agentType: probe-eff-low`、`model: fable`、无 `taskKind`，即后台子代理派发）两段 assistant 记录时间为 `2026-09-16T10:05:59.447Z` 与 `10:06:00.590Z`，模型均 `claude-fable-5-1`、effort 均 `low`、均无 `model_changed`；`~/.claude/settings.json` mtime 为 `10:24:11Z`。整程成功样本比 credits 启用早 18 分 11 秒，故 credits 门禁不可能是逐次生效的确定性预检。双方就"强相关、成因未证、软门禁与概率性门禁无法分辨"达成一致。该会话另确认 g1–g4 四个探针的 effort（low / high / xhigh / medium）全部等于各自项目级定义的声明值，与 c4、c6 方向一致。
 
 **teammate 路径的 fable 样本：用户裁定不补跑。** 这一格按"启用 credits 后未测"归档，是有意留白而非疏漏；后续若要关闭它，最小派发是具名 teammate 加 `model: fable`、读一个文件报一个字段，再看转写两段的 `model`。
+- 2026-12-13 文档整理清账：状态由 `needs-info` 改为 `wontfix`。椰椰 2026-12-13 按建议定案，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` D 组第 4 项。

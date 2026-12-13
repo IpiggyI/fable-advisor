@@ -1,6 +1,6 @@
 # 编排技能按事件加载：提案
 
-Status: ready-for-human
+Status: resolved
 
 ## 问题
 
@@ -184,3 +184,7 @@ consultation mapping in the routing profile and
 - 线上：两侧 `~/.claude/CLAUDE.md` 与 `CLAUDE.en.md` 全文一致；两侧 `~/.codex/AGENTS.md` 只替换编排入口。四个线上文件替换前各留 `.bak-lazy-orchestration-20260928`。
 
 待办：两个插件发版后描述与 E 才生效；部署后用 `scan-skill-loads.py` 复查真实会话。
+
+## Comments
+
+- 2026-12-13 文档整理清账：状态由 `ready-for-human` 改为 `resolved`。已随版本发布，依据见 `.scratch/doc-governance-and-reorg/issues/01-converge-statuses.md` A 组。全局入口之后由 ADR 0038 决策 18 再次改写。
