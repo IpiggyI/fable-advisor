@@ -147,13 +147,13 @@ ADR 0020 发布后，两次编排会话仍然大量重复跑检查。一次检�
 
 - 两侧的 `installed_plugins.json` 里，用户级 fable-advisor 都是 6.1.0。更新时刻：WSL 17:01:05，Windows 17:01:20。
 - 写本记录时重新核对了缓存。WSL 缓存 `~/.claude/plugins/cache/fable-advisor/fable-advisor/6.1.0` 与 `plugin/` 相比只多一个宿主写的 `.in_use`。Windows 缓存忽略 CRLF 后，同样只多一个 `.in_use`。`~/.claude-a/plugins` 是指向 `~/.claude/plugins` 的符号链接，所以两个配置目录共用这一份缓存。
-- 伴生安装器对两个 `--home`（`~` 与 `/mnt/c/Users/Shy`）都报告 `unchanged`。`--check` 退出码 0，`tests/test_user_level_archive.py` 5/5。
+- 伴生安装器对两个 `--home`（`~` 与 `/mnt/c/Users/<user>`）都报告 `unchanged`。`--check` 退出码 0，`tests/test_user_level_archive.py` 5/5。
 - 生效条件：两侧都要重启会话。更新之前启动的会话仍用旧版本，写本记录的会话加载的就是 6.0.0。
 
-**旧的项目级安装记录仍在 WSL 的 `installed_plugins.json` 里。** `/home/hyy` 固定在 5.2.0，`/mnt/c/Users/Shy` 固定在 4.0.0。
+**旧的项目级安装记录仍在 WSL 的 `installed_plugins.json` 里。** `~` 固定在 5.2.0，`/mnt/c/Users/<user>` 固定在 4.0.0。
 
 - 已核实：在子目录启动的会话加载用户级版本。本会话的技能目录和 rustpad 会话的 runner 路径，都指向用户级的 6.0.0。
-- 未核实：项目根正好是 `~` 或 `/mnt/c/Users/Shy` 的会话加载哪一版。
+- 未核实：项目根正好是 `~` 或 `/mnt/c/Users/<user>` 的会话加载哪一版。
 - 09-28 cc-usage 会话加载的 `5.2.0` 目录来自用户级还是项目级安装，现有证据分不出来。
 
 ## 7. 插件之外的因素

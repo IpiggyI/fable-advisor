@@ -308,11 +308,11 @@ codex 车道每个回合第一次请求的缓存命中（已核实，[`tools/cac
 
 | 内容 | 位置 |
 |---|---|
-| 主会话记录 | `~/.claude/projects/-home-hyy-develop-personal-GitHub-cc-usage/be93294f-4abe-4bbe-a2df-73aa8fe76cda.jsonl`（约 20 MB；压缩前一段的摘要在第 1429 行；行号从 1 起） |
+| 主会话记录 | `~/.claude/projects/-home-<user>-develop-personal-GitHub-cc-usage/be93294f-4abe-4bbe-a2df-73aa8fe76cda.jsonl`（约 20 MB；压缩前一段的摘要在第 1429 行；行号从 1 起） |
 | claude 车道 worker | 同名目录下 `subagents/agent-afdfced88a1d10c0a.jsonl`、`agent-a520167d9972b3917.jsonl`、`agent-aa31c9b6551b4c5ad.jsonl` |
 | codex 车道 | `~/.codex/sessions/2026/10/03/rollout-2026-10-03T01-01-35-01a0fd90-6bef-7c92-b316-d31d273db53f.jsonl` 与 `…-01a0fd90-6c00-74e0-9b11-39afb11ecaf1.jsonl` |
 | runner 回执 | 批次修复的回执在 `~/develop/personal/GitHub/cc-usage/.fable-advisor/receipts/`；其余 7 张随工作树删除，内容见主会话记录第 966、1006、1093、1173、1208、1250、1325 行 |
 | cc-usage 任务件 | `~/develop/personal/GitHub/cc-usage/.scratch/feedback-round-1003/`（`spec.md`、`issues/01` 至 `10`） |
-| cc-usage 记忆 | `~/.claude/projects/-home-hyy-develop-personal-GitHub-cc-usage/memory/` |
+| cc-usage 记忆 | `~/.claude/projects/-home-<user>-develop-personal-GitHub-cc-usage/memory/` |
 | `gpt-6-astra` 第一轮的回执 | `.fable-advisor/receipts/862ec27bef571bb685e5726cb6732c1f34ef49b045e96706b0a62806d1406429.json`（本仓，不入库） |
 | 计数与缓存脚本 | 本目录 `tools/` |

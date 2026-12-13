@@ -16,7 +16,7 @@ from datetime import datetime
 
 CODEX = os.path.expanduser('~/.codex/sessions/2026/10/03/')
 SUBAGENTS = os.path.expanduser(
-    '~/.claude/projects/-home-hyy-develop-personal-GitHub-cc-usage/'
+    '~/.claude/projects/'+os.path.expanduser('~').replace('/','-')+'-develop-personal-GitHub-cc-usage/'
     'be93294f-4abe-4bbe-a2df-73aa8fe76cda/subagents/')
 
 

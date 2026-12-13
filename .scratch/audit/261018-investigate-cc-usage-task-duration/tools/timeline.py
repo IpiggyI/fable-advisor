@@ -2,7 +2,7 @@ import sys, os, json, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from analyze import load, ts, classify_bash, text_of
 from datetime import datetime, timezone, timedelta
-P=os.path.expanduser('~/.claude/projects/-home-hyy-develop-personal-GitHub-cc-usage')
+P=os.path.expanduser('~/.claude/projects/'+os.path.expanduser('~').replace('/','-')+'-develop-personal-GitHub-cc-usage')
 def lt(T): return datetime.fromtimestamp(T, timezone(timedelta(hours=8))).strftime('%H:%M')
 E=[e for e in load(f'{P}/{sys.argv[1]}.jsonl') if e.get('timestamp')]
 t0=ts(E[0]['timestamp']); t1=max(ts(e['timestamp']) for e in E)

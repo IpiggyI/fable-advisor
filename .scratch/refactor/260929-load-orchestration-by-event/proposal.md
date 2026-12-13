@@ -25,7 +25,7 @@ Status: resolved
 
 ### A. fable-advisor 全局入口
 
-替换 `CLAUDE.en.md:127-128`，`CLAUDE.zh.md:127-128` 同步翻译；部署时只替换两份线上 `~/.claude/CLAUDE.md`（WSL 与 `/mnt/c/Users/Shy/.claude/CLAUDE.md`）的这两行。
+替换 `CLAUDE.en.md:127-128`，`CLAUDE.zh.md:127-128` 同步翻译；部署时只替换两份线上 `~/.claude/CLAUDE.md`（WSL 与 `/mnt/c/Users/<user>/.claude/CLAUDE.md`）的这两行。
 
 ```
 - Orchestration: `fable-advisor:orchestration` holds the delegation rules. Read and follow it only when one of these happens; otherwise do not load it:
@@ -50,7 +50,7 @@ Status: resolved
 
 ### B. codex-advisor 全局入口
 
-替换 `AGENTS.en.md:127`，`AGENTS.zh.md:127` 同步翻译；部署时只替换两份线上 `~/.codex/AGENTS.md`（WSL 与 `/mnt/c/Users/Shy/.codex/AGENTS.md`）的这一行（两份线上文件在别处与源文件不同，只动这一行）。
+替换 `AGENTS.en.md:127`，`AGENTS.zh.md:127` 同步翻译；部署时只替换两份线上 `~/.codex/AGENTS.md`（WSL 与 `/mnt/c/Users/<user>/.codex/AGENTS.md`）的这一行（两份线上文件在别处与源文件不同，只动这一行）。
 
 ```
 - Orchestration: `codex-advisor:orchestration` holds the delegation rules. Read and follow it only when one of these happens; otherwise do not load it:

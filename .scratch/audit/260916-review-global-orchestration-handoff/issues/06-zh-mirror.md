@@ -22,7 +22,7 @@ Status: resolved
 ## 验证
 
 ```bash
-cd /home/hyy/develop/personal/GitHub/fable-advisor
+cd ~/develop/personal/GitHub/fable-advisor
 python3 tests/test_zh_mirror.py
 rg -n "最高单价|接口签名|多步交付物完成前|TaskOutput\(task_id|以质量换速度|用户规则里|user's rules" docs/zh/ ; echo "exit=$?"   # 期望无输出、exit=1
 for f in SKILL lanes-claude-code lanes-cursor lane-preamble; do echo "$f: en $(grep -c '^#' plugin/skills/orchestration/$f.md) zh $(grep -c '^#' docs/zh/skills/orchestration/$f.md)"; done   # 标题数一致

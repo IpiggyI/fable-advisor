@@ -4,12 +4,19 @@ Issues and specs (you may know a spec as a PRD) for this repo live as markdown f
 
 ## Conventions
 
-- One feature per directory: `.scratch/<feature-slug>/`
-- The spec is `.scratch/<feature-slug>/spec.md`
-- Implementation issues are one file per ticket at `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` — never a single combined tickets file
-- Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings)
+- One work item per directory: `.scratch/<type>/<YYMMDD>-<slug>/`
+  - `<type>` is one of `feature` (a new capability, lane or rule set), `fix` (a defect or a gate hole), `feedback` (a round of post-release or trial feedback spanning several tickets), `refactor` (removal, simplification or restructuring) and `audit` (a review, health check, investigation or usage review)
+  - `<YYMMDD>` is the date the work started; `<slug>` is kebab-case English that starts with a verb and states what the work does (`drop-grok-and-cursor`, `limit-worktree-creation`), not just the subject it touches
+- The spec is `.scratch/<type>/<YYMMDD>-<slug>/spec.md`
+- Evidence goes under `.scratch/<type>/<YYMMDD>-<slug>/evidence/`; it is pruned when the work item closes (see below)
+- Implementation issues are one file per ticket at `.scratch/<type>/<YYMMDD>-<slug>/issues/<NN>-<slug>.md`, numbered from `01` — never a single combined tickets file
+- Triage state is recorded as a plain `Status: <label>` line near the top of each issue file, one label and nothing else (see `triage-labels.md` for the role strings); a note on the state goes under `## Comments`
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading
-- Batch checks are recorded once per feature, under a `## Batch checks` heading in its spec or closing ticket
+- Batch checks are recorded once per work item, under a `## Batch checks` heading in its spec or closing ticket
+- A tracked document links only to tracked files. Cite an untracked file as plain text marked local (`本机保留，未入库`), and an external source by its URL
+- `.gitignore` keeps screenshots, logs, patches and test XML under `.scratch/` out of the repo
+
+## Batch checks` heading in its spec or closing ticket
 
 ## Batch checks
 
@@ -19,7 +26,18 @@ Name each batch check once under `## Batch checks` in the feature's spec or clos
 
 ## When a skill says "publish to the issue tracker"
 
-Create a new file under `.scratch/<feature-slug>/` (creating the directory if needed).
+Create a new file under `.scratch/<type>/<YYMMDD>-<slug>/` (creating the directory if needed).
+
+## When a work item closes
+
+A work item closes when its spec and every issue file carry `Status: resolved` or `Status: wontfix`. Do the following in the same step that writes the last terminal status, before reporting the work as done:
+
+1. Move what outlives the work out of it: a durable rule, term or decision found during the work goes to `CONTEXT.md`, `docs/agents/` or an ADR.
+2. Prune `evidence/`: keep the Markdown reports, and keep a script only when a document outside `evidence/` (spec, ADR, `docs/`, agent memory) names it as reusable. Delete everything else: screenshots, logs, raw JSON, patches, test reports, receipt copies. Then remove empty directories.
+3. In the kept files, replace local user names, user directories, company names and email addresses with placeholders (`~`, `<user>`, `<client-repo-path>`), and make kept scripts locate the repo and tools through relative paths or the home directory.
+4. Append one line under the spec's `## Comments`: the date and what was pruned.
+
+Receipts under `.fable-advisor/receipts/` are not part of the closing step: the SessionStart hook keeps them 30 days because the periodic usage review reads them ([ADR 0047](../adr/0047-remove-telemetry-on-demand-review.md) decision 5, [periodic-review.md](periodic-review.md)).
 
 ## When a skill says "fetch the relevant ticket"
 
@@ -35,9 +53,9 @@ Keep the two separate: `.scratch/` queues work, `.memory/tasks/` archives it.
 
 Used by `/wayfinder`. The **map** is a file with one **child** file per ticket.
 
-- **Map**: `.scratch/<effort>/map.md` — the Notes / Decisions-so-far / Fog body.
-- **Child ticket**: `.scratch/<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body. A `Type:` line records the ticket type (`research`/`prototype`/`grilling`/`task`); a `Status:` line records `claimed`/`resolved`.
+- **Map**: `.scratch/<type>/<YYMMDD>-<effort>/map.md` — the Notes / Decisions-so-far / Fog body.
+- **Child ticket**: `.scratch/<type>/<YYMMDD>-<effort>/issues/NN-<slug>.md`, numbered from `01`, with the question in the body. A `Type:` line records the ticket type (`research`/`prototype`/`grilling`/`task`); a `Status:` line records `claimed`/`resolved`.
 - **Blocking**: a `Blocked by: NN, NN` line near the top. A ticket is unblocked when every file it lists is `resolved`.
-- **Frontier**: scan `.scratch/<effort>/issues/` for files that are open, unblocked, and unclaimed; first by number wins.
+- **Frontier**: scan `.scratch/<type>/<YYMMDD>-<effort>/issues/` for files that are open, unblocked, and unclaimed; first by number wins.
 - **Claim**: set `Status: claimed` and save before any work.
 - **Resolve**: append the answer under an `## Answer` heading, set `Status: resolved`, then append a context pointer (gist + link) to the map's Decisions-so-far in `map.md`.

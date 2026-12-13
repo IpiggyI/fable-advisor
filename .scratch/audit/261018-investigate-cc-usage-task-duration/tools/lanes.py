@@ -1,9 +1,9 @@
 import json, glob, os, re, sys
 from datetime import datetime
 def ts(s): return datetime.fromisoformat(s.replace('Z','+00:00')).timestamp()
-R='/home/hyy/develop/personal/GitHub/cc-usage/.fable-advisor/receipts'
+R=os.path.expanduser('~/develop/personal/GitHub/cc-usage/.fable-advisor/receipts')
 W={'S1':(ts('2026-10-15T01:36:00Z'),ts('2026-10-15T10:05:00Z')),'S2':(ts('2026-10-12T08:39:00Z'),ts('2026-10-12T14:21:00Z'))}
-GD=os.path.expanduser('~/.grok/sessions/%2Fhome%2Fhyy%2Fdevelop%2Fpersonal%2FGitHub%2Fcc-usage')
+GD=os.path.expanduser('~/.grok/sessions/')+os.path.expanduser('~/develop/personal/GitHub/cc-usage').replace('/','%2F')
 FULL=re.compile(r'bun (run )?test(?!\s+(\S*test/|\S+\.test\.ts|-t))')
 def grok_window(sid, a, b):
     ph={}; last=None

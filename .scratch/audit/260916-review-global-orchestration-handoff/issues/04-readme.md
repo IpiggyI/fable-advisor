@@ -30,7 +30,7 @@ Status: resolved
 ## 验证
 
 ```bash
-cd /home/hyy/develop/personal/GitHub/fable-advisor
+cd ~/develop/personal/GitHub/fable-advisor
 rg -n "in your rules|longer than an interface signature|/model fable|actually used|highest unit price|trading quality|declaring a multi-step deliverable done|grok-implementer|v3.1 upgrades" README.md ; echo "exit=$?"   # 期望无输出、exit=1
 rg -n "IpiggyI/fable-advisor|DannyMac180|routing profile|Tier 3|lanes-cursor.md|lanes-claude-code.md|CLAUDE_CODE_SUBAGENT_MODEL" README.md
 wc -w README.md   # 期望明显低于 2100

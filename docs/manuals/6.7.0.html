@@ -567,7 +567,7 @@ node "&lt;plugin-root&gt;/scripts/run-grok.mjs" --spec .fable-advisor/pending/&l
   <p>每个目标打印动作前缀：<code class="mono">installed</code> / <code class="mono">unchanged</code> / <code class="mono">warning</code>。</p>
   <p><code class="mono">~/.cursor/hooks.json</code>：只检测 <code class="mono">preToolUse</code> 里是否有包含 <code class="mono">fable-lane-family-gate.py</code> 的命令字段。文件不存在或没有该条目时打印 <code class="mono">warning</code>，退出码不变，不修改该文件。</p>
   <p>本机两侧一次写入：</p>
-  <pre class="mono">python3 scripts/install-user-level.py --home ~ --home /mnt/c/Users/Shy</pre>
+  <pre class="mono">python3 scripts/install-user-level.py --home ~ --home /mnt/c/Users/&lt;user&gt;</pre>
 </section>
 
 <section class="manual-section" id="section-10" aria-labelledby="heading-10">
@@ -869,7 +869,7 @@ node "&lt;plugin-root&gt;/scripts/run-grok.mjs" --spec .fable-advisor/pending/&l
     <ol>
       <li>两侧都跑插件更新：<code class="mono">claude plugin marketplace update fable-advisor</code>，然后 <code class="mono">claude plugin update fable-advisor@fable-advisor</code>。Windows 侧从 WSL 执行：<code class="mono">cd /mnt/c &amp;&amp; cmd.exe /c "claude plugin marketplace update fable-advisor &amp;&amp; claude plugin update fable-advisor@fable-advisor"</code>。</li>
       <li>确认两侧缓存都出现 <code class="mono">6.7.0</code>，并抽查新内容已落地：缓存里的 <code class="mono">skills/orchestration/routing-profile.md</code> 含 <code class="mono">declared on 2026-11-17</code>；<code class="mono">scripts/run-codex.mjs</code> 含 <code class="mono">gpt-6.2-astra</code>。</li>
-      <li>从本仓检出跑伴生安装器：<code class="mono">python3 scripts/install-user-level.py --home ~ --home /mnt/c/Users/Shy</code>，再加 <code class="mono">--check</code> 确认没有漂移。本版没有改动用户级文件，照常运行即可。</li>
+      <li>从本仓检出跑伴生安装器：<code class="mono">python3 scripts/install-user-level.py --home ~ --home /mnt/c/Users/&lt;user&gt;</code>，再加 <code class="mono">--check</code> 确认没有漂移。本版没有改动用户级文件，照常运行即可。</li>
       <li>重启两侧正在运行的 Claude Code 与 Cursor 会话。插件缓存只在新会话生效，正在运行的会话继续用旧档案。</li>
     </ol>
   </div>

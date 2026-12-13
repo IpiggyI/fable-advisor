@@ -6,8 +6,8 @@ Cursor 用户级 `preToolUse` hook：`Task` 派发 `fable-advisor` / `implemente
 
 仓库留档（权威脚本，不随插件分发）在 `cursor-hooks/`，见 [ADR 0011](../../../docs/adr/0011-cursor-lane-family-gate-user-level.md)。活体仍在用户目录，不在 `plugin/hooks/`（那边只有 Claude Code 的 receipt-gate）：
 
-- Windows：`C:\Users\Shy\.cursor\hooks\fable-lane-family-gate.py`、`C:\Users\Shy\.cursor\hooks.json`
-- WSL：`/home/hyy/.cursor/hooks/`（`hooks.json` 与 Windows 份已分叉）
+- Windows：`C:\Users\<user>\.cursor\hooks\fable-lane-family-gate.py`、`C:\Users\<user>\.cursor\hooks.json`
+- WSL：`~/.cursor/hooks/`（`hooks.json` 与 Windows 份已分叉）
 
 ## Tickets
 

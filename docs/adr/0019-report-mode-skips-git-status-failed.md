@@ -7,7 +7,7 @@
 
 ## 背景
 
-5.2.0 让报告模式在 `dirty_baseline: true` 时不再误判 `unexpected_diff`。运行后的 `git status` 失败仍对两种模式抛 `git_status_failed`。广州仓 `D:\Tellhow\Projects\Idea\GuangDong\GuangZhou` 是 SVN/IDEA 工程，没有 `.git`。2026-09-17 三次 report（schema 盘点、`SYSTEMPARAMSBUILD.xml`、JDBC）CLI 均 `exit_status: 0` 且写出 `report`，receipt 却是 `git_status_failed`、`dirty_baseline: null`，Cursor 背景命令因此退出码 1。
+5.2.0 让报告模式在 `dirty_baseline: true` 时不再误判 `unexpected_diff`。运行后的 `git status` 失败仍对两种模式抛 `git_status_failed`。一个客户仓库（`<客户仓库路径>`） 是 SVN/IDEA 工程，没有 `.git`。2026-09-17 三次 report（schema 盘点、`SYSTEMPARAMSBUILD.xml`、JDBC）CLI 均 `exit_status: 0` 且写出 `report`，receipt 却是 `git_status_failed`、`dirty_baseline: null`，Cursor 背景命令因此退出码 1。
 
 `git_status_failed` 在 implement 模式有对应物：runner 无法证明写过什么。报告模式的写保护是只读工具集；git 不可用时这条共享门没有可核对象。
 

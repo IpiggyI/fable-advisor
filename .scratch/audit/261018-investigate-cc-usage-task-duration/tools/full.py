@@ -2,7 +2,7 @@ import sys, os, json, re, glob
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from analyze import load, ts, text_of
 from datetime import datetime, timezone, timedelta
-P=os.path.expanduser('~/.claude/projects/-home-hyy-develop-personal-GitHub-cc-usage')
+P=os.path.expanduser('~/.claude/projects/'+os.path.expanduser('~').replace('/','-')+'-develop-personal-GitHub-cc-usage')
 def lt(T): return datetime.fromtimestamp(T, timezone(timedelta(hours=8))).strftime('%H:%M')
 FULL=re.compile(r'bun (?:run )?test(?=\s*($|[>|;&)2]))',re.M)
 RAN=re.compile(r'(\d+) pass|(\d+) fail|Ran (\d+) tests? across (\d+) files?\. \[([\d.]+)(ms|s)\]')

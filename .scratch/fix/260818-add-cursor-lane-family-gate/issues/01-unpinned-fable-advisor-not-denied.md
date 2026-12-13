@@ -13,16 +13,16 @@ Harness: Cursor Windows（漏拦会话）
 
 ## 现场（已核实）
 
-1. 会话 transcript `C:\Users\Shy\.cursor\projects\d-Development-Local-skills\agent-transcripts\ec446abc-0819-4b4c-b596-d2f21ff62c6f\ec446abc-0819-4b4c-b596-d2f21ff62c6f.jsonl` 第 12 行，`tool_use.name=Task`，`input` 键为 `description` / `model` / `prompt` / `subagent_type`：
+1. 会话 transcript `C:\Users\<user>\.cursor\projects\d-Development-Local-skills\agent-transcripts\ec446abc-0819-4b4c-b596-d2f21ff62c6f\ec446abc-0819-4b4c-b596-d2f21ff62c6f.jsonl` 第 12 行，`tool_use.name=Task`，`input` 键为 `description` / `model` / `prompt` / `subagent_type`：
    - `subagent_type` = `fable-advisor`
    - `model` = `inherit`
    - `model` 键存在（不是省略）
 2. 子代理跑完：同目录 `subagents\92c8429d-6a77-4c84-bf4a-a9f4d3c08ddb.jsonl`
-3. `C:\Users\Shy\.cursor\hooks.json` 已挂 `preToolUse`，`matcher` 为 `Task`，命令为 `python C:/Users/Shy/.cursor/hooks/fable-lane-family-gate.py`，**无** `failClosed`
+3. `C:\Users\<user>\.cursor\hooks.json` 已挂 `preToolUse`，`matcher` 为 `Task`，命令为 `python C:/Users/<user>/.cursor/hooks/fable-lane-family-gate.py`，**无** `failClosed`
 4. `fable-lane-family-gate.py` 的 `decide()` 对 `{subagent_type: fable-advisor, model: inherit}` 返回 `deny`（`--self-test` 第 4 条；2026-08-18 本机复跑 `self-test ok 9`）
-5. deny 日志路径 `C:\Users\Shy\.cursor\hooks\logs\fable-lane-family-gate.jsonl`：目录存在、文件不存在。脚本只在 `permission=="deny"` 时写日志 → **deny 分支未执行**
+5. deny 日志路径 `C:\Users\<user>\.cursor\hooks\logs\fable-lane-family-gate.jsonl`：目录存在、文件不存在。脚本只在 `permission=="deny"` 时写日志 → **deny 分支未执行**
 
-WSL 另有 `/home/hyy/.cursor/hooks/` 与另一份 `hooks.json`（与 Windows 份不是同一文件）。本次漏拦发生在 Windows Cursor。未点名不要改 WSL 用户级 `hooks.json`。
+WSL 另有 `~/.cursor/hooks/` 与另一份 `hooks.json`（与 Windows 份不是同一文件）。本次漏拦发生在 Windows Cursor。未点名不要改 WSL 用户级 `hooks.json`。
 
 ## 不是原因（已排除）
 
@@ -52,7 +52,7 @@ WSL 另有 `/home/hyy/.cursor/hooks/` 与另一份 `hooks.json`（与 Windows �
 2. **hook 跑了，payload 不是 `tool_input` dict**：走上表静默 allow。
 3. **`decide` 之前进程 fail-open**：同样无日志。
 
-脚本头注释「Cursor 3.16.17，2026-08-17，preToolUse 看见 omitted model 且认 deny」**不能**当作 2026-08-18 这条 Windows + Grok 调用已进同一管道。那是前一日记录；测试会话还提到 WSL 路径 `/home/hyy/.cursor/hooks/`。
+脚本头注释「Cursor 3.16.17，2026-08-17，preToolUse 看见 omitted model 且认 deny」**不能**当作 2026-08-18 这条 Windows + Grok 调用已进同一管道。那是前一日记录；测试会话还提到 WSL 路径 `~/.cursor/hooks/`。
 
 ## 实施步骤
 
@@ -94,12 +94,12 @@ WSL 另有 `/home/hyy/.cursor/hooks/` 与另一份 `hooks.json`（与 Windows �
 
 - 不要用「父会话已是旗舰所以 inherit 无损」当放行理由。漏拦会话父模型是 Grok 4.6，正是 hook 要防的静默降级。
 - 不要先改 `decide()` 里的家族 token 来绕过漏拦。
-- 未经用户点名不要改 `/home/hyy/.cursor/hooks.json`。Windows 与 WSL 的用户级 `hooks.json` 已经分叉。
+- 未经用户点名不要改 `~/.cursor/hooks.json`。Windows 与 WSL 的用户级 `hooks.json` 已经分叉。
 
 ## 证据指针
 
-- hook：`C:\Users\Shy\.cursor\hooks\fable-lane-family-gate.py`
-- 配置：`C:\Users\Shy\.cursor\hooks.json`
+- hook：`C:\Users\<user>\.cursor\hooks\fable-lane-family-gate.py`
+- 配置：`C:\Users\<user>\.cursor\hooks.json`
 - 本会话 Task：transcript `ec446abc-0819-4b4c-b596-d2f21ff62c6f.jsonl` 第 12 行
 - 子代理产物：同目录 `subagents\92c8429d-6a77-4c84-bf4a-a9f4d3c08ddb.jsonl`
 - Cursor hooks 文档：`preToolUse` 输入含 `tool_name` + `tool_input` 对象；顶层 `model` 是父会话模型；`subagentStart` 另有 `subagent_type` / `subagent_model`（2026-08-18 查 [hooks.md](https://cursor.com/docs/hooks.md)）
@@ -110,7 +110,7 @@ WSL 另有 `/home/hyy/.cursor/hooks/` 与另一份 `hooks.json`（与 Windows �
 
 Cursor hook 日志（`workspaceId-3eb39591`，2026-08-18T02:16:33Z）已经是现场 stdin：
 
-- 假设 1 否：`python C:/Users/Shy/.cursor/hooks/fable-lane-family-gate.py` 跑了，exit 0，658ms。
+- 假设 1 否：`python C:/Users/<user>/.cursor/hooks/fable-lane-family-gate.py` 跑了，exit 0，658ms。
 - 假设 2 否：INPUT 是 `tool_name=Task` + `tool_input={model: inherit, subagent_type: fable-advisor}`。
 - 假设 3 收敛：OUTPUT 是恰好 `{"permission":"allow"}`。同一份 INPUT 用 Windows Python `subprocess` 喂进去是 **deny**；空 stdin 才是 **allow**。`decide()` 没漏 inherit。
 
@@ -130,7 +130,7 @@ WSL 本会话真 Task（`raw_len` 均 >0，stdin 到了）：
 - allow：`explore` + `inherit`
 - allow：带 `resume` 的 `fable-advisor` + `inherit`
 
-待椰椰在 **Windows Cursor / skills 仓** 再派一次不钉模型的 `fable-advisor`：看拦截文案、子代理是否未启动、`C:\Users\Shy\.cursor\hooks\logs\fable-lane-family-gate.jsonl` 新行的 `raw_len` / `reason`。`raw_len=0` 或 `reason=empty_stdin` 就坐实兄弟 hook 抢 stdin；`raw_len>0` 且未钉模型 deny 则本票在 Windows 也收口。
+待椰椰在 **Windows Cursor / skills 仓** 再派一次不钉模型的 `fable-advisor`：看拦截文案、子代理是否未启动、`C:\Users\<user>\.cursor\hooks\logs\fable-lane-family-gate.jsonl` 新行的 `raw_len` / `reason`。`raw_len=0` 或 `reason=empty_stdin` 就坐实兄弟 hook 抢 stdin；`raw_len>0` 且未钉模型 deny 则本票在 Windows 也收口。
 
 ### 2026-08-18 UTF-8 BOM（Windows 钉 fable 仍被拦）
 

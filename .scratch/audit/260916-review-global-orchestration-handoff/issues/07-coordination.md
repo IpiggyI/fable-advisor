@@ -20,7 +20,7 @@ Status: resolved
 ## 验证
 
 ```bash
-cd /home/hyy/develop/personal/GitHub/fable-advisor
+cd ~/develop/personal/GitHub/fable-advisor
 rg -n "5.1.0" plugin/.claude-plugin/plugin.json .claude-plugin/marketplace.json
 rg -n "user-rules" AGENTS.md docs/agents/ ; echo "exit=$?"   # 期望无输出
 rg -n "git add -A" docs/agents/plugin-release.md ; echo "exit=$?"   # 期望无输出

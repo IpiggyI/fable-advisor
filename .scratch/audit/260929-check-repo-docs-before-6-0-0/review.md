@@ -466,13 +466,13 @@ Status: resolved
 
 #### RS2（S4）运行伴生安装器
 
-- 安装器写两侧的 `~/.cursor/rules/fable-lane-pin.mdc` 与 `~/.cursor/hooks/fable-lane-family-gate.py`（WSL 家目录与 `/mnt/c/Users/Shy`）。这是仓外写入，工单 05 已列为需授权。
+- 安装器写两侧的 `~/.cursor/rules/fable-lane-pin.mdc` 与 `~/.cursor/hooks/fable-lane-family-gate.py`（WSL 家目录与 `/mnt/c/Users/<user>`）。这是仓外写入，工单 05 已列为需授权。
 - "本轮另行处理的改动"落地后，安装器不再删除任何文件。
 - 建议 R01 在工单 05 运行安装器之前落地，一次装好。
 
 #### RS3（新）一次性删除两侧的路由档案活体与全局提示词里的路径指令
 
-- 对象（2026-09-29 只读检查）：WSL 的 `~/.claude/docs/fable-advisor-routing.md`（6314 字节，2026-09-16）；Windows 的 `/mnt/c/Users/Shy/.claude/docs/fable-advisor-routing.md`（6314 字节，2026-09-18）；两侧 `~/.claude/CLAUDE.md:132` 的 "Model allocation" 一行；prompts 仓库的档案快照。旧规则文件 `~/.claude/rules/fable-advisor.md` 与 `~/.cursor/rules/fable-advisor.mdc` 在两侧都已不存在。
+- 对象（2026-09-29 只读检查）：WSL 的 `~/.claude/docs/fable-advisor-routing.md`（6314 字节，2026-09-16）；Windows 的 `/mnt/c/Users/<user>/.claude/docs/fable-advisor-routing.md`（6314 字节，2026-09-18）；两侧 `~/.claude/CLAUDE.md:132` 的 "Model allocation" 一行；prompts 仓库的档案快照。旧规则文件 `~/.claude/rules/fable-advisor.md` 与 `~/.cursor/rules/fable-advisor.mdc` 在两侧都已不存在。
 - 原顺序保护什么：已安装的 5.2.0 技能只读调用方点名的档案，两侧全局提示词点名的正是这两份活体。两侧装上 6.0.0 并重启之前删除，当前会话的模型分配会读不到档案。
 - 做法：按工单 06 D5 的顺序执行。两侧装上 6.0.0 并重启，删除全局提示词那一行，逐侧确认新会话读取插件档案，然后手动删除两份活体，每侧单独断言文件已不存在。
 - 这是仓外删除，git 无法恢复，需要椰椰当次授权。

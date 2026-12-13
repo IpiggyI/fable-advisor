@@ -208,7 +208,7 @@ Status: resolved
 
 ### D8 codex-advisor 交接
 
-发布之后，主会话核对 `/home/hyy/develop/personal/GitHub/codex-advisor` 是否有同样的三个问题。有就按该仓库的惯例写一份交接文档放进去；该仓库的提交另行请椰椰授权。
+发布之后，主会话核对 `~/develop/personal/GitHub/codex-advisor` 是否有同样的三个问题。有就按该仓库的惯例写一份交接文档放进去；该仓库的提交另行请椰椰授权。
 
 ## 契约与阶段
 

@@ -37,14 +37,14 @@ PRB-1：用工作树的 `plugin/scripts/run-grok.mjs`，报告模式，不传 `m
 | 项 | 值 | 来源 |
 |---|---|---|
 | `grok_session_id` | `c2144cf3-51b8-45a7-81a9-a8bc522d73a4` | 回执 |
-| 回合型号 | `grok-4.7` | `~/.grok/sessions/%2Fhome%2Fhyy%2Fdevelop%2Fpersonal%2FGitHub%2Ffable-advisor/c2144cf3-…/events.jsonl` 的 `turn_started.model_id` |
+| 回合型号 | `grok-4.7` | `~/.grok/sessions/%2Fhome%2F<user>%2Fdevelop%2Fpersonal%2FGitHub%2Ffable-advisor/c2144cf3-…/events.jsonl` 的 `turn_started.model_id` |
 | 逐条消息型号 | `grok-4.7-build`（`model_fingerprint` `fp_5719f1aec35dd73c`） | 同目录 `chat_history.jsonl` 的 assistant 记录 |
 | 强度 | `high`（未传 `effort` 时的 CLI 默认） | 同目录记录的 `reasoning_effort` |
 | CLI 目录 | `Default model: grok-4.7`；另列 `grok-4.7-build-fast`、`grok-4.6`、`grok-4.5`、`grok-s2a` | `grok models`（2026-09-27） |
 
 结论：CLI 默认型号是 `grok-4.7`，不需要第二次传 `model` 的运行。按 N11，档案、车道文档与 README 写"省略 `model`，跟随 CLI 默认，当前 `grok-4.7`"。`chat_history.jsonl` 里的 `grok-4.7-build` 是服务端的构建名，目录里没有同名条目（只有 `grok-4.7-build-fast`），REL-4 以 `events.jsonl` 的 `turn_started.model_id` 为型号证据，并照录消息级构建名。S3 不触发。
 
-PRB-2：`fable-advisor:explorer-h`，不传 `name`，每次一个别名，最小任务含一次 `Read`。证据是本会话 `~/.claude-a/projects/-home-hyy-develop-personal-GitHub-fable-advisor/8763056e-…/subagents/agent-*.jsonl` 中全部 assistant 记录的 `message.model` 集合。
+PRB-2：`fable-advisor:explorer-h`，不传 `name`，每次一个别名，最小任务含一次 `Read`。证据是本会话 `~/.claude-a/projects/-home-<user>-develop-personal-GitHub-fable-advisor/8763056e-…/subagents/agent-*.jsonl` 中全部 assistant 记录的 `message.model` 集合。
 
 | 别名 | 子代理记录 | `message.model` 集合 | 期望 | 结果 |
 |---|---|---|---|---|

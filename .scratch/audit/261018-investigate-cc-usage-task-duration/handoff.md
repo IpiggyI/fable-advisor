@@ -16,7 +16,7 @@
 
 ## 复查
 
-脚本在 [tools/](tools/)，都只读。会话记录在 `~/.claude/projects/-home-hyy-develop-personal-GitHub-cc-usage/`，参数是会话编号。
+脚本在 [tools/](tools/)，都只读。会话记录在 `~/.claude/projects/-home-<user>-develop-personal-GitHub-cc-usage/`，参数是会话编号。
 
 | 脚本 | 用途 | 命令 |
 |---|---|---|

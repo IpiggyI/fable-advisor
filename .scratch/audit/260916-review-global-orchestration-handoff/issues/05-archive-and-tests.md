@@ -11,7 +11,7 @@ Status: resolved
 1. 删除 `user-rules/claude-fable-advisor.md`、`user-rules/cursor-fable-advisor.mdc`、`user-rules/zh/claude-fable-advisor.md`、`user-rules/zh/cursor-fable-advisor.mdc`。
 2. `git mv user-rules/zh/fable-lane-pin.mdc cursor-hooks/zh/fable-lane-pin.mdc`；删除空目录 `user-rules/`。文件内容若引用自身旧路径或 `user-rules/`，改为新路径；"不是活体" 声明句保留。
 3. `tests/test_user_level_archive.py`：
-   - `ENGLISH` 只保留 `cursor-hooks/fable-lane-pin.mdc` 一组，其活体列表为 `~/.cursor/rules/fable-lane-pin.mdc`、`/mnt/c/Users/Shy/.cursor/rules/fable-lane-pin.mdc`、`PROMPTS_RULES/fable-lane-pin.cursor.mdc`（现有第三组只列 prompts 副本，此次补两处活体，因为它们是 `docs/agents/cursor-lane-gate.md` 记录的部署路径）。
+   - `ENGLISH` 只保留 `cursor-hooks/fable-lane-pin.mdc` 一组，其活体列表为 `~/.cursor/rules/fable-lane-pin.mdc`、`/mnt/c/Users/<user>/.cursor/rules/fable-lane-pin.mdc`、`PROMPTS_RULES/fable-lane-pin.cursor.mdc`（现有第三组只列 prompts 副本，此次补两处活体，因为它们是 `docs/agents/cursor-lane-gate.md` 记录的部署路径）。
    - `CHINESE` 只保留 `cursor-hooks/zh/fable-lane-pin.mdc`；`USER_RULES`、`USER_RULES_ZH` 常量删除。
    - 模块 docstring 改为描述 pin 规则的存档检查。
    - 漂移断言、`SKIP` 提示、退出码逻辑不变。
@@ -29,7 +29,7 @@ Status: resolved
 ## 验证
 
 ```bash
-cd /home/hyy/develop/personal/GitHub/fable-advisor
+cd ~/develop/personal/GitHub/fable-advisor
 test ! -d user-rules && echo "user-rules removed"
 test -f cursor-hooks/zh/fable-lane-pin.mdc && rg -n "不是活体" cursor-hooks/zh/fable-lane-pin.mdc
 python3 tests/test_user_level_archive.py

@@ -3,3 +3,7 @@ demo/
 .fable-advisor/
 docs/issues/
 __pycache__/
+.scratch/**/*.png
+.scratch/**/*.log
+.scratch/**/*.patch
+.scratch/**/*.junit.xml

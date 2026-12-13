@@ -49,7 +49,7 @@ advisor|fable-5-1[low]|fable-5-1[medium]|fable-5-1[high*,xhigh]
 
 8. **Cursor 门的触发名跟随 advisor 集合。** `cursor-hooks/fable-lane-family-gate.py` 原先以单一常量 `NAMED_AGENT = "fable-advisor"` 判定"需要显式非 inherit 模型"的派发；该名字退役后门会守空气，而真正需要守的四个 `advisor-*` 不在触发名单里。改为覆盖本角色池的全部 advisor 文件，并要求新增 advisor 档位时不漏守；`resume` 豁免、输入形状兼容（`tool_input` / `toolInput` / `arguments` / 字符串化 JSON）、deny 文案格式一律不变。连带更新 `cursor-hooks/fable-lane-pin.mdc` 及其中文备份、`tests/test_lane_family_gate.py` 的断言、`README.md` 与 `CONTEXT.md` 的门描述。
 
-9. **仓外活副本须由用户部署。** `tests/test_lane_family_gate.py` 与 `tests/test_user_level_archive.py` 对 `~/.cursor/` 与 `/mnt/c/Users/Shy/.cursor/` 的活副本做漂移检查。改了 `cursor-hooks/` 之后，这两项在部署前必然失败；实施方不得为让检查变绿而写仓外路径，失败项如实报告并留给用户执行。
+9. **仓外活副本须由用户部署。** `tests/test_lane_family_gate.py` 与 `tests/test_user_level_archive.py` 对 `~/.cursor/` 与 `/mnt/c/Users/<user>/.cursor/` 的活副本做漂移检查。改了 `cursor-hooks/` 之后，这两项在部署前必然失败；实施方不得为让检查变绿而写仓外路径，失败项如实报告并留给用户执行。
 
 ## 未采纳
 

@@ -61,7 +61,7 @@ def codex(f, since=None, until=None):
                 j=json.loads(a); c=j.get("cmd") or j.get("command")
                 if c: yield c if isinstance(c,str) else " ".join(c)
             except Exception: pass
-G=os.path.expanduser("~/.grok/sessions/%2Fhome%2Fhyy%2Fdevelop%2Fpersonal%2FGitHub%2Frustpad/")
+G=os.path.expanduser("~/.grok/sessions/")+os.path.expanduser("~/develop/personal/GitHub/rustpad").replace("/","%2F")+"/"
 C=os.path.expanduser("~/.codex/sessions/2026/10/01/")
 import glob
 c03=glob.glob(C+"rollout-2026-10-01T16-43-02-*.jsonl")[0]

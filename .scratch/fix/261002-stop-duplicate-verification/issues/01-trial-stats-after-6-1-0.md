@@ -10,7 +10,7 @@ Status: wontfix
 
 ## 做法
 
-1. 找到试用会话：`~/.claude/projects/-home-hyy-develop-personal-GitHub-cc-usage/` 下 2026-10-02 之后的主会话 `.jsonl`，以及同名目录下的 `subagents/`。先按记录第 9.1 节确认它加载的是 6.1.0；如果不是，只报告版本问题，不往下统计。
+1. 找到试用会话：`~/.claude/projects/-home-<user>-develop-personal-GitHub-cc-usage/` 下 2026-10-02 之后的主会话 `.jsonl`，以及同名目录下的 `subagents/`。先按记录第 9.1 节确认它加载的是 6.1.0；如果不是，只报告版本问题，不往下统计。
 2. 对照四个信号：
 
 | 信号 | 怎么看 | 09-28 的基线 |

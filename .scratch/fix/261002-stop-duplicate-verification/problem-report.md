@@ -223,7 +223,7 @@ runner 没有把同一个列表跑两遍，18 次来自列表的内容。每份�
 
 | 项 | 状态 | 影响 |
 |---|---|---|
-| cc-usage 会话加载的 fable-advisor | 缓存目录名为 `5.2.0`，内容在 2026-09-21 被覆盖为提交 `e5d65a4`；家目录 `/home/hyy` 的项目级安装固定在 5.2.0 | 版本号与内容不一致，排查时容易误判版本 |
+| cc-usage 会话加载的 fable-advisor | 缓存目录名为 `5.2.0`，内容在 2026-09-21 被覆盖为提交 `e5d65a4`；家目录 `~` 的项目级安装固定在 5.2.0 | 版本号与内容不一致，排查时容易误判版本 |
 | 已安装的 6.0.0 | 不含 ADR 0026、0027、0028 | 后台等待、运行标记、中途纠正都不在用户环境里 |
 | codex-advisor | 会话时为 0.2.0，技能清单给出的路径不存在，车道自己找到了实际安装位置；2026-09-30 起为 0.3.1 | 0.3.1 的验收一节措辞相近，车道内验收仍会出现 |
 | 全局提示词 | `~/.claude-a/CLAUDE.md` 是指向 `~/.claude/CLAUDE.md` 的符号链接，后者与源文件 `current-prompts/CLAUDE.en.md` 相同；`~/.codex/AGENTS.md` 与源文件 `AGENTS.en.md` 只差 FastCtx 一段和一条项目路径 | 没有与验证相关的漂移 |
@@ -275,10 +275,10 @@ runner 没有把同一个列表跑两遍，18 次来自列表的内容。每份�
 
 ## 10. 证据位置
 
-- cc-usage 主会话：`~/.claude-a/projects/-home-hyy-develop-personal-GitHub-cc-usage/a39e68e3-be6d-48dd-b2ed-cd04dd6960ec.jsonl`；worker 记录在同名目录的 `subagents/` 下：`agent-aaf3021fb3d6e6f1f`（04、05）、`agent-a9c44bc8fccea40e6`（06 至 09）、`agent-a47ef5d708f45395a`（10）、`agent-a23931579a2fa19e9`（11）
+- cc-usage 主会话：`~/.claude-a/projects/-home-<user>-develop-personal-GitHub-cc-usage/a39e68e3-be6d-48dd-b2ed-cd04dd6960ec.jsonl`；worker 记录在同名目录的 `subagents/` 下：`agent-aaf3021fb3d6e6f1f`（04、05）、`agent-a9c44bc8fccea40e6`（06 至 09）、`agent-a47ef5d708f45395a`（10）、`agent-a23931579a2fa19e9`（11）
 - cc-usage 回执：`~/develop/personal/GitHub/cc-usage/.fable-advisor/receipts/`；票据与 spec：`~/develop/personal/GitHub/cc-usage/.scratch/feedback-round-0928/`
-- cc-usage 记忆：`~/.claude/projects/-home-hyy-develop-personal-GitHub-cc-usage/memory/`
-- grok 车道：`~/.grok/sessions/%2Fhome%2Fhyy%2Fdevelop%2Fpersonal%2FGitHub%2Fcc-usage/`，票 02 为 `56898090-05ff-4578-93ab-a774dc39c71d`，票 03 为 `8a7028e0-302a-4dcc-96f5-31fc9d3cf702`
+- cc-usage 记忆：`~/.claude/projects/-home-<user>-develop-personal-GitHub-cc-usage/memory/`
+- grok 车道：`~/.grok/sessions/%2Fhome%2F<user>%2Fdevelop%2Fpersonal%2FGitHub%2Fcc-usage/`，票 02 为 `56898090-05ff-4578-93ab-a774dc39c71d`，票 03 为 `8a7028e0-302a-4dcc-96f5-31fc9d3cf702`
 - codex 车道：`~/.codex/sessions/2026/09/28/`，票 01 为 `01a0e7fc-4b41-77d2-af21-63d7f94a6f0c`，票 13 为 `01a0e84c-ae5e-7e21-b8df-55d74d99181e`，票 13 的子代理为同目录 21:57、21:58、22:22、22:24、22:28（本地时间）开始的 5 个 rollout
-- rustpad 主会话：`~/.claude-a/projects/-home-hyy-develop-personal-GitHub-rustpad/129c2bee-c1f8-4a72-8bdc-1897833c95d9.jsonl`；台账：`~/develop/personal/GitHub/rustpad/.fable-advisor/test-ledger.md`
+- rustpad 主会话：`~/.claude-a/projects/-home-<user>-develop-personal-GitHub-rustpad/129c2bee-c1f8-4a72-8bdc-1897833c95d9.jsonl`；台账：`~/develop/personal/GitHub/rustpad/.fable-advisor/test-ledger.md`
 - 全局提示词源文件：`/mnt/d/Development/Local/prompts/current-prompts/CLAUDE.en.md`、`AGENTS.en.md`

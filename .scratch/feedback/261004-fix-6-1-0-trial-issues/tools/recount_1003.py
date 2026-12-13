@@ -37,7 +37,7 @@ def claude_runs(f):
         for s in segs(c):
             k=kind(s)
             if k: yield ts,k,s
-S=os.path.expanduser('~/.claude/projects/-home-hyy-develop-personal-GitHub-cc-usage/be93294f-4abe-4bbe-a2df-73aa8fe76cda')
+S=os.path.expanduser('~/.claude/projects/'+os.path.expanduser('~').replace('/','-')+'-develop-personal-GitHub-cc-usage/be93294f-4abe-4bbe-a2df-73aa8fe76cda')
 CX=os.path.expanduser('~/.codex/sessions/2026/10/03/')
 rows=[]
 def add(label,it):

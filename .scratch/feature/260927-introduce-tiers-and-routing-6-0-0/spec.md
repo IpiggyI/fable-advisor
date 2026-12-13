@@ -40,7 +40,7 @@ Status: resolved
 | 交接文档 | `docs/fable-advisor-tier-and-consult-handoff-2026-09.md` | SHA-256 `5c9ba7159016f68311b0f59e5e9e3f7a883b6dda58abcb1329d33b8877346e13`（未跟踪） | 第一节是用户原话（已逐字摘入第二节）；第二节是 codex-advisor 已定内容 H1–H19 |
 | 讨论记录 | `.agent-discuss/tiers-and-consult-iteration/`：`request-001.md` 至 `request-004.md`、`claude/001.md`、`claude/002.md`、`gpt/001.md`、`gpt/002.md`、`gpt/003.md` | `request-004.md` SHA-256 `9477932fa0718b009c36648190ffb7012e028bdebe500a1bff8a4abd22a0c3f6`（目录未跟踪，讨论已关闭，不得编辑） | 决定的形成过程 |
 | 执行者承接审查 | `.agent-discuss/tiers-and-consult-iteration/handoff-review.md` | SHA-256 `1e5130dabafc71fd77ab2e1c27baaf2569b9b5280c0208a50c39cdb677cd4968`（未跟踪） | 第 1 轮审查以 `final.md` 为入口，未读本规格；处理结果见本文件 Comments "2026-09-26 — 承接审查第 1 轮的处理" |
-| codex-advisor 规格 | `/home/hyy/develop/personal/GitHub/codex-advisor/.scratch/tiers-and-advisor-consult/spec.md` | 交接时 SHA-256 `35bad6333d963baffef313f5f7509cd974079bb2010091246c0386212cba5939`；2026-09-26 复查已变为 `f9bd9bd102258ba08034fae292ee5d757216575a9c5c2fb2b3e9dbd38d8b53a4`（556 行，另一仓库仍在修改，未提交） | 沿用条目 H2–H7、H17 的原始条文 TR-3 至 TR-9、AC-11。它在变动中，C1–C7 以本规格第八节与 `final.md` 第二节的文字为准 |
+| codex-advisor 规格 | `~/develop/personal/GitHub/codex-advisor/.scratch/tiers-and-advisor-consult/spec.md` | 交接时 SHA-256 `35bad6333d963baffef313f5f7509cd974079bb2010091246c0386212cba5939`；2026-09-26 复查已变为 `f9bd9bd102258ba08034fae292ee5d757216575a9c5c2fb2b3e9dbd38d8b53a4`（556 行，另一仓库仍在修改，未提交） | 沿用条目 H2–H7、H17 的原始条文 TR-3 至 TR-9、AC-11。它在变动中，C1–C7 以本规格第八节与 `final.md` 第二节的文字为准 |
 
 溯源材料都未被 git 跟踪，只在本机这个检出里可达。本规格已把影响交付的用户原话逐字摘入第二节，实施不依赖它们。是否提交它们由用户决定（决定 O1）。
 

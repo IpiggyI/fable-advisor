@@ -468,7 +468,7 @@ node "&lt;plugin-root&gt;/scripts/run-grok.mjs" --spec .fable-advisor/pending/&l
   <p>每个目标打印动作前缀：<code class="mono">installed</code> / <code class="mono">unchanged</code> / <code class="mono">warning</code>。</p>
   <p><code class="mono">~/.cursor/hooks.json</code>：只检测 <code class="mono">preToolUse</code> 里是否有包含 <code class="mono">fable-lane-family-gate.py</code> 的命令字段。文件不存在或没有该条目时打印 <code class="mono">warning</code>，退出码不变，不修改该文件。</p>
   <p>本机两侧一次写入：</p>
-  <pre class="mono">python3 scripts/install-user-level.py --home ~ --home /mnt/c/Users/Shy</pre>
+  <pre class="mono">python3 scripts/install-user-level.py --home ~ --home /mnt/c/Users/&lt;user&gt;</pre>
 </section>
 
 <section class="manual-section" id="section-10" aria-labelledby="heading-10">
@@ -759,7 +759,7 @@ node "&lt;plugin-root&gt;/scripts/run-grok.mjs" --spec .fable-advisor/pending/&l
       <li>关闭两侧正在运行的 Claude Code 与 Cursor 会话。agent 文件与插件缓存只在新会话生效。</li>
       <li>删除全局提示词里点名 <code class="mono">~/.claude/docs/fable-advisor-routing.md</code> 的指令。本机是 prompts 仓库 <code class="mono">current-prompts/CLAUDE.en.md</code>、<code class="mono">CLAUDE.zh.md</code> 与两侧 <code class="mono">~/.claude/CLAUDE.md</code> 的 "Model allocation" 一行。</li>
       <li>每侧开一个新会话，确认分配模型时读取的是插件缓存里的 <code class="mono">routing-profile.md</code>。任一侧不符就停，不做后面的删除。</li>
-      <li>逐侧手动删除档案活体：WSL 跑 <code class="mono">rm ~/.claude/docs/fable-advisor-routing.md</code>，Windows 侧对 <code class="mono">/mnt/c/Users/Shy</code> 下的同一路径执行同样的删除。逐侧断言该文件已不存在。再从本仓检出跑伴生安装器刷新 Cursor 文件：<code class="mono">python3 scripts/install-user-level.py --home ~ --home /mnt/c/Users/Shy</code>，用 <code class="mono">--check</code> 确认 Cursor 文件没有漂移。删除失败、文件仍在，或 <code class="mono">--check</code> 报告漂移，任一检查失败即停，不做第 7 步。</li>
+      <li>逐侧手动删除档案活体：WSL 跑 <code class="mono">rm ~/.claude/docs/fable-advisor-routing.md</code>，Windows 侧对 <code class="mono">/mnt/c/Users/&lt;user&gt;</code> 下的同一路径执行同样的删除。逐侧断言该文件已不存在。再从本仓检出跑伴生安装器刷新 Cursor 文件：<code class="mono">python3 scripts/install-user-level.py --home ~ --home /mnt/c/Users/&lt;user&gt;</code>，用 <code class="mono">--check</code> 确认 Cursor 文件没有漂移。删除失败、文件仍在，或 <code class="mono">--check</code> 报告漂移，任一检查失败即停，不做第 7 步。</li>
       <li>删除 prompts 仓库的档案快照 <code class="mono">current-prompts/docs/fable-advisor-routing.md</code> 与 <code class="mono">fable-advisor-routing.zh.md</code>。</li>
     </ol>
   </div>

@@ -6,7 +6,7 @@
 
 1. 在本机开启一个干净的新会话，把下方提示词里的 `<时间窗口>` 替换后直接发送。复盘要读本机 WSL 与 Windows 两侧的文件，云端定时代理读不到它们。
 2. 复盘会话只读，不修改任何源码、规则或文档。
-3. 需要留档时，把一页结论与待办去向写进 `.scratch/review-<YYYY-MM-DD>/report.md`，按四栏结论先做减法、再立项加法。客户路径换成别名，不引用客户代码，提交前通读一遍（[AGENTS.md](../../AGENTS.md)「Usage review」）。
+3. 需要留档时，把一页结论与待办去向写进 `.scratch/audit/<YYMMDD>-review-plugin-usage/report.md`，按四栏结论先做减法、再立项加法。客户路径换成别名，不引用客户代码，提交前通读一遍（[AGENTS.md](../../AGENTS.md)「Usage review」）。
 
 ## 定期复盘提示词
 

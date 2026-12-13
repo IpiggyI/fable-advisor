@@ -6,7 +6,7 @@ A Claude Code plugin that ships a role pool (explorer / worker / advisor at `mai
 
 ### Issue tracker
 
-Issues and specs live as markdown under `.scratch/<feature-slug>/`, tracked in-repo. See `docs/agents/issue-tracker.md`.
+Issues and specs live as markdown under `.scratch/<type>/<YYMMDD>-<slug>/`, tracked in-repo; closing a work item prunes its evidence in the same step. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

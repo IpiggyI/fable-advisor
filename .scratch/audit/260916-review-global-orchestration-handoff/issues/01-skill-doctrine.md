@@ -36,7 +36,7 @@ Status: resolved
 ## 验证
 
 ```bash
-cd /home/hyy/develop/personal/GitHub/fable-advisor
+cd ~/develop/personal/GitHub/fable-advisor
 wc -w plugin/skills/orchestration/SKILL.md
 rg -n "user's rules|highest unit price|longer than an interface signature|bills twice|is not a blocker|means Cursor|non-Anthropic|declaring a multi-step deliverable done" plugin/skills/orchestration/SKILL.md ; echo "exit=$?"   # 期望无输出、exit=1
 rg -n "first-round options|escalation-only|keeps in its own session|three layers|reads the matching|routing profile" plugin/skills/orchestration/SKILL.md

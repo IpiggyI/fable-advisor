@@ -443,7 +443,7 @@ node "&lt;plugin-root&gt;/scripts/run-grok.mjs" --spec .fable-advisor/pending/&l
   <p>每个目标打印动作前缀：<code class="mono">installed</code> / <code class="mono">unchanged</code> / <code class="mono">removed</code> / <code class="mono">warning</code>。</p>
   <p><code class="mono">~/.cursor/hooks.json</code>：只检测 <code class="mono">preToolUse</code> 里是否有包含 <code class="mono">fable-lane-family-gate.py</code> 的命令字段。文件不存在或没有该条目时打印 <code class="mono">warning</code>，退出码不变，不修改该文件。</p>
   <p>本机两侧一次写入：</p>
-  <pre class="mono">python3 scripts/install-user-level.py --home ~ --home /mnt/c/Users/Shy</pre>
+  <pre class="mono">python3 scripts/install-user-level.py --home ~ --home /mnt/c/Users/&lt;user&gt;</pre>
 </section>
 
 <section class="manual-section" id="section-10" aria-labelledby="heading-10">
@@ -487,7 +487,7 @@ node "&lt;plugin-root&gt;/scripts/run-grok.mjs" --spec .fable-advisor/pending/&l
   <h3>如何调整</h3>
   <ol>
     <li>只改正典里的格子。中文文件是译文，不是第二编辑源。</li>
-    <li>从仓库检出跑伴生安装器，刷新活体。本机：<code class="mono">python3 scripts/install-user-level.py --home ~ --home /mnt/c/Users/Shy</code>。<code class="mono">--check</code> 只报告漂移。</li>
+    <li>从仓库检出跑伴生安装器，刷新活体。本机：<code class="mono">python3 scripts/install-user-level.py --home ~ --home /mnt/c/Users/&lt;user&gt;</code>。<code class="mono">--check</code> 只报告漂移。</li>
     <li>不必改技能正文，也不必改插件。技能在档案变化时重读。改表时更新文首声明日期。</li>
   </ol>
   <p class="note">本说明书不复述档案里的型号排名。那些排序是用户在声明日写下的判断，随格子而变。</p>
@@ -586,7 +586,7 @@ node "&lt;plugin-root&gt;/scripts/run-grok.mjs" --spec .fable-advisor/pending/&l
     <strong>升级后要做什么</strong>
     <ol>
       <li>两侧都跑插件更新：<code class="mono">claude plugin marketplace update fable-advisor</code>，然后 <code class="mono">claude plugin update fable-advisor@fable-advisor</code>。Windows 侧从 WSL 经 <code class="mono">cmd.exe</code> 执行同等命令（先 <code class="mono">cd /mnt/c</code>）。</li>
-      <li>从本仓检出跑伴生安装器，刷新活体并删除两份旧规则：<code class="mono">python3 scripts/install-user-level.py --home ~ --home /mnt/c/Users/Shy</code>。用 <code class="mono">--check</code> 确认无漂移。</li>
+      <li>从本仓检出跑伴生安装器，刷新活体并删除两份旧规则：<code class="mono">python3 scripts/install-user-level.py --home ~ --home /mnt/c/Users/&lt;user&gt;</code>。用 <code class="mono">--check</code> 确认无漂移。</li>
       <li>重启 Claude Code 与 Cursor 会话。agent 文件与插件缓存只在新会话生效。跑着的会话会继续用旧版。</li>
     </ol>
   </div>

@@ -33,7 +33,7 @@ runner 里还有第二个瞎墙钟：`PREPARATION_TIMEOUT_MS` 固定 30 秒，�
 
 ### 2026-09-08 — 4.1.0 之后同型事故（cc-usage）
 
-一手回执：`/home/hyy/develop/personal/GitHub/cc-usage/.fable-advisor/receipts/209641528c3a8864f5e7ebf7a85daa896aeccf0b42c17724561db0cd358d21ab.json`
+一手回执：`~/develop/personal/GitHub/cc-usage/.fable-advisor/receipts/209641528c3a8864f5e7ebf7a85daa896aeccf0b42c17724561db0cd358d21ab.json`
 
 - pending 设 `timeout_sec: 1080`；前台 Bash 超时 20 分钟（大于 runner）。
 - `started_at`/`finished_at` 相隔 1083.9 秒，`error_class: timeout`，`verification: []`。

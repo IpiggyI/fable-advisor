@@ -42,8 +42,8 @@ rows=[]
 def add(label,it):
     c=collections.Counter(k for _,k,_ in it); rows.append((label,c))
 CX=os.path.expanduser('~/.codex/sessions/2026/09/28/')
-G=os.path.expanduser('~/.grok/sessions/%2Fhome%2Fhyy%2Fdevelop%2Fpersonal%2FGitHub%2Fcc-usage/')
-S=os.path.expanduser('~/.claude-a/projects/-home-hyy-develop-personal-GitHub-cc-usage/a39e68e3-be6d-48dd-b2ed-cd04dd6960ec')
+G=os.path.expanduser('~/.grok/sessions/')+os.path.expanduser('~/develop/personal/GitHub/cc-usage').replace('/','%2F')+'/'
+S=os.path.expanduser('~/.claude-a/projects/'+os.path.expanduser('~').replace('/','-')+'-develop-personal-GitHub-cc-usage/a39e68e3-be6d-48dd-b2ed-cd04dd6960ec')
 for sid,label in [('01a0e7fc','codex 01+返工'),('01a0e84c','codex 13+返工')]:
     fs=glob.glob(CX+'*'+sid+'*.jsonl'); add(label+f' [{len(fs)} file]', [r for f in fs for r in codex_runs(f)])
 # codex subagents: rollouts started during lane windows, excluding the lane threads themselves

@@ -25,7 +25,7 @@ Status: resolved
 ## 验证
 
 ```bash
-cd /home/hyy/develop/personal/GitHub/fable-advisor
+cd ~/develop/personal/GitHub/fable-advisor
 rg -n -i "highest unit price|second reader before|Should work|multi-step deliverable is declared done|three standing disclosures" plugin/agents/ ; echo "exit=$?"   # 期望无输出、exit=1
 rg -n "Tier 3|Re-read your diff|own diff" plugin/agents/fable-advisor.md plugin/agents/worker.md
 head -8 plugin/agents/fable-advisor.md plugin/agents/worker.md

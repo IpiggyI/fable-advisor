@@ -42,7 +42,7 @@ Status: resolved
 ## 验证
 
 ```bash
-cd /home/hyy/develop/personal/GitHub/fable-advisor
+cd ~/develop/personal/GitHub/fable-advisor
 rg -n "actually used|Dial the codex lane quality-first|Escalate to .high|TaskOutput\(task_id|trading quality for speed" plugin/skills/orchestration/lanes-claude-code.md ; echo "exit=$?"   # 期望无输出、exit=1
 rg -n "submitted|deprecated|worktree|/tasks|--agents" plugin/skills/orchestration/lanes-claude-code.md
 rg -n "requested, not confirmed|slug variant|worktree|output file" plugin/skills/orchestration/lanes-cursor.md

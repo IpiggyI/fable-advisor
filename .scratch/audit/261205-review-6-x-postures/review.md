@@ -91,7 +91,7 @@ Status: resolved
 - **已核验通过**：
   - WSL 下全部 13 个 `tests/test_*.py` 测试套件退出码均为 `0`（包括 `test_batch_scheduler.py` 全套离线桩测试与信号中断、`test_gate_list_parity.py` `10/10`、`test_shipped_wording.py` `53/53`、`test_zh_mirror.py` `20/20`、`test_routing_profile_parity.py` `29/29`、`test_route_gate.py` `45/45`、`test_receipt_gate.py` `12/12`、`test_session_start.py` `8/8`）。
   - `plugin/hooks/hooks.json` 的 `SessionStart` 外壳命令管道注入实测通过。
-  - `scripts/install-user-level.py --check` 在 `/home/hyy` 与 `/mnt/c/Users/Shy` 均无漂移。
+  - `scripts/install-user-level.py --check` 在 `~` 与 `/mnt/c/Users/<user>` 均无漂移。
   - `docs/manuals/7.0.0.html` 解析零错误、全部页内锚点与链接有效。
 - **未在本轮环境直接复测**：
   - `tests/test_runner_lifecycle_windows.cjs` 与 `tests/test_batch_lifecycle_windows.cjs`（WSL 跨 UNC 调用 `cmd.exe` 阻塞取消）。

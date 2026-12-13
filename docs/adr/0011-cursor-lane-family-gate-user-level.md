@@ -20,7 +20,7 @@ Cursor 对 `fable-advisor` / `implementer` 的家族钉钉，由用户级 `preTo
 ## 决策
 
 1. 权威脚本与 `preToolUse` 片段留在 `cursor-hooks/`，**不**进入 `plugin/`，**不**写入 `plugin/hooks/hooks.json`。
-2. 活体仍是 user-level：WSL `/home/hyy/.cursor/hooks/` 与 Windows `C:\Users\Shy\.cursor\hooks\`。两侧 `hooks.json` 已经分叉，未经点名不改。
+2. 活体仍是 user-level：WSL `~/.cursor/hooks/` 与 Windows `C:\Users\<user>\.cursor\hooks\`。两侧 `hooks.json` 已经分叉，未经点名不改。
 3. `tests/test_lane_family_gate.py` 跑仓库副本 `--self-test`，并在活体存在时断言与档案逐字节一致。无漂移检测的留档比没有更危险。
 4. 不 bump 插件版本：`plugin/` 无变更。
 

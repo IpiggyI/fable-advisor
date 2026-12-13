@@ -28,7 +28,7 @@ Status: wontfix
 ## 验证
 
 ```bash
-cd /home/hyy/develop/personal/GitHub/fable-advisor
+cd ~/develop/personal/GitHub/fable-advisor
 test -f plugin/agents/explorer.md && test -f docs/zh/agents/explorer.md && echo "both present"
 rg -n "effort" plugin/agents/explorer.md ; echo "expect no output"
 rg -n "the session's effort|role defaults on this lane|inherits the session model" plugin/skills/orchestration/SKILL.md plugin/skills/orchestration/lanes-claude-code.md ; echo "expect no output"
