@@ -41,7 +41,7 @@
 
 ## 备注
 
-- 依据实测：四项待验证项记录见 [`.memory/tasks/2026-07/07-15-guardrail-mechanization/investigation.md`](../../.memory/tasks/2026-07/07-15-guardrail-mechanization/investigation.md)（Claude Code 2.1.210，环境假设注明在档）。
+- 依据实测：四项待验证项记录见 `.memory/tasks/2026-07/07-15-guardrail-mechanization/investigation.md`（本机保留，未入库）（Claude Code 2.1.210，环境假设注明在档）。
 - 讨论归档：`.agent-discuss/codex-implementer-architecture/final.md`。
 - commits: `fb30ac8`（P0+P1）、`b114e78`（P2）。
 

@@ -15,6 +15,7 @@ Issues and specs (you may know a spec as a PRD) for this repo live as markdown f
 - Batch checks are recorded once per work item, under a `## Batch checks` heading in its spec or closing ticket
 - A tracked document links only to tracked files. Cite an untracked file as plain text marked local (`本机保留，未入库`), and an external source by its URL
 - `.gitignore` keeps screenshots, logs, patches and test XML under `.scratch/` out of the repo
+- `python3 tests/test_doc_hygiene.py` checks the directory layout, the Status lines, tracked attachments under `.scratch/`, and that links in `AGENTS.md`, `CONTEXT.md`, `README.md`, `docs/adr/`, `docs/agents/` and `docs/manuals/` reach tracked files; it cannot check that a slug starts with a verb
 
 ## Batch checks` heading in its spec or closing ticket
 

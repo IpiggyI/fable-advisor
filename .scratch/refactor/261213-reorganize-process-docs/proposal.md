@@ -148,3 +148,9 @@ Status: ready-for-human
   - 单元：01 清账盘点（explorer 汇总，主代理定案，遗留项交椰椰确认）；02 未入库文件去向（删除清单交椰椰一次授权）；03 目录重组与路径改写；04 裁剪与脱敏；05 规约；06 校验测试 `tests/test_doc_hygiene.py`（codex 车道 `worker`）。
   - 结项清单不照搬 `cc-usage` 第 3 步（清空 `.fable-advisor/receipts/`）：ADR 0047 决策 5 为定期复盘保留回执 30 天。推广时 `cc-usage` 的这一步要一并改。
   - `.gitignore` 的 `.agent-discuss/` 一行继续留在本地，不随本次提交；只提交 `.scratch/**/*.png`、`*.log`、`*.patch`、`*.junit.xml` 四条。
+- 2026-12-13 执行记录（本地提交，未推送）：
+  - `f81ec26` 工单 01、02：状态清账与未入库文件去向，见两张工单的 Comments。
+  - `cc4e74e` 工单 03：28 个目录按批准的对照表改到 `.scratch/<类型>/<YYMMDD>-<名称>/`；ADR、说明书、`docs/agents/` 与工作项之间的路径一次改写。改写前后都是 47 处原本就打不开的链接，来源文件相同；`recount_1003.py` 改用新位置找兄弟目录的 `tools/`；作为证据原样保存的提示词保留原绝对路径。
+  - `bccd01a` 工单 04、05：删除 12 张截图与 1 份测试 XML；工作项、ADR 0011/0016/0019 与 5.2.0 至 7.0.0 说明书里的本机用户名、用户目录（含 Claude Code 会话目录名与 URL 编码形式）和公司路径换成 `~`、`<user>`、`<客户仓库路径>`，保留的脚本改为由家目录拼路径；`.gitignore` 补四条规则（`.agent-discuss/` 一行仍只在本地）；`docs/agents/issue-tracker.md` 写入五类目录、`YYMMDD`、动词开头的名称、单词状态行、只链已跟踪文件与结项清单，`AGENTS.md` 与 `periodic-review.md` 同步。原计划 04、05、06 合为一个提交；为让 06 的 codex 车道不碰未提交的改动，04、05 先提交。
+  - 06 `tests/test_doc_hygiene.py` 派给 codex 车道 `worker`（`gpt-6.3-astra[medium]`），等回执。
+- 2026-12-13 工单 06 验收：codex 车道 `worker`（`gpt-6.3-astra[medium]`），回执 `.fable-advisor/receipts/895b19bf….json`，`error_class: verification_failed`。主代理读测试文件（第 1 层）：四条规则与各自的正反自测齐全，只用标准库，输出与现有测试一致，lane 只改了 `tests/test_doc_hygiene.py`。失败来自仓库内容：ADR 0001 四处、ADR 0002 一处超链接指向被忽略的本机 `.memory/tasks/`，全新克隆时打不开；此前的链接检查只看磁盘上是否存在，漏掉了它们。主代理把这 5 处改成纯文字「本机，未入库」，删去 pending 规格，重跑 `python3 tests/test_doc_hygiene.py` 8/8 通过；全量 17 个测试文件通过。已知局限（`rare`）：一行里有未配对的反引号时，它会跨行与后面的反引号配对，其间的链接不被检查；只会漏报。`issue-tracker.md` 写明这项检查。工单 01、02 改为 `resolved`。本提案第三部分（提炼成自建技能、推广到其余仓库）尚未开始，本文件保持 `ready-for-human`。

@@ -1,6 +1,6 @@
 # 01 — 工作项状态清账
 
-Status: ready-for-human
+Status: resolved
 
 依据：[proposal.md](../proposal.md)「五步调整方案」第 2 步与 2026-12-13 批准的分工表。证据由 explorer 汇总（`haiku-5-5[medium]`，2026-12-13），主代理逐条定案；D 组交椰椰决定。
 
