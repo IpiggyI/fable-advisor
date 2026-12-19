@@ -249,7 +249,60 @@ def case_deeply_nested_spec_falls_back_to_codex():
         assert "Traceback" not in r.stderr, r.stderr
 
 
+def case_transcript_roots():
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "session.jsonl")
+        payload = {"cwd": tmp, "transcript_path": path}
+        launch = os.path.join(tmp, "launch")
+        base = os.path.join(tmp, "base")
+        write_pending_spec(launch, "start.json", "{}")
+        rows = [{"cwd": ""}, {"cwd": launch}]
+        roots = [launch]
+        for script, option, folder in (
+            ("dispatch", '--cwd "job one"', "job one"),
+            ("run-codex", "--cwd='job two'", "job two"),
+            ("run-agy", "--cwd three", "three"),
+            ("run-batch", "", ""),
+        ):
+            root = os.path.normpath(os.path.join(base, folder))
+            roots.append(root)
+            write_pending_spec(root, script + ".json", "{}")
+            command = 'node "scripts/%s.mjs" %s' % (script, option)
+            block = {"type": "tool_use", "name": "Bash", "input": {"command": command}}
+            rows.append({"type": "assistant", "cwd": base, "message": {"content": [block]}})
+        rows.append(dict(rows[-1], cwd=os.path.join(base, ".")))
+        assert run_hook(tmp, payload).returncode == 0
+        with open(path, "w", encoding="utf-8") as f:
+            for row in rows:
+                print(json.dumps(row), file=f)
+        r = run_hook(tmp, payload)
+        assert r.returncode == 2, r
+        for root in roots:
+            assert r.stderr.count('--cwd "%s"' % root.replace("\\", "\\\\")) == 1, r.stderr
+        write_pending_spec(tmp, "local.json", "{}")
+        assert "local.json" in run_hook(tmp, payload).stderr
+
+
+def case_shell_expanded_cwd_uses_record_cwd():
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "session.jsonl")
+        launch = os.path.join(tmp, "launch")
+        nested = os.path.join(launch, "nested")
+        write_pending_spec(nested, "expanded.json", "{}")
+        command = 'node "scripts/run-codex.mjs" --spec .fable-advisor/pending/expanded.json --cwd "$(pwd)"'
+        block = {"type": "tool_use", "name": "Bash", "input": {"command": command}}
+        rows = [{"cwd": launch}, {"type": "assistant", "cwd": nested, "message": {"content": [block]}}]
+        with open(path, "w", encoding="utf-8") as f:
+            for row in rows:
+                print(json.dumps(row), file=f)
+        r = run_hook(tmp, {"cwd": tmp, "transcript_path": path})
+        assert r.returncode == 2, r
+        assert '--cwd "%s"' % nested.replace("\\", "\\\\") in r.stderr, r.stderr
+
+
 CASES = [
+    ("launch and runner directories after cwd changes", case_transcript_roots),
+    ("shell-expanded --cwd uses the record's cwd", case_shell_expanded_cwd_uses_record_cwd),
     ("1: no pending dir → exit 0", case_1_no_pending_dir),
     ("2: complete receipt → exit 0", case_2_complete_receipt),
     ("3: no receipt → exit 2 + stderr names spec", case_3_no_receipt_blocks),

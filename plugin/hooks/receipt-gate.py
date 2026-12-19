@@ -14,12 +14,79 @@ import glob
 import hashlib
 import json
 import os
+import re
 import shlex
 import sys
 import time
 
 # Keep in step with MARKER_STALE_MS in scripts/runner-common.mjs.
 MARKER_STALE_SEC = 180
+RUNNER = re.compile(r"(?:dispatch|run-codex|run-agy|run-batch)\.mjs")
+CWD_OPTION = re.compile(r'''(?:^|\s)--cwd(?:=|\s+)("[^"]*"|'[^']*'|[^\s;&|]+)''')
+
+
+def runner_directories(record, cwd):
+    message = record.get("message")
+    if record.get("type") != "assistant" or not isinstance(message, dict):
+        return
+    blocks = message.get("content")
+    if not isinstance(blocks, list):
+        return
+    for block in blocks:
+        if not isinstance(block, dict) or block.get("type") != "tool_use" or block.get("name") != "Bash":
+            continue
+        args = block.get("input")
+        command = args.get("command") if isinstance(args, dict) else None
+        match = RUNNER.search(command) if isinstance(command, str) else None
+        if match:
+            option = CWD_OPTION.search(command, match.end())
+            if option:
+                target = option[1].strip("\"'")
+                # A shell expansion such as "$(pwd)" resolves in the shell, so the record's cwd stands in for it.
+                if "$" in target or "`" in target:
+                    if cwd:
+                        yield cwd
+                elif cwd or os.path.isabs(target):
+                    yield os.path.join(cwd or "", target)
+            elif cwd:
+                yield cwd
+
+
+def transcript_roots(transcript):
+    launch = None
+    for line in transcript:
+        runner = RUNNER.search(line)
+        if not runner and (launch or '"cwd"' not in line):
+            continue
+        try:
+            record = json.loads(line)
+        except (ValueError, RecursionError):
+            continue
+        if not isinstance(record, dict):
+            continue
+        cwd = record.get("cwd")
+        if not isinstance(cwd, str):
+            cwd = None
+        if not launch and cwd:
+            launch = cwd
+            yield cwd
+        if runner:
+            yield from runner_directories(record, cwd)
+
+
+def search_roots(cwd, path):
+    roots = [cwd]
+    if isinstance(path, str) and path:
+        try:
+            with open(path, encoding="utf-8", errors="replace") as transcript:
+                roots += list(transcript_roots(transcript))
+        except (OSError, ValueError):
+            return [cwd]
+    unique = {}
+    for root in roots:
+        if "\0" not in root:
+            unique.setdefault(os.path.normcase(os.path.realpath(root)), root)
+    return unique.values()
 
 
 def runner_in_flight(cwd, digest):
@@ -60,32 +127,16 @@ def pending_guidance(cwd, name, error_class):
     return "Run the runner `%s` as a background Bash call, then end the turn; the harness wakes the session when it exits." % command
 
 
-def main():
-    try:
-        # The harness writes hook input as UTF-8; the locale encoding (GBK on a
-        # Chinese Windows) mis-decodes it and breaks the JSON.
-        data = json.loads(sys.stdin.buffer.read().decode("utf-8"))
-    except Exception:
-        print("{}")
-        return
-    # Harness requires Stop hooks to succeed when already active (avoid re-entry loops).
-    if data.get("stop_hook_active"):
-        print("{}")
-        return
-    cwd = data.get("cwd") or os.getcwd()
+def pending_specs(cwd):
     pending_dir = os.path.join(cwd, ".fable-advisor", "pending")
-    if not os.path.isdir(pending_dir):
-        print("{}")
-        return
-    specs = sorted(glob.glob(os.path.join(pending_dir, "*.json")))
-    unmatched = []
+    specs = sorted(glob.glob(os.path.join(glob.escape(pending_dir), "*.json")))
     for spec_path in specs:
         name = os.path.basename(spec_path)
         try:
             with open(spec_path, "rb") as f:
                 digest = hashlib.sha256(f.read()).hexdigest()
         except OSError:
-            unmatched.append((name, name, None))
+            yield cwd, name, name, None
             continue
         if runner_in_flight(cwd, digest):
             continue
@@ -96,16 +147,31 @@ def main():
             if not isinstance(receipt, dict):
                 raise ValueError("receipt must be an object")
         except (OSError, ValueError):
-            unmatched.append((name, name + " (no receipt)", None))
+            yield cwd, name, name + " (no receipt)", None
             continue
         error_class = receipt.get("error_class")
         if error_class != "complete":
-            unmatched.append((name, "%s (receipt: %s)" % (name, error_class), error_class))
+            yield cwd, name, "%s (receipt: %s)" % (name, error_class), error_class
+
+
+def main():
+    try:
+        # The harness sends UTF-8 even when the Windows locale uses GBK.
+        data = json.loads(sys.stdin.buffer.read().decode("utf-8"))
+        if data.get("stop_hook_active"):
+            print("{}")
+            return
+        roots = search_roots(data.get("cwd") or os.getcwd(), data.get("transcript_path"))
+        unmatched = [spec for root in roots for spec in pending_specs(root)]
+    except Exception:
+        print("{}")
+        return
     if unmatched:
         sys.stderr.write(
             "RECEIPT GATE: pending spec(s) without a complete receipt and with no runner in flight: "
-            + ", ".join(label for _, label, _ in unmatched)
-            + ". " + " ".join(pending_guidance(cwd, name, error_class) for name, _, error_class in unmatched) + " "
+            + ", ".join(label for _, _, label, _ in unmatched)
+            + ". " + " ".join(pending_guidance(cwd, name, error_class)
+                              for cwd, name, _, error_class in unmatched) + " "
             "If the task was re-routed or abandoned, delete the pending spec file "
             "and disclose that to the user before finishing. "
             "If you finish the contract yourself, delete the pending spec file, tell the user, "

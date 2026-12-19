@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
-"""Require a programming judgment before the first deliverable write."""
-from contextlib import suppress
-import hashlib
+"""Check every deliverable write for a programming judgment or approved plan."""
 import json
 import ntpath
 import os
-from pathlib import Path
 import re
 import sys
-import time
 
 
-JUDGMENT = re.compile(r"^\s*Unit: .+ who=(self|explorer|worker|advisor) basis=(.*)$")
+UNIT_LINE_PREFIX_RE = re.compile(r"^\s*(?:(?:[-*+]|\d+[.)])\s+)?(`*)Unit:(.*)$")
+UNIT_FIELD_RE = re.compile(r"(?<!\S)(who|basis|dial)=")
 READONLY = re.compile(
     r"只读|不改动|不修改|排查|诊断|澄清|探查|read[- ]only|investigat|diagnos|clarif", re.I
 )
@@ -19,12 +16,13 @@ WRITE_FIELDS = {
     "Edit": "file_path", "Write": "file_path", "MultiEdit": "file_path",
     "NotebookEdit": "notebook_path",
 }
-COORDINATION = {".scratch", ".memory", ".fable-advisor", ".trellis"}
+COORDINATION = (".scratch\\", ".memory\\", ".fable-advisor\\", ".trellis\\",
+                ".agent-discuss\\", "docs\\adr\\", "docs\\agents\\")
+ROOT_FILES = {"context.md", "agents.md", "claude.md"}
 EXEMPT_PATH = re.compile(r"\\(?:\.claude[^\\]*\\(?:plans|projects\\[^\\]+\\memory)|temp|scratchpad)\\")
 EXTENDED_DRIVE = re.compile(r"^\\\\\?\\(?=[a-z]:\\)")
 GATE_TOOLS = {"AskUserQuestion", "ExitPlanMode"}
 BLOCK_SIZE = 64 * 1024
-MARKER_AGE = 7 * 24 * 60 * 60
 REASONS = {
     "missing_unit": "No Unit: judgment is in scope.",
     "readonly_unit": "The latest Unit: judgment describes read-only work.",
@@ -43,7 +41,7 @@ def windows_path(path):
     return EXTENDED_DRIVE.sub("", path.replace("/", "\\").casefold())
 
 
-def exempt_path(cwd, target):
+def exempt_path(cwd, target, launch=None):
     if not target:
         return True
     base = ntpath.normpath(windows_path(cwd))
@@ -51,14 +49,27 @@ def exempt_path(cwd, target):
         target = "/" + target.lstrip("/")
     root = base.rstrip("\\") + "\\"
     path = ntpath.normpath(ntpath.join(root, windows_path(target)))
+    if launch:
+        project = ntpath.normpath(windows_path(launch)).rstrip("\\") + "\\"
+        if path.startswith(project):
+            root = project
     if not path.startswith(root):
         return True
-    first, separator, _ = path[len(root):].partition("\\")
+    relative = path[len(root):]
     return (
-        (separator and first in COORDINATION)
+        relative.startswith(COORDINATION) or relative in ROOT_FILES
         or path.startswith("\\tmp\\")
         or bool(EXEMPT_PATH.search(path))
     )
+
+
+def launch_directory(path):
+    with open(path, "rb") as transcript:
+        for record in decode_records(transcript):
+            cwd = record.get("cwd")
+            if isinstance(cwd, str) and cwd:
+                return cwd
+    return None
 
 
 def reverse_records(path, block_size=BLOCK_SIZE):
@@ -110,14 +121,45 @@ def user_boundary(record, content, blocks):
     return True
 
 
+def _split_unit_fields(rest):
+    starts = {}
+    for match in UNIT_FIELD_RE.finditer(rest):
+        starts.setdefault(match.group(1), match)
+    if not starts:
+        return "", {}
+    ordered = list(starts.values())
+    fields = {}
+    for index, match in enumerate(ordered):
+        end = ordered[index + 1].start() if index + 1 < len(ordered) else len(rest)
+        fields[match.group(1)] = rest[match.end():end].strip()
+    return rest[:ordered[0].start()].strip(), fields
+
+
 def judgments(block):
     text = block.get("text")
     if not isinstance(text, str):
         return
     for line in reversed(text.splitlines()):
-        match = JUDGMENT.match(line)
-        if match:
-            yield bool(READONLY.search(match[2]))
+        match = UNIT_LINE_PREFIX_RE.match(line)
+        if not match:
+            continue
+        ticks, rest = match.groups()
+        rest = rest.strip()
+        if ticks and rest.endswith(ticks):
+            rest = rest[:-len(ticks)].rstrip()
+        name, fields = _split_unit_fields(rest)
+        who = fields.get("who", "").split(maxsplit=1)
+        basis = fields.get("basis")
+        if name and basis and who and who[0] in ("self", "explorer", "worker", "advisor"):
+            yield bool(READONLY.search(basis))
+
+
+def queued_human(record):
+    attachment = record.get("attachment")
+    if not isinstance(attachment, dict) or attachment.get("type") != "queued_command":
+        return False
+    origin = attachment.get("origin")
+    return isinstance(origin, dict) and origin.get("kind") == "human"
 
 
 class TranscriptScope:
@@ -130,6 +172,9 @@ class TranscriptScope:
     def read(self, path):
         for index, record in enumerate(reverse_records(path)):
             kind = record.get("type")
+            if kind == "attachment" and queued_human(record):
+                self.outer = record
+                break
             message = record.get("message")
             if kind not in ("user", "assistant") or not isinstance(message, dict):
                 continue
@@ -187,58 +232,27 @@ class TranscriptScope:
         return "unrejudged_after_gate" if self.gate else "missing_unit"
 
 
-def marker_path(session_id, user_id):
-    identity = json.dumps([session_id, user_id]).encode("ascii")
-    pair = re.sub(r"[^a-zA-Z0-9_-]", "_", f"{session_id}-{user_id}")[:96]
-    digest = hashlib.sha256(identity).hexdigest()
-    return Path.home() / ".fable-advisor" / "edit-gate" / f"{pair}-{digest}.deny"
-
-
-def create_once(path, content):
-    try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    except FileExistsError:
-        return False
-    with os.fdopen(fd, "wb") as handle:
-        handle.write(content)
-    return True
-
-
-def expire_markers(directory):
-    cutoff = time.time() - MARKER_AGE
-    for entry in directory.iterdir():
-        if entry.suffix in {".deny", ".seen"}:
-            with suppress(FileNotFoundError):
-                if entry.is_file() and entry.stat().st_mtime < cutoff:
-                    entry.unlink()
-
-
 def evaluate(payload):
     tool = payload.get("tool_name")
     if (os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk-")
             or "agent_id" in payload or tool not in WRITE_FIELDS):
         return {}
     target = payload["tool_input"].get(WRITE_FIELDS[tool])
-    if exempt_path(payload["cwd"], target):
+    path = payload.get("transcript_path")
+    launch = launch_directory(path) if path else None
+    if exempt_path(payload["cwd"], target, launch):
         return {}
-    if not payload.get("transcript_path"):
+    if not path:
         raise ValueError("missing transcript")
-    scope = TranscriptScope().read(payload["transcript_path"])
+    scope = TranscriptScope().read(path)
     if scope.outer is None:
         raise ValueError("missing user boundary")
     reason = scope.reason()
-    marker = marker_path(payload["session_id"], scope.outer["uuid"])
     if reason is not None:
-        marker.parent.mkdir(parents=True, exist_ok=True)
-        if create_once(marker, payload["tool_use_id"].encode("utf-8")):
-            try:
-                expire_markers(marker.parent)
-            except Exception:
-                print("fable-advisor edit gate marker cleanup failed", file=sys.stderr)
-            return {"hookSpecificOutput": {
-                "hookEventName": "PreToolUse", "permissionDecision": "deny",
-                "permissionDecisionReason": "fable-advisor edit gate: " + REASONS[reason] + REMEDY,
-            }}
+        return {"hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "permissionDecision": "deny",
+            "permissionDecisionReason": "fable-advisor edit gate: " + REASONS[reason] + REMEDY,
+        }}
     return {}
 
 

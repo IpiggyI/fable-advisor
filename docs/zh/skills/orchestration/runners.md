@@ -8,7 +8,7 @@ runner 把其 `mode` 所点名的前言（`implement` 用 `lane-preamble.md`，`
 
 ## 1. 撰写 spec
 
-在 `implement` 模式下，runner 用整个工作目录的 `git status` 检测车道的变更：开工时已不干净，空跑也不会报 `no_diff`，`changed_files` 会混入开工前已有的改动；因此验收对契约的 Files 运行 `git diff` 与 `git status --porcelain`（SKILL.md 第 1 层）。新契约的 Files 有未提交的改动时，先提交那些改动，或改用槽位；返工票续做的是车道自己的改动，不受此限。按 SKILL.md「并行」共用的工作目录同样不必干净。
+在 `implement` 模式下，runner 在车道运行前和核验跑完后，对 `files` 里的每个路径算 SHA-256 摘要，据此检测车道的变更；目录递归展开，跳过 `.git` 与 `.fable-advisor`，不存在的文件记为已删除。`changed_files` 列出摘要有变化的路径，相对 `--cwd`，用正斜杠；`files` 非空而没有任何变化时报 `no_diff`；路径越出 `--cwd` 或读文件失败时报 `git_status_failed`，`reason` 写明原因。implement 模式不调用 `git status`，所以在 Git 之外也能工作，`dirty_baseline` 记为 `null`。车道写到 `files` 之外的文件不会进入 receipt，所以验收对契约的 Files 运行 `git diff` 与 `git status --porcelain`，不在 Git 里时直接读 Files 里的文件（SKILL.md 第 1 层）。新契约的 Files 有未提交的改动时，先提交那些改动，或改用槽位；返工票续做的是车道自己的改动，不受此限。按 SKILL.md「并行」共用的工作目录同样不必干净。
 
 把五部 spec 写成 JSON，写入目标仓库的 `.fable-advisor/pending/<slug>.json`：
 
@@ -25,7 +25,7 @@ runner 把其 `mode` 所点名的前言（`implement` 用 `lane-preamble.md`，`
 
 - `model` — `gpt-6.3-astra`（默认），或较旧的 `gpt-6.2-astra`、`gpt-6.2-sol`、`gpt-6-astra`、`gpt-6.1-sol`、`gpt-6.1-terra` 之一；路由检查把较旧的型号读作 `gpt-6.3-astra`。
 - `effort` — `model_reasoning_effort`。省略时，runner 提交它自己的默认值（`gpt-6.3-astra`、`gpt-6.2-astra` 与 `gpt-6-astra` 为 `medium`，其余为 `high`）；一个任务用哪个拨盘，由填充表决定。
-- `title` — 可选；CLI 的会话列表在 runner 的 `[车道] ` 标识之后显示的会话名，省略时用 slug（spec 文件的基名）。它的读者是用户：用用户的语言写一个描述会话目标的名词短语，例如「令牌续期接口」；其余信息都写进五个部分。runner 拒绝含数字、标点或符号的标题，也拒绝超过 6 个词的标题（含 CJK 字符时，超过 12 个非空白字符），并在 `reason` 里写明改法。
+- `title` — 可选；CLI 的会话列表在 runner 的 `[车道] ` 标识之后显示的会话名，省略时用 slug（spec 文件的基名）。数字、括号和其他标点、符号都允许。runner 把换行连同两侧的空白合并成一个空格；超过 80 个字符（按 Unicode 码点计）时，取前 79 个字符加 `…`；空白时改用 slug；做了其中任一处理，就在 stderr 写一行说明。runner 不因标题拒绝派发。它的读者是用户。每次派发都写标题：用用户的语言，中文 6 到 14 个字；写明对象和动作，顺序不限；不带文件路径，不带「Independently review」这类英文样板词；例子是「说明书事实与结构复核」「页面补丁移植与适配」「排查侧边栏吸顶失效」。其余信息都写进五个部分。runner 不检查这条写法建议。
 - `service_tier` — 省略则用 Codex 自己的默认；`"fast"` 是 Codex 的速度模式：大约快 1.5 倍，ChatGPT credit 消耗大约为 2.5 倍，智力不损失。不适用于 API-key 计费。
 - `profile` — 只在用户明确要求使用某个 Codex profile 时填写；新会话与续接会话，runner 都传入 `--profile <name>`。
 - `idle_timeout_sec` — 最后一个事件之后的静默截止（默认 600 秒）。被切断的只有静默，而该路径会跳过核验，因此在这里被切断的车道没有核验证据。
@@ -40,6 +40,8 @@ runner 把其 `mode` 所点名的前言（`implement` 用 `lane-preamble.md`，`
 ```bash
 node "<plugin-root>/scripts/run-codex.mjs" --spec .fable-advisor/pending/<slug>.json --cwd "$(pwd)"
 ```
+
+`run-codex.mjs --help` 打印参数说明，以 0 退出，不运行任何 spec。
 
 ## 3. 等待 runner
 
@@ -68,7 +70,7 @@ Bash `timeout`（默认 10 分钟，最多 60 分钟）会杀掉前台调用，�
 
 ## 4. 裁决 receipt
 
-runner 把 receipt 打印到 stdout，并写入 `.fable-advisor/receipts/<spec_hash>.json`。按它的 `next_action` 行事；`reason` 用一句话给出原因，`complete` 时两者都为 null。除 `error_class` 之外，它还记录 `codex_session_id`、提交的路由、`model_used` 与 `effort`（runner 提交的值，不是观测值：引用时照此说明）、`dirty_baseline`、`lane_finished_at`（续用窗口的时间来源）、`changed_files`，以及每条核验命令的 `exit_code`、`output_tail` 与 `output_log`（存有完整输出的文件）。一旦 `complete`，runner 删除 pending spec；其他任何错误类下，pending spec 保留。
+runner 把 receipt 打印到 stdout，并写入 `.fable-advisor/receipts/<spec_hash>.json`。按它的 `next_action` 行事；`reason` 用一句话给出原因，`complete` 时两者都为 null。除 `error_class` 之外，它还记录 `codex_session_id`、提交的路由、`model_used` 与 `effort`（runner 提交的值，不是观测值：引用时照此说明）、`dirty_baseline`（只用于报告模式，implement 模式恒为 `null`）、`lane_finished_at`（续用窗口的时间来源）、`changed_files`，以及每条核验命令的 `exit_code`、`output_tail` 与 `output_log`（存有完整输出的文件）。一旦 `complete`，runner 删除 pending spec；其他任何错误类下，pending spec 保留。
 
 CLI 退出之后，runner 自己跑契约的 `verification` 列表；那次输出就是这张契约的证据。`complete` receipt 是它自己那张契约的证据，既不是对该契约的验收，也不是对整个任务的验收。
 

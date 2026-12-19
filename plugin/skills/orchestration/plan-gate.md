@@ -1,6 +1,6 @@
 # Plan approval
 
-The delegation card sends three kinds of work through this gate: a new feature, a change across two or more modules, and work that dispatches the GPT lane. Present a plan, stop, and change deliverables only after the user approves it.
+The delegation card sends "Plan"-class work (below) through this gate. Present a plan, stop, and change deliverables only after the user approves it.
 
 ## Classes
 
@@ -32,7 +32,7 @@ Trigger it only for a new page, a change to a core interaction flow, or paragrap
 - Relaxing acceptance criteria: the user decides, because the user approved them.
 - The same problem failing twice, an implementation failure such as one check still failing after two fixes: dispatch the plugin `advisor` with `--scene check`, which starts context-clean.
 - One code spot or mechanism with `blocking` findings in two consecutive review rounds is not that item and gets no `--scene check`: follow SKILL.md "Review rounds".
-- Tier 3 acceptance: the plugin `advisor`'s receipt, usually `--scene review`.
+- Tier 3 acceptance: the plugin `advisor`'s receipt, usually `--scene review`; a GPT `worker`'s change goes to the claude lane (SKILL.md Tier 3).
 
 ## Dispatch command
 
@@ -40,8 +40,10 @@ Trigger it only for a new page, a change to a core interaction flow, or paragrap
 node "<plugin root>/scripts/dispatch.mjs" --scene <plan|check|ui-copy|work|review> --cwd <repo> (--objective <text> | --objective-file <path>) [--files <path>]... [--interfaces <text>] [--constraints <text>] [--verification <command>]... [--diff <base>] [--resume <session id>] [--tier <tier>] [--model <id>] [--effort <effort>] [--basis-kind <kind> --basis-ref <text>] [--slug <name>] [--title <text>] [--force]
 ```
 
-- The plugin root is the directory that holds `scripts/` and `skills/`. Run the command alone in a background Bash call; it writes `.fable-advisor/pending/<slug>.json`, runs the lane's runner and ends with a `[Next]` line to follow.
+- The plugin root holds `scripts/` and `skills/`. Run the command alone in a background Bash call; it writes `.fable-advisor/pending/<slug>.json`, runs the lane's runner and ends with a `[Next]` line to follow.
 - The scene sets the lane, role, mode and default dial. `--tier`, `--model` and `--effort` override them inside the routing profile's cell; above `mainstay`, pass a basis.
+- With `--files`, the review diff is per file: a diff for a file tracked at the `--diff` base, else its full text; without it, the whole tree's diff (none outside Git).
+- `--help` prints usage and exits 0, writing nothing.
 - `--resume` continues a lane session inside its reuse window. The scene's `max_rounds` caps the rounds, counting only lane runs that finished uninterrupted; at the cap the dispatch refuses and the user decides.
-- A `worker` from an approved table: `--scene work` with the unit's files, interfaces, constraints and at least one `--verification` command. The runner runs the checks and records them in the receipt; acceptance reads the receipt and the path-scoped diff and does not rerun passing checks.
+- A `worker` from an approved table: `--scene work` with the unit's files, interfaces, constraints and at least one `--verification` command. The runner runs the checks and records them in the receipt, which acceptance reads without rerunning them.
 - Writing the pending JSON yourself and running `run-codex.mjs`, `run-agy.mjs` or `run-batch.mjs` works the same way ([runners.md](runners.md), [agy-lane.md](agy-lane.md)).

@@ -151,6 +151,12 @@ if prompt:
     with open(os.environ["PROMPT_LOG"], "w", encoding="utf-8") as handle:
         handle.write(prompt)
 print(json.dumps({"type": "thread.started", "thread_id": "fresh-session"}))
+if mode == "write":
+    from pathlib import Path
+    target = Path(os.environ["WRITE_PATH"])
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(bytes([255]))
+    Path("outside.txt").write_bytes(b"other")
 if mode == "fail_after_session":
     raise SystemExit(1)
 if mode == "multi_terminal":
@@ -578,8 +584,7 @@ def case_empty_report():
                     if mode == "report":
                         expected = "complete" if text.strip() else "empty_report"
                     assert receipt["error_class"] == expected, receipt
-                    if dirty:
-                        assert receipt["dirty_baseline"] is True
+                    assert receipt["dirty_baseline"] is (dirty if mode == "report" else None)
                     assert receipt["report"] == (text if mode == "report" else None), receipt
                     assert (result.returncode == 0) == (expected == "complete"), result.stderr
                     pending_path = cwd / ".fable-advisor" / "pending" / "job.json"
@@ -784,40 +789,53 @@ def case_unavailable_receipt_fields():
         assert receipt["max_idle_ms"] is None
 
 
-def case_no_diff_and_git_status_failed():
-    for git_exit, expected in ((0, "no_diff"), (1, "git_status_failed")):
-        with tempfile.TemporaryDirectory() as tmp:
-            bin_dir = Path(tmp) / "bin"
-            bin_dir.mkdir()
-            fake_codex(bin_dir)
-            fake_git(bin_dir, git_exit)
-            runner = copy_runner(tmp, "run-codex.mjs")
-            cwd = Path(tmp) / "work"
-            cwd.mkdir()
-            env = {
-                "CALL_LOG": str(Path(tmp) / "calls"),
-                "PROMPT_LOG": str(Path(tmp) / "prompt"),
-            }
-            _, receipt = run_runner(
-                runner,
-                cwd,
-                base_spec(files=["owned.txt"]),
-                bin_dir,
-                env,
-                pending=git_exit == 0,
-            )
-            assert receipt["error_class"] == expected
+def case_scoped_changes(scenario):
+    with tempfile.TemporaryDirectory() as tmp:
+        bin_dir = Path(tmp) / "bin"
+        bin_dir.mkdir()
+        fake_codex(bin_dir)
+        runner = copy_runner(tmp, "run-codex.mjs")
+        cwd = Path(tmp) / "work"
+        cwd.mkdir()
+        env = {"CALL_LOG": str(Path(tmp) / "calls"), "PROMPT_LOG": str(Path(tmp) / "prompt")}
+        owned = cwd / "owned.txt"
+        owned.write_bytes(bytes([254]))
+        spec = base_spec(files=[owned.name])
+        if scenario == "dirty":
+            subprocess.run(["git", "init", "-q"], cwd=cwd, check=True)
+            subprocess.run(["git", "add", owned.name], cwd=cwd, check=True)
+            subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                            "-c", "commit.gpgsign=false", "commit", "-qm", "baseline"], cwd=cwd, check=True)
+            (cwd / "outside.txt").write_bytes(b"dirty")
+            env["PATH"] = os.pathsep.join((str(bin_dir), os.environ["PATH"]))
+        elif scenario == "escape":
+            spec["files"] = ["../outside.txt"]
+        elif scenario == "verification":
+            spec["verification"] = ["echo verified > owned.txt"]
+        else:
+            env.update(CODEX_MODE="write", WRITE_PATH=owned.name)
+            if scenario == "directory":
+                spec["files"] = ["src"]
+                env["WRITE_PATH"] = "src/sub/new.txt"
+        _, receipt = run_runner(runner, cwd, spec, bin_dir, env, pending=True)
+        if scenario == "dirty":
+            assert receipt["error_class"] == "no_diff", receipt
+            assert receipt["changed_files"] == []
+            assert receipt["reason"] == "No file listed in the spec changed."
+            assert receipt["next_action"] == (
+                "On an ordinary spec, investigate a silent no-op. On a rework ticket the defect may not reproduce: "
+                "read the report, delete the pending spec and say so."
+            ), receipt
+            assert (cwd / ".fable-advisor/pending/job.json").is_file()
+        elif scenario == "escape":
+            assert receipt["error_class"] == "git_status_failed", receipt
+            assert "escapes workspace" in receipt["reason"], receipt
+            assert not Path(env["PROMPT_LOG"]).exists()
+        else:
+            assert receipt["error_class"] == "complete", receipt
+            assert receipt["changed_files"] == [env.get("WRITE_PATH", owned.name)], receipt
             assert isinstance(receipt["end_to_close_ms"], int)
-            if expected == "no_diff":
-                assert receipt["reason"] == "The spec's files array was non-empty, but the working tree had no changes.", receipt
-                assert receipt["next_action"] == (
-                    "On an ordinary spec, investigate a silent no-op. On a rework ticket the defect may not reproduce: "
-                    "read the report, delete the pending spec and say so."
-                ), receipt
-                assert (
-                    cwd / ".fable-advisor" / "pending" / "job.json"
-                ).is_file()
-                print("ASSERT no_diff: pending_spec=preserved runner=%s" % "run-codex.mjs")
+        assert receipt["dirty_baseline"] is None
 
 
 def case_resume_invocations_and_preamble():
@@ -1495,6 +1513,8 @@ def case_dirty_baseline():
             if extra_env:
                 env.update(extra_env)
             result, receipt = run_runner(runner, cwd, spec, bin_dir, env)
+            if spec["mode"] == "implement":
+                assert not (bin_dir / ".git-status-count").exists()
             return result, receipt
 
     result, receipt = run_case(
@@ -1562,47 +1582,19 @@ def case_dirty_baseline():
     assert receipt["dirty_baseline"] is True
     assert receipt["changed_files"] == ["scope.txt"]
 
-    _, receipt = run_case(
-        base_spec(mode="implement", files=["owned.txt"]),
-        [(0, dirty), (0, dirty)],
-    )
+    for calls in ([(0, dirty), (0, dirty)], [(0, ""), (0, "")], [(0, ""), (1, "")]):
+        _, receipt = run_case(base_spec(mode="implement", files=["owned.txt"]), calls)
+        assert receipt["error_class"] == "no_diff", receipt
+        assert receipt["dirty_baseline"] is None
+        assert receipt["changed_files"] == []
+
+    _, receipt = run_case(base_spec(mode="implement"), [(0, ""), (0, "")])
     assert receipt["error_class"] == "complete", receipt
-    assert receipt["dirty_baseline"] is True
-    assert receipt["changed_files"] == ["scope.txt"]
-
-    _, receipt = run_case(
-        base_spec(mode="implement", files=["owned.txt"]),
-        [(0, ""), (0, "")],
-    )
-    assert receipt["error_class"] == "no_diff", receipt
-    assert receipt["dirty_baseline"] is False
-
-    _, receipt = run_case(
-        base_spec(mode="implement", files=["owned.txt"]),
-        [(0, ""), (1, "")],
-    )
-    assert receipt["error_class"] == "git_status_failed", receipt
-    assert receipt["dirty_baseline"] is False
-
-    _, receipt = run_case(
-        base_spec(mode="implement"),
-        [(0, ""), (0, "")],
-    )
-    assert receipt["error_class"] == "complete", receipt
-    assert receipt["dirty_baseline"] is False
-    print("ASSERT dirty_baseline: report skips unexpected_diff iff true; clean-then-dirty still unexpected_diff; report git fail is complete or empty_report; implement unchanged; pre-fail=null")
+    assert receipt["dirty_baseline"] is None
+    print("ASSERT dirty_baseline: report checks whole tree; implement ignores Git")
 
 
 def case_title():
-    invalid_titles = [
-        (title, "non-empty string") for title in ("", None, 7, True, [], {}, " \t", "\u0085")
-    ] + [
-        ("Token 2", "no decimal digits"), ("Token ２", "no decimal digits"),
-        ("# not a heading", "no punctuation"), ("Token API!", "no punctuation"),
-        ("令牌续期，接口", "no punctuation"), ("Token ♥", "no punctuation"),
-        ("令牌续期接口访问权限检查表", "12 non-whitespace characters"),
-        ("One two three four five six seven", "6 words"),
-    ] + [("Token" + sep + "API", "one line") for sep in ("\r", "\n", "\u2028", "\u2029")]
     with tempfile.TemporaryDirectory() as tmp:
         bin_dir = Path(tmp) / "bin"
         bin_dir.mkdir()
@@ -1615,8 +1607,9 @@ def case_title():
         prompt_log = Path(tmp) / "prompt"
         env = {"CALL_LOG": str(call_log), "PROMPT_LOG": str(prompt_log)}
 
-        for title in ("  Scout the dirty tree  ", "令牌续期接口访问权限检查",
-                      "One two three four five six", "令牌续期 API"):
+        for title in ("  Scout the dirty tree  ", "令牌续期接口访问权限检查", "修复登录 (v2) 第 3 步",
+                      "One two three four five six seven", "令牌续期 API",
+                      "令牌续期接口访问权限检查表 ♥"):
             result, receipt = run_runner(runner, cwd, base_spec(title=title), bin_dir, env)
             assert result.returncode == 0, (title, result.stderr)
             assert receipt["error_class"] == "complete", receipt
@@ -1634,13 +1627,12 @@ def case_title():
         assert "[fable-advisor]" not in prompt
         call_log.unlink()
 
-        for title, rule in invalid_titles:
+        for title, expected in [("", "job"), ("\u0085", "job"), ("A\rB", "A B"), ("🎯" * 81, "🎯" * 79 + "…")]:
             result, receipt = run_runner(runner, cwd, base_spec(title=title), bin_dir, env)
-            assert result.returncode != 0, title
-            assert receipt["error_class"] == "spec_invalid", (title, receipt)
-            assert rule in receipt["reason"] and '"Token renewal API"' in receipt["reason"], receipt
-            assert not call_log.exists(), "invalid title spawned CLI: %r" % (title,)
-    print("ASSERT title: Unicode and length boundaries reject before spawn; legal titles are verbatim; omitted title uses job-42")
+            assert result.returncode == 0, (title, receipt)
+            assert prompt_log.read_text(encoding="utf-8").splitlines()[0] == f"[车道] {expected}"
+            assert sum("title" in line for line in result.stderr.splitlines()) == 1
+    print("ASSERT title: punctuation, line breaks, Unicode length and slug fallback")
 
 
 def case_exit_not_observed_guidance():
@@ -1894,7 +1886,8 @@ CASES = [
     ("schema defaults and validation", case_schema_defaults_and_validation),
     ("missing preamble is spawn-free", case_preamble_missing_is_spawn_free),
     ("unavailable receipt fields", case_unavailable_receipt_fields),
-    ("no_diff and git_status_failed", case_no_diff_and_git_status_failed),
+    *((f"scoped changes: {scenario}", lambda name=scenario: case_scoped_changes(name))
+      for scenario in ("non-git", "dirty", "directory", "escape", "verification")),
     ("resume invocations and preamble", case_resume_invocations_and_preamble),
     ("session reuse window", case_reuse_window),
     ("codex profile", case_codex_profile),

@@ -1,6 +1,6 @@
 # agy lane
 
-`agy lane` 经 Antigravity 命令行 `agy` 运行 Gemini，只用只读的 `advisor` 报告模式。它只服务两种用途：盲双轨方案的 Gemini 一方，以及界面文案与交互顾问（[plan-gate.md](plan-gate.md)）。代码验收与跨厂商交付物审阅留在 `codex lane`，`agy lane` 不跑任何 `worker`。
+`agy lane` 经 Antigravity 命令行 `agy` 运行 Gemini，只用只读的 `advisor` 报告模式。它只服务两种用途：盲双轨方案的 Gemini 一方，以及界面文案与交互顾问（[plan-gate.md](plan-gate.md)）。代码验收与跨厂商交付物审阅不走 `agy lane`，`agy lane` 不跑任何 `worker`。
 
 ## Spec
 

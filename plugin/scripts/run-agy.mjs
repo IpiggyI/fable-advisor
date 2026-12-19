@@ -78,7 +78,6 @@ function normalizeSpec(spec) {
   for (const key of ["effort", "resume_session_id", "allow_stale_reuse_reason"]) {
     if (spec[key] !== undefined) requireString(spec[key], key, { nonEmpty: true });
   }
-  if (spec.title !== undefined) validateTitle(spec.title);
   if (spec.force !== undefined && typeof spec.force !== "boolean") throw new Error("Set force to a boolean");
   const suffix = EFFORT_SUFFIX.exec(spec.model)?.[1];
   if (suffix && spec.effort !== undefined && spec.effort !== suffix) {
@@ -138,7 +137,8 @@ async function findAgy(env) {
 }
 
 function renderPrompt(preamble, spec, slug, cwd) {
-  return `[车道] ${spec.title ?? slug}\n\n${preamble}\n\nThis run uses the workspace at ${cwd}. Read only. Do not create, modify, or delete files, or run commands that write to disk.\n\n# Objective\n\n${spec.objective}\n\n# Files\n\n${spec.files.map((file) => `- ${file}`).join("\n")}\n\n# Interfaces\n\n${spec.interfaces}\n\n# Constraints\n\n${spec.constraints}\n\n# Verification\n\nNo commands are authorized for verification.`;
+  const title = validateTitle(spec.title, slug, diagnostic);
+  return `[车道] ${title}\n\n${preamble}\n\nThis run uses the workspace at ${cwd}. Read only. Do not create, modify, or delete files, or run commands that write to disk.\n\n# Objective\n\n${spec.objective}\n\n# Files\n\n${spec.files.map((file) => `- ${file}`).join("\n")}\n\n# Interfaces\n\n${spec.interfaces}\n\n# Constraints\n\n${spec.constraints}\n\n# Verification\n\nNo commands are authorized for verification.`;
 }
 
 async function promptArgument(prompt, shim, makeTemporary) {

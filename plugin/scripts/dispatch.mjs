@@ -41,7 +41,7 @@ function parseArguments(argv) {
     }
     const value = argv[++i];
     const allowEmpty = key === "--interfaces" || key === "--constraints";
-    if (value === undefined || value.startsWith("--") || (!allowEmpty && !value.trim())) {
+    if (value === undefined || value.startsWith("--") || (key !== "--title" && !allowEmpty && !value.trim())) {
       throw new Error(`Pass a value after ${key}`);
     }
     if (REPEATABLE.has(key)) (options[key] ??= []).push(value);
@@ -65,7 +65,6 @@ function validateArguments(options) {
       || /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(slug))) {
     throw new Error("Use --slug with a portable file name using letters, numbers, periods, underscores or hyphens");
   }
-  if (options["--title"] !== undefined) validateTitle(options["--title"]);
 }
 
 function parseScene(raw, name) {
@@ -131,7 +130,6 @@ function buildSpec(scene, options, objective) {
   }
   if (options["--basis-kind"]) spec.basis = { kind: options["--basis-kind"], ref: options["--basis-ref"] };
   if (options["--resume"]) spec.resume_session_id = options["--resume"];
-  if (options["--title"] !== undefined) spec.title = options["--title"];
   if (scene.lane === "agy") {
     spec.lane = "agy";
     if (options["--force"]) spec.force = true;
@@ -251,14 +249,15 @@ async function dispatch(options, scene, cwd, spec) {
     spec.objective = `=== Round ${round} ===\n${spec.objective}`;
   }
   const slug = options["--slug"] ?? `${scene.scene}-${Date.now()}`;
+  if (options["--title"] !== undefined) spec.title = validateTitle(options["--title"], slug, diagnostic);
   const pending = path.join(control, "pending", `${slug}.json`);
   await checkCooldown(scene.lane, options["--force"]);
   await requireFreePendingPath(pending);
   let scratch;
   try {
     if (scene.auto_diff === "true" || options["--diff"]) {
-      const diff = await collectReviewDiff(runtime, cwd, options["--diff"]);
-      if (diff === null) spec.objective += "\n\nNo review diff was collected because the working directory is outside a Git working tree.";
+      const diff = await collectReviewDiff(runtime, cwd, options["--diff"], spec.files);
+      if (diff === null) spec.objective += "\n\nNo review diff was collected because the working directory is outside a Git working tree. Pass --files to attach full file text.";
       else if (diff && Buffer.byteLength(diff) <= DIFF_LIMIT) spec.objective += `\n\n${inlineDiff(diff)}`;
       else if (diff) {
         scratch = await mkdtemp(path.resolve(tmpdir(), "fable-dispatch-"));
@@ -289,6 +288,15 @@ async function dispatch(options, scene, cwd, spec) {
 }
 
 async function main() {
+  if (process.argv[2] === "--help") {
+    console.log(`Usage: node dispatch.mjs --scene <scene> --cwd <directory> (--objective <text> | --objective-file <path>)
+Scenes: ${SCENES.join(", ")}
+Options: --slug <name> --title <text> --files <path> --interfaces <text> --constraints <text>
+         --verification <command> --diff <base> --resume <id> --tier <tier> --model <model>
+         --effort <effort> --basis-kind <kind> --basis-ref <ref> --force --help
+Repeat --files and --verification for multiple entries. Implement mode requires --verification.`);
+    return 0;
+  }
   if (process.env.FABLE_LANE_ACTIVE === "1") {
     throw new Error("Dispatch cannot run inside an active lane (FABLE_LANE_ACTIVE=1). Run it from the parent session.");
   }

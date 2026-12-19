@@ -8,7 +8,7 @@ The runner prepends the preamble its `mode` names (`lane-preamble.md` for implem
 
 ## 1. Write the spec
 
-In implement mode, the runner detects the lane's changes with `git status` over the whole working directory: started dirty, an empty run is not `no_diff` and `changed_files` holds the earlier changes, so acceptance runs `git diff` and `git status --porcelain` on the contract's Files (SKILL.md Tier 1). If the new contract's Files hold uncommitted changes, commit them or use a slot; a rework ticket's own changes are excepted. A working directory shared under SKILL.md "Parallelism" need not be clean either.
+In implement mode, the runner detects the lane's changes from a SHA-256 digest of each path in `files`, taken before the lane runs and after verification; a directory is expanded, skipping `.git` and `.fable-advisor`, and a missing file counts as deleted. `changed_files` lists the paths whose digest changed, relative to `--cwd` with forward slashes; a non-empty `files` with no change is `no_diff`; a path outside `--cwd` or a read failure is `git_status_failed`, with the cause in `reason`. Implement mode runs no `git status`, so it works outside Git and records `dirty_baseline` as `null`. A lane write outside `files` never reaches the receipt, so acceptance runs `git diff` and `git status --porcelain` on the contract's Files, or reads the Files outside Git (SKILL.md Tier 1). If the new contract's Files hold uncommitted changes, commit them or use a slot; a rework ticket's own changes are excepted. A working directory shared under SKILL.md "Parallelism" need not be clean either.
 
 Write the five-part spec as JSON to `.fable-advisor/pending/<slug>.json` in the target repo:
 
@@ -25,7 +25,7 @@ The route keys are required (`basis` is optional at `mainstay`). The runner chec
 
 - `model` — `gpt-6.3-astra` (default), or one of the older `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.1-terra`; the route check reads an older model as `gpt-6.3-astra`.
 - `effort` — `model_reasoning_effort`. When omitted, the runner submits its own default (`medium` for `gpt-6.3-astra`, `gpt-6.2-astra` and `gpt-6-astra`, `high` for the others); which dial a task gets is the fill table's call.
-- `title` — optional; the session name the CLI's session list shows after the runner's `[车道] ` marker, the slug (the spec file's basename) when omitted. The user is its reader: one noun phrase in the user's language describing the session goal, such as "Token renewal API"; every other detail goes in the five parts. The runner rejects a title with digits, punctuation or symbols, or longer than 6 words (12 non-space characters when it holds CJK), with the fix in `reason`.
+- `title` — optional; the session name the CLI's session list shows after the runner's `[车道] ` marker, the slug (the spec file's basename) when omitted. Digits, brackets and other punctuation and symbols are allowed. The runner merges line breaks and the whitespace around them into one space, cuts a title longer than 80 characters (Unicode code points) to its first 79 plus `…`, uses the slug for a blank title, and writes one stderr line when it does any of these; it rejects no title. The user is its reader. Write a title on every dispatch: in the user's language, 6 to 14 characters in Chinese, naming the object and the action in either order, with no file paths and no English boilerplate such as "Independently review"; examples: 「说明书事实与结构复核」「页面补丁移植与适配」「排查侧边栏吸顶失效」. Every other detail goes in the five parts. The runner does not check this advice.
 - `service_tier` — omit for Codex's own default; `"fast"` is Codex's speed mode: about 1.5× faster at about 2.5× the ChatGPT credit consumption, with no loss of intelligence. It does not apply on API-key billing.
 - `profile` — set only when the user explicitly asks for a Codex profile; the runner passes `--profile <name>` on fresh and resumed runs alike.
 - `idle_timeout_sec` — the silence deadline (default 600 s) after the last event. Only silence is cut, and that path skips verification, so a lane cut here has no verification evidence.
@@ -40,6 +40,8 @@ This skill's base directory is `<plugin-root>/skills/orchestration`, so the runn
 ```bash
 node "<plugin-root>/scripts/run-codex.mjs" --spec .fable-advisor/pending/<slug>.json --cwd "$(pwd)"
 ```
+
+`run-codex.mjs --help` prints the arguments and exits 0 without running a spec.
 
 ## 3. Wait for the runner
 
@@ -68,7 +70,7 @@ The Bash `timeout` (default 10 minutes, at most 60) kills a foreground call and 
 
 ## 4. Judge the receipt
 
-The runner prints the receipt to stdout and writes it to `.fable-advisor/receipts/<spec_hash>.json`. Act on its `next_action`; `reason` gives the cause in one sentence, and both are null on `complete`. Besides `error_class` it records `codex_session_id`, the submitted route, `model_used` and `effort` (values the runner submitted, not observed: cite them so), `dirty_baseline`, `lane_finished_at` (the reuse window's time source), `changed_files`, and for each verification command its `exit_code`, `output_tail` and `output_log` (a file with the complete output). On `complete` the runner deletes the pending spec; on any other class it stays.
+The runner prints the receipt to stdout and writes it to `.fable-advisor/receipts/<spec_hash>.json`. Act on its `next_action`; `reason` gives the cause in one sentence, and both are null on `complete`. Besides `error_class` it records `codex_session_id`, the submitted route, `model_used` and `effort` (values the runner submitted, not observed: cite them so), `dirty_baseline` (report mode only; `null` in implement mode), `lane_finished_at` (the reuse window's time source), `changed_files`, and for each verification command its `exit_code`, `output_tail` and `output_log` (a file with the complete output). On `complete` the runner deletes the pending spec; on any other class it stays.
 
 The runner runs the contract's `verification` list itself after the CLI exits; that output is the contract's evidence. A `complete` receipt is evidence for its own contract, never acceptance of it or of the task.
 

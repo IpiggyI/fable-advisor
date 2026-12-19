@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { parseCodexReuseWindow, parseRoutingProfile, validateRoute } from "./routing-profile.mjs";
 import {
   acquireRunningMarker, captureProcess, CODEX_ROUTE_MODELS, collectChangedFiles, createDeadlineTimer, emitReceipt,
-  errorMessage, hashSpec, INTERRUPT_GRACE_MS, killProcessTree, latestLaneActivity, monitorProcess,
+  compareFileDigests, digestFiles, errorMessage, hashSpec, INTERRUPT_GRACE_MS, killProcessTree, latestLaneActivity, monitorProcess,
   PROCESS_GRACE_MS, requirePositiveNumber, requireString, requireStringArray, runVerification,
   takeBatchPid, validateTitle,
 } from "./runner-common.mjs";
@@ -178,9 +178,6 @@ function normalizeSpec(value) {
   if (value.allow_stale_reuse_reason !== undefined) {
     requireString(value.allow_stale_reuse_reason, "allow_stale_reuse_reason", { nonEmpty: true });
   }
-  if (value.title !== undefined) {
-    validateTitle(value.title);
-  }
 
   const model = value.model ?? DEFAULT_MODEL;
 
@@ -202,7 +199,7 @@ function normalizeSpec(value) {
     idle_timeout_sec: value.idle_timeout_sec ?? DEFAULT_IDLE_TIMEOUT_SEC,
     resume_session_id: value.resume_session_id ?? null,
     allow_stale_reuse_reason: value.allow_stale_reuse_reason ?? null,
-    title: value.title ?? null,
+    title: value.title,
   };
 }
 
@@ -537,7 +534,7 @@ function receiptGuidance(state) {
     }
     case "no_diff":
       return [
-        "The spec's files array was non-empty, but the working tree had no changes.",
+        "No file listed in the spec changed.",
         "On an ordinary spec, investigate a silent no-op. On a rework ticket the defect may not reproduce: read the report, delete the pending spec and say so.",
       ];
     case "unexpected_diff":
@@ -548,7 +545,7 @@ function receiptGuidance(state) {
     case "empty_report":
       return ["The Codex CLI returned an empty report.", "The read-only lane returned no answer: run this pending spec again, or delete it, tell the user and re-route."];
     case "git_status_failed":
-      return ["Git status failed while checking the working tree for changes.", "The runner could not tell what changed: check that --cwd is a git working tree and run the runner again."];
+      return [state.reason, "Check that the spec paths stay inside --cwd and are readable, then run the runner again."];
   }
 }
 
@@ -630,7 +627,17 @@ async function rejectSpec(state, reason, nextAction = null) {
   return emitCodexReceipt(state);
 }
 
+function digestFailure(state, error) {
+  state.errorClass = "git_status_failed";
+  state.reason = errorMessage(error);
+  return emitCodexReceipt(state);
+}
+
 async function main() {
+  if (process.argv[2] === "--help") {
+    console.log("Usage: node run-codex.mjs --spec <file> [--cwd <directory>]\n       node run-codex.mjs --help");
+    return 0;
+  }
   const state = initialState(new Date().toISOString());
   const parsedArguments = parseArguments(process.argv.slice(2));
   if (parsedArguments.cwd !== undefined) {
@@ -716,12 +723,22 @@ async function main() {
     return emitCodexReceipt(state);
   }
 
-  const baseline = await collectChangedFiles(runtime, state.cwd);
-  state.dirtyBaseline = baseline.failed ? null : baseline.files.length > 0;
+  let before;
+  if (spec.mode === "report") {
+    const baseline = await collectChangedFiles(runtime, state.cwd);
+    state.dirtyBaseline = baseline.failed ? null : baseline.files.length > 0;
+  } else {
+    // shortcut: compare only Files to support non-Git workspaces; ceiling: a lane write outside Files is invisible to the receipt; replace when: an acceptance finds a Files-external write the receipt missed.
+    try {
+      before = await digestFiles(state.cwd, spec.files);
+    } catch (error) {
+      return digestFailure(state, error);
+    }
+  }
 
   try {
     const slug = path.basename(parsedArguments.specPath, ".json");
-    const prompt = `[车道] ${spec.title ?? slug}\n\n${preamble}\n\n${renderPrompt(spec)}`;
+    const prompt = `[车道] ${validateTitle(spec.title, slug, diagnostic)}\n\n${preamble}\n\n${renderPrompt(spec)}`;
     const promptContents = Buffer.from(prompt, "utf8");
     progress.phase = "cli";
     const codexResult = await executeCodex(spec, state.cwd, promptContents);
@@ -741,28 +758,31 @@ async function main() {
     state.reason = `The Codex runner could not execute the CLI (${errorMessage(error)}).`;
   }
 
-  let changedFilesResult = await collectChangedFiles(runtime, state.cwd);
-  state.changedFiles = changedFilesResult.files;
+  if (spec.mode === "report") state.changedFiles = (await collectChangedFiles(runtime, state.cwd)).files;
   if (interruption.signal.aborted) state.errorClass = "interrupted";
-  if (state.errorClass !== "preparation_stalled"
-    && state.errorClass !== "timeout"
-    && state.errorClass !== "idle_timeout"
-    && state.errorClass !== "interrupted") {
+  const shouldVerify = !["preparation_stalled", "timeout", "idle_timeout", "interrupted"].includes(state.errorClass);
+  if (shouldVerify) {
     progress.phase = "verifying";
     state.verification = await runVerification(runtime, spec.verification, state.cwd, state.specHash);
     if (spec.mode === "report" && spec.verification.length > 0) {
-      changedFilesResult = await collectChangedFiles(runtime, state.cwd);
-      state.changedFiles = changedFilesResult.files;
+      state.changedFiles = (await collectChangedFiles(runtime, state.cwd)).files;
     }
-    // shortcut: report mode skips unexpected_diff when the tree was dirty at start, and never raises git_status_failed; ceiling: a lane write on an already-dirty or non-git tree goes undetected (the read-only sandbox is the only guard); replace when: a report-mode lane writes under dirty_baseline true or when git is unavailable, or implement mode misreports because of pre-existing dirt twice.
+  }
+  if (spec.mode === "implement") {
+    try {
+      state.changedFiles = compareFileDigests(before, await digestFiles(state.cwd, spec.files));
+    } catch (error) {
+      return digestFailure(state, error);
+    }
+  }
+  if (shouldVerify) {
+    // shortcut: report mode skips unexpected_diff when the tree was dirty at start, and never raises git_status_failed; ceiling: a lane write on an already-dirty or non-git tree goes undetected (the read-only sandbox is the only guard); replace when: a report-mode lane writes under dirty_baseline true or when git is unavailable.
     if (spec.mode === "report" && state.changedFiles.length > 0 && state.dirtyBaseline !== true) {
       state.errorClass = "unexpected_diff";
     }
     if (state.errorClass === null) {
       if (!state.verification.every((result) => result.exit_code === 0)) {
         state.errorClass = "verification_failed";
-      } else if (changedFilesResult.failed && spec.mode !== "report") {
-        state.errorClass = "git_status_failed";
       } else if (spec.mode === "report" && !(state.codexFinalMessage ?? "").trim()) {
         state.errorClass = "empty_report";
       } else if (spec.mode === "implement"

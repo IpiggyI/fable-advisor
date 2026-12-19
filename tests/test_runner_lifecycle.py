@@ -156,6 +156,7 @@ elif name == "verify":
 elif name == "codex":
     sys.stdin.read()
     print(json.dumps({"type": "thread.started", "thread_id": "aux-session"}))
+    print(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "Report."}}))
     print(json.dumps({"type": "turn.completed"}))
 '''
         for name in ("codex", "git", "verify"):
@@ -167,6 +168,7 @@ elif name == "codex":
         try:
             result, receipt = run_runner(
                 runner, cwd,
+                base_spec(mode="report", verification=[]) if stage == "git" else
                 base_spec(verification=["verify"] if stage == "verify" else ["true"]),
                 bin_dir, {"PIDS": str(pids_path), "STAGE": stage},
                 pending=True, timeout=8,

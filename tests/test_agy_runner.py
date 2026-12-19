@@ -280,6 +280,10 @@ class AgyRunner(unittest.TestCase):
         self.assertEqual(self.calls(), [])
         self.assertFalse(self.cooldown.exists())
 
+    def test_spec_title(self):
+        self.run_job(overrides=dict(title="修复登录 (v2) 第 3 步"))
+        self.assertEqual(self.calls()[0]["prompt"].splitlines()[0], "[车道] 修复登录 (v2) 第 3 步")
+
     def test_original_workspace_stream_arguments(self):
         receipt = self.run_job(overrides=dict(verification=[], lane="agy"))
         call, = self.calls()

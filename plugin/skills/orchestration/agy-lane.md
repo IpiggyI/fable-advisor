@@ -1,6 +1,6 @@
 # agy lane
 
-The agy lane runs Gemini through `agy`, the Antigravity command line, in read-only `advisor` report mode. It serves two uses only: the Gemini side of a blind dual-track plan and UI copy and interaction review ([plan-gate.md](plan-gate.md)). Code acceptance and cross-vendor deliverable review stay on the codex lane, and no `worker` runs on the agy lane.
+The agy lane runs Gemini through `agy`, the Antigravity command line, in read-only `advisor` report mode. It serves two uses only: the Gemini side of a blind dual-track plan and UI copy and interaction review ([plan-gate.md](plan-gate.md)). Code acceptance and cross-vendor deliverable review never use the agy lane, and no `worker` runs on the agy lane.
 
 ## Spec
 

@@ -1,6 +1,6 @@
 # 方案拍板
 
-判断卡把三类工作送进这道关口：新功能、横跨两个及以上模块的改动、需要派发 GPT 车道的工作。先发方案，停下，用户批准之后才改交付物。
+判断卡把下文「普通方案」一类的工作送进这道关口。先发方案，停下，用户批准之后才改交付物。
 
 ## 分级
 
@@ -32,7 +32,7 @@
 - 放宽验收标准：由用户决定，因为验收标准是用户批准的。
 - 同一问题已失败两次，指实现失败，例如同一个检查修了两次仍失败：派插件 `advisor`，用 `--scene check`，它从干净上下文开始。
 - 同一处代码或同一个机制在连续两轮审查中都有 `blocking` 发现，不属于这一项，不派 `--scene check`：按 SKILL.md「审查轮次」处理。
-- 第 3 层验收：以插件 `advisor` 的 receipt 为准，通常用 `--scene review`。
+- 第 3 层验收：以插件 `advisor` 的 receipt 为准，通常用 `--scene review`；GPT `worker` 的改动走 claude 车道（SKILL.md 第 3 层）。
 
 ## 派发命令
 
@@ -40,8 +40,10 @@
 node "<plugin root>/scripts/dispatch.mjs" --scene <plan|check|ui-copy|work|review> --cwd <repo> (--objective <text> | --objective-file <path>) [--files <path>]... [--interfaces <text>] [--constraints <text>] [--verification <command>]... [--diff <base>] [--resume <session id>] [--tier <tier>] [--model <id>] [--effort <effort>] [--basis-kind <kind> --basis-ref <text>] [--slug <name>] [--title <text>] [--force]
 ```
 
-- 插件根目录是包含 `scripts/` 与 `skills/` 的目录。把这条命令单独放在一次后台 Bash 调用里运行；它写出 `.fable-advisor/pending/<slug>.json`，运行该车道的 runner，并以一行要照做的 `[Next]` 结尾。
+- 插件根目录包含 `scripts/` 与 `skills/`。把这条命令单独放在一次后台 Bash 调用里运行；它写出 `.fable-advisor/pending/<slug>.json`，运行该车道的 runner，并以一行要照做的 `[Next]` 结尾。
 - 场景决定车道、角色、模式与默认拨盘。`--tier`、`--model` 与 `--effort` 在路由档案的格内覆盖它们；高于 `mainstay` 时，传入依据。
+- 带 `--files` 时，审查 diff 按文件取：在 `--diff` 基准里被跟踪的文件取 diff，其余附全文；不带时取整树 diff（不在 Git 里时没有 diff）。
+- `--help` 打印用法，以 0 退出，不写任何文件。
 - `--resume` 在车道会话的续用窗口之内续接它。场景的 `max_rounds` 限定轮数，只数车道跑完且未被中断的运行；到达上限时派发拒绝运行，交用户决定。
-- 来自已批准分工表的 `worker`：用 `--scene work`，带上该单元的 files、interfaces、constraints 与至少一条 `--verification` 命令。runner 运行这些检查并记进 receipt；验收读 receipt 与限定路径的 diff，不重跑已通过的检查。
+- 来自已批准分工表的 `worker`：用 `--scene work`，带上该单元的 files、interfaces、constraints 与至少一条 `--verification` 命令。runner 运行这些检查并记进 receipt；验收读 receipt，不重跑这些检查。
 - 自己写 pending JSON 再运行 `run-codex.mjs`、`run-agy.mjs` 或 `run-batch.mjs`，效果相同（[runners.md](runners.md)、[agy-lane.md](agy-lane.md)）。

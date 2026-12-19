@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 // Cooldown policy follows agent-cast (MIT).
 import { createHash, randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { mkdir, open, readFile, readdir, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, open, readFile, readdir, realpath, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 
@@ -52,19 +52,19 @@ export function requirePositiveNumber(value, name) {
   }
 }
 
-export function validateTitle(title) {
-  const words = typeof title === "string" ? title.match(/[^\s\p{White_Space}]+/gu) : null;
-  let rule;
-  if (!words) rule = "must be a non-empty string";
-  else if (/[\r\n\u2028\u2029]/u.test(title)) rule = "must fit on one line";
-  else if (/\p{Nd}/u.test(title)) rule = "must contain no decimal digits";
-  else if (/[\p{P}\p{S}]/u.test(title)) rule = "must contain no punctuation or symbols";
-  else if (/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]/u.test(title)) {
-    if ([...words.join("")].length > 12) rule = "must contain at most 12 non-whitespace characters";
-  } else if (words.length > 6) {
-    rule = "must contain at most 6 words";
+export function validateTitle(title, slug, diagnostic) {
+  if (title === undefined) return slug;
+  const text = typeof title === "string" ? title : "";
+  const line = text.replace(/[\s\p{White_Space}]+/gu, (space) => /[\r\n\u2028\u2029]/u.test(space) ? " " : space);
+  if (line !== text) diagnostic("Merged title lines into one line.");
+  if (!/[^\s\p{White_Space}]/u.test(line)) {
+    diagnostic("Used the spec slug for a blank title.");
+    return slug;
   }
-  if (rule) throw new Error(`title ${rule}. Use a title like "Token renewal API", or omit title to use the spec slug.`);
+  const points = [...line];
+  if (points.length <= 80) return line;
+  diagnostic("Truncated title to 80 Unicode code points.");
+  return points.slice(0, 79).join("") + "…";
 }
 
 export function hashSpec(raw) {
@@ -148,7 +148,7 @@ export async function captureProcess(runtime, command, args, options = {}, timeo
     return { code: null, stdout: "", stderr: "", error };
   }
 
-  let stdout = "";
+  const stdout = [];
   let stderr = "";
   let timeoutError = null;
   const lifecycle = monitorProcess(runtime, child);
@@ -157,13 +157,13 @@ export async function captureProcess(runtime, command, args, options = {}, timeo
     lifecycle.stop();
     child.kill("SIGKILL");
   }, timeoutMs);
-  child.stdout.setEncoding("utf8");
   child.stderr.setEncoding("utf8");
-  child.stdout.on("data", (chunk) => { stdout += chunk; });
+  child.stdout.on("data", (chunk) => { stdout.push(chunk); });
   child.stderr.on("data", (chunk) => { stderr += chunk; });
   const result = await lifecycle.done;
   clearTimeout(timer);
-  return { code: result.code, stdout, stderr, error: timeoutError ?? result.spawnError };
+  const bytes = Buffer.concat(stdout);
+  return { code: result.code, stdout: options.rawOutput ? bytes : bytes.toString("utf8"), stderr, error: timeoutError ?? result.spawnError };
 }
 
 export async function killProcessTree(runtime, child) {
@@ -215,6 +215,77 @@ export async function processGroupExits(pid, waitMs) {
     if (Date.now() >= deadline) return false;
     await new Promise((resolve) => { setTimeout(resolve, 100); });
   }
+}
+
+function relativePath(root, file) {
+  const rel = path.relative(root, file);
+  if (rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
+    throw new Error(`Path escapes workspace: ${file}`);
+  }
+  return rel.split(path.sep).join("/");
+}
+
+async function inspectPath(root, rel) {
+  let file = root;
+  for (const part of rel.split("/")) {
+    file = path.join(file, part);
+    const info = await lstat(file).catch((error) => {
+      if (error.code !== "ENOENT") throw error;
+      return null;
+    });
+    if (!info) return null;
+    if (info.isSymbolicLink()) relativePath(root, await realpath(file));
+  }
+  const info = await stat(file);
+  if (!(info.mode & 0o444) || (!info.isDirectory() && !info.isFile())) {
+    throw new Error(`Cannot read scoped path: ${file}`);
+  }
+  return info;
+}
+
+async function expandScopedFiles(cwd, entries) {
+  requireStringArray(entries, "files", { nonEmptyItems: true });
+  const root = await realpath(cwd);
+  const paths = new Set();
+  const ancestors = new Set();
+  async function visit(rel) {
+    if (rel.split("/").some((part) => part === ".git" || part === ".fable-advisor")) return;
+    const info = await inspectPath(root, rel);
+    if (!info?.isDirectory()) {
+      paths.add(rel);
+      return;
+    }
+    const dir = await realpath(path.join(root, rel));
+    if (ancestors.has(dir)) throw new Error(`Directory cycle: ${rel}`);
+    ancestors.add(dir);
+    for (const name of await readdir(dir)) await visit(path.posix.join(rel, name));
+    ancestors.delete(dir);
+  }
+  for (const entry of entries) await visit(relativePath(cwd, path.resolve(cwd, entry)));
+  return [...paths].sort();
+}
+
+async function readScopedFile(cwd, file) {
+  try {
+    return await readFile(path.join(cwd, file));
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+export async function digestFiles(cwd, files) {
+  const digests = new Map();
+  for (const file of await expandScopedFiles(cwd, files)) {
+    const bytes = await readScopedFile(cwd, file);
+    digests.set(file, bytes === null ? "<deleted>" : hashSpec(bytes));
+  }
+  return digests;
+}
+
+export function compareFileDigests(before, after) {
+  const files = new Set([...before.keys(), ...after.keys()]);
+  return [...files].filter((file) => (before.get(file) ?? "<deleted>") !== (after.get(file) ?? "<deleted>")).sort();
 }
 
 export function parseChangedFiles(output) {
@@ -580,9 +651,66 @@ async function reviewBaseTree(git, root, base) {
   return reviewGitOutput(resolved, `Pass an existing Git revision as --diff (received ${base})`).trim();
 }
 
-export async function collectReviewDiff(runtime, cwd, base = "HEAD") {
+function decodeDiff(file, bytes) {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    return `${file}: invalid UTF-8 encoding. Inspect the original bytes.`;
+  }
+}
+
+async function nearestRepository(dir) {
+  for (;;) {
+    try {
+      const info = await stat(path.join(dir, ".git"));
+      if (info.isDirectory() || info.isFile()) return dir;
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+    if (path.dirname(dir) === dir) return null;
+    dir = path.dirname(dir);
+  }
+}
+
+async function scopedReviewDiff(git, cwd, base, files) {
+  const chunks = [];
+  const trees = new Map();
+  for (const file of await expandScopedFiles(cwd, files)) {
+    const absolute = path.resolve(cwd, file);
+    const root = await nearestRepository(path.dirname(absolute));
+    if (root && !trees.has(root)) {
+      const ref = base ?? "HEAD";
+      const result = await git(root, ["rev-parse", "--quiet", "--verify", "--end-of-options", `${ref}^{tree}`]);
+      const tree = reviewGitOutput(result, `Pass an existing Git revision as --diff (received ${ref})`, base ? [0] : [0, 1]);
+      trees.set(root, tree.trim());
+    }
+    const tree = trees.get(root);
+    const rel = root && relativePath(root, absolute);
+    if (tree && reviewGitOutput(await git(root, ["ls-tree", "-z", tree, "--", rel]), `Check ${file}`)) {
+      const args = ["diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", tree, "--", rel];
+      const patch = reviewGitOutput(await git(root, args, true), `Collect changes from ${base ?? "HEAD"}`);
+      if (!patch.length) continue;
+      const text = decodeDiff(file, patch);
+      chunks.push(/^Binary files .* differ$/m.test(text) ? `${file}: Binary file changed.` : `File: ${file}\n${text}`);
+    } else {
+      const bytes = await readScopedFile(cwd, file);
+      if (bytes === null) chunks.push(`${file}: <deleted>`);
+      else if (bytes.includes(0)) chunks.push(`${file}: Binary file. Inspect the original bytes.`);
+      else chunks.push(`File: ${file}\n${decodeDiff(file, bytes)}`);
+    }
+  }
+  return chunks.join("\n\n");
+}
+
+export async function collectReviewDiff(runtime, cwd, base, files) {
   const env = { ...process.env, LC_ALL: "C", GIT_OPTIONAL_LOCKS: "0" };
-  const git = (directory, args) => captureProcess(runtime, "git", args, { cwd: directory, env });
+  const git = (directory, args, rawOutput = false) => captureProcess(runtime, "git", args, { cwd: directory, env, rawOutput });
+  if (files?.length) {
+    env.GIT_LITERAL_PATHSPECS = "1";
+    return scopedReviewDiff(git, cwd, base, files);
+  }
+  base ??= "HEAD";
   const inside = await git(cwd, ["rev-parse", "--is-inside-work-tree"]);
   if (!inside.error && /^fatal: not a git repository\b/.test(inside.stderr)) return null;
   if (reviewGitOutput(inside, "Make Git available and pass a readable --cwd").trim() !== "true") return null;

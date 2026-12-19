@@ -271,6 +271,7 @@ class Dispatch(unittest.TestCase):
             ("bogus", (), {}, "Pass --scene"),
             ("plan", ("--bad",), {}, "Remove unknown argument"),
             ("plan", ("--files",), {}, "Pass a value after --files"),
+            ("plan", ("--title", "--files", "a.txt"), {}, "Pass a value after --title"),
             ("plan", ("--scene", "check"), {}, "Keep only one --scene"),
             ("plan", (), {"objective": ()}, "Pass exactly one"),
             ("plan", ("--objective-file", "missing"), {}, "Pass exactly one"),
@@ -283,7 +284,6 @@ class Dispatch(unittest.TestCase):
                        "--basis-ref", "contract route"), {}, "Set tier to one of: mainstay, crux"),
             ("work", (), {}, "Pass at least one --verification"),
             ("plan", (), {"slug": "../escape"}, "Use --slug"),
-            ("check", ("--title", "Ticket 06: fix"), {}, "title must contain no decimal digits"),
         ]
         for name, args, kwargs, message in cases:
             with self.subTest(name=name, args=args, kwargs=kwargs):
@@ -313,12 +313,76 @@ class Dispatch(unittest.TestCase):
         ))
         self.assertEqual([item["output_tail"].strip() for item in receipt["verification"]], ["alpha,beta", "gamma"])
 
+    def test_help(self):
+        for script, required in (("dispatch.mjs", ["--scene", "--files", *SCENES]),
+                                 ("run-codex.mjs", ["--spec", "--cwd"])):
+            with self.subTest(script=script):
+                result = subprocess.run([NODE, self.script.with_name(script), "--help"], cwd=self.cwd,
+                                        env=self.env, capture_output=True, text=True, timeout=5)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                for word in ["Usage:", *required]:
+                    self.assertIn(word, result.stdout)
+                self.assertFalse(self.control.exists())
+                self.assertFalse(self.read_log(self.activity_path))
+
+    def test_title_adjustments(self):
+        for title, expected, notices in [
+            ("修复登录 (v2) 第 3 步", "修复登录 (v2) 第 3 步", []),
+            ("A \r\n \tB\u2028C \u2029 D", "A B C D", ["Merged"]),
+            ("🌍" * 80, "🌍" * 80, []),
+            ("🌍" * 81, "🌍" * 79 + "…", ["Truncated"]),
+            (" \t", "job", ["slug"]),
+            (" \n", "job", ["Merged", "slug"]),
+        ]:
+            with self.subTest(title=title):
+                result = self.run_dispatch("check", "--title", title)
+                call, _ = self.assert_result(result, "check")
+                self.assertEqual(call["spec"]["title"], expected)
+                self.assertEqual(call["prompt"].splitlines()[0], "[车道] " + expected)
+                lines = [line for line in result.stderr.splitlines() if "title" in line]
+                self.assertEqual(len(lines), len(notices), result.stderr)
+                for notice, line in zip(notices, lines):
+                    self.assertIn(notice, line)
+
     def test_title_reaches_pending_spec_only_when_given(self):
         self.init_git()
         call, _ = self.assert_result(self.run_dispatch("check", "--title", "令牌续期接口"), "check")
         self.assertEqual(call["spec"]["title"], "令牌续期接口")
         call, _ = self.assert_result(self.run_dispatch("check", slug="job2"), "check")
         self.assertNotIn("title", call["spec"])
+
+    def test_scoped_non_git_review(self):
+        (self.cwd / "one").write_bytes(b"First line.\nLast line.\n")
+        (self.cwd / "two").write_bytes(b"Second file.")
+        (self.cwd / "binary").write_bytes(b"\0hidden")
+        (self.cwd / "encoded").write_bytes(b"\xff")
+        call, _ = self.assert_result(self.run_dispatch(
+            "review", "--files", "one", "--files", "two", "--files", "binary", "--files", "encoded"), "review")
+        objective = call["spec"]["objective"]
+        for text in ("First line.\nLast line.", "Second file.", "binary: Binary", "encoded: invalid UTF-8"):
+            self.assertIn(text, objective)
+        self.assertNotIn("hidden", objective)
+
+    def test_scoped_git_review(self):
+        self.init_git()
+        self.tracked.write_bytes(b"Edited.\n")
+        (self.cwd / "new.txt").write_bytes(b"New line.\nAnother line.")
+        (self.cwd / "other.txt").write_bytes(b"Unrelated.")
+        args = ("--files", "tracked.txt", "--files", "new.txt")
+        call, _ = self.assert_result(self.run_dispatch("review", *args), "review")
+        objective = call["spec"]["objective"]
+        self.assertIn("-Baseline.\n+Edited.", objective)
+        self.assertIn("New line.\nAnother line.", objective)
+        self.assertNotIn("Unrelated.", objective)
+        self.assert_rejected("review", "Pass an existing Git revision", *args, "--diff", "missing", allow_git=True)
+
+    def test_scoped_unborn_repository(self):
+        self.git("init", "-q", "nested")
+        (self.cwd / "nested/new").write_bytes(b"Full text.")
+        args = ("--files", "nested/new")
+        call, _ = self.assert_result(self.run_dispatch("review", *args), "review")
+        self.assertIn("Full text.", call["spec"]["objective"])
+        self.assert_rejected("review", "Pass an existing Git revision", *args, "--diff", "HEAD", allow_git=True)
 
     def test_review_inlines_staged_unstaged_and_untracked_diffs(self):
         self.init_git()
@@ -362,6 +426,7 @@ class Dispatch(unittest.TestCase):
     def test_non_git_review_explains_missing_diff(self):
         call, _ = self.assert_result(self.run_dispatch("review"), "review")
         self.assertIn("outside a Git working tree", call["spec"]["objective"])
+        self.assertIn("--files", call["spec"]["objective"])
         self.assertNotIn("diff_file", call)
 
     def test_new_git_work_tree_attaches_staged_and_untracked_files(self):

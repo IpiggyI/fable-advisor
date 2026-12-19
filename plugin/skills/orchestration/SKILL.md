@@ -22,13 +22,13 @@ Two declarations override the per-unit judgment where they conflict:
 - **"Orchestrate throughout"**: deliverables change only through a worker; the main agent writes contracts, dispatches and accepts, and the delegation boundary below applies.
 - **"Do it yourself this time"**: the main agent edits deliverables directly. The declaration overrides any delegation default it conflicts with, and every role stays dispatchable.
 
-Who may declare: the delegation card, "Declarations" (repo instruction file: AGENTS.md, CLAUDE.md or equivalent).
+Who may declare: the delegation card, "Declarations".
 
 ## The delegation boundary
 
 Under "orchestrate throughout", and only there, whether the main agent may edit a file depends on what the file is, never on how small the change looks.
 
-- **Deliverables**: whatever ships, is exercised by tests, or describes behaviour to users. Only through a worker, at any size; a one-line fix is no exception.
+- **Deliverables**: whatever ships, is exercised by tests, or describes behaviour to users. Only through a worker, at any size.
 - **Coordination artifacts**: task, issue and spec files; decision records; workflow state files; release version fields. The main agent writes them directly, with or without a declaration.
 
 The repo's path mapping lives in its AGENTS.md or equivalent. An unclear class is a deliverable.
@@ -47,7 +47,7 @@ A role is a contract shape and names no model; a tier is a capability level, ort
 | `worker` | writes inside the contract's Files | a diff plus verification evidence |
 | `advisor` | read-only | a verdict under 300 words, in the **decision** shape (see "Decision-type gate") or the **acceptance** shape (see "Verification") |
 
-Tiers: `mainstay`, `crux`; any role at any tier. A raise (ladder R2) runs under a takeover contract: contract shape, not tier. The advisor's authority comes from the code it reads, not its tier.
+Tiers: `mainstay`, `crux`; any role at any tier. The advisor's authority comes from the code it reads, not its tier.
 
 ## Lanes
 
@@ -164,9 +164,9 @@ The decision types, and the value changes excluded from them, are listed in the 
 
 Reports are claims, not evidence; the object of review is the contract, and accepting one closes that contract, not the task. Three tiers:
 
-1. **Tier 1 — every lane by default.** Check the contract criterion by criterion against three things: the report's claim for each acceptance criterion; the lane's check evidence (command, exit code, output tail, spot-checked against the working tree); and the path-scoped `git diff <file>` of the files that carry the Objective's behaviour, plus the new untracked files inside the contract's Files that `git status --porcelain -- <Files>` lists. Tests prove the assertions they cover, not the whole contract: a diff that implements other behaviour fails acceptance even when every check passes. When that diff is too large to read, an advisor reads it; the main agent checks that criteria, evidence and conclusions correspond one to one, and reads the hunks the advisor flags. A full unscoped `git diff` never enters the main agent's context. A lane's own review or acceptance pass is a claim; reuse its command output instead of re-running it, and spend acceptance on what the lane could not see: other contracts, environments it lacked, batch checks.
+1. **Tier 1 — every lane by default.** Check the contract criterion by criterion against three things: the report's claim for each acceptance criterion; the lane's check evidence (command, exit code, output tail, spot-checked against the working tree); and the path-scoped `git diff <file>` of the files that carry the Objective's behaviour, plus the new untracked files inside the contract's Files that `git status --porcelain -- <Files>` lists; outside Git, the Files themselves. Tests prove the assertions they cover, not the whole contract: a diff that implements other behaviour fails acceptance even when every check passes. When that diff is too large to read, an advisor reads it; the main agent checks that criteria, evidence and conclusions correspond one to one, and reads the hunks the advisor flags. A full unscoped `git diff` never enters the main agent's context. A lane's own review or acceptance pass is a claim; reuse its command output instead of re-running it, and spend acceptance on what the lane could not see: other contracts, environments it lacked, batch checks.
 2. **Tier 2 — specific doubt.** On a specific doubt from the report, stat, or verification output, read the path-scoped `git diff <file>` of any further file it points to. When the lane authored the acceptance test, read it: it is part of the claim, not evidence.
-3. **Tier 3 — correctness-critical work, self-written included; same-family diffs; the user asking for review.** The plugin advisor in its acceptance shape (context-clean, read-only, reads the diff plus the receipt, or for a self-written diff the main agent's verification output) returns a verdict plus flagged hunks; read only those. `dispatch.mjs --scene review` sends it ([plan-gate.md](plan-gate.md)). Prefer a cross-vendor fill for a same-family or self-written diff. The acceptance dial comes from the routing profile's "Advisor mapping", which raises the tier for diffs touching high-risk files; that dispatch's basis is in "The route". A verdict is still a claim; the main agent keeps final judgment.
+3. **Tier 3 — correctness-critical work, self-written included; same-family diffs; the user asking for review.** The plugin advisor in its acceptance shape (context-clean, read-only, reads the diff plus the receipt, or for a self-written diff the main agent's verification output) returns a verdict plus flagged hunks; read only those. The acceptance dial comes from the routing profile's "Advisor mapping", which sets the lane by the diff's author and the tier by risk; that dispatch's basis is in "The route". A GPT review goes through `dispatch.mjs --scene review` ([plan-gate.md](plan-gate.md)). A GPT `worker`'s claude-lane advisor, sent through `Agent`, replies with the verdict and no receipt file, and runs no commands: pass it the path-scoped diff as a file. A verdict is still a claim; the main agent keeps final judgment.
 
 **Finding severity.** The main agent grades every acceptance finding, the advisor's and its own in Tier 1, as `blocking`, `suggestion` or `rare` by the rules in [lane-preamble-report.md](lane-preamble-report.md), "Answer"; a reviewer's label and verdict are claims. Before fixing a finding or writing a rework ticket, write one sentence: what a real user meets, and how often. A finding the main agent decides must be fixed is `blocking`. A `suggestion` goes into the reply or task artifact, or becomes a new unit; a `rare` finding is listed, never fixed.
 

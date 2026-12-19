@@ -1,6 +1,6 @@
 # Fable Advisor 路由档案
 
-本用户路由档案于 2026-12-12 声明。锚定 `gpt-6.3-astra`、`haiku-5-5`、`sonnet-5-5`、`opus-5-5`、`fable-5-2` 与 `gemini-4-neon`。任一相关模型换代时重估对应条目。`fable-advisor:orchestration` 读取本档案并拥有编排行为，包括档位准入与升级梯。运行中的会话重启之前仍用旧档案。
+本用户路由档案于 2026-12-19 声明。锚定 `gpt-6.3-astra`、`haiku-5-5`、`sonnet-5-5`、`opus-5-5`、`fable-5-2` 与 `gemini-4-neon`。任一相关模型换代时重估对应条目。`fable-advisor:orchestration` 读取本档案并拥有编排行为，包括档位准入与升级梯。运行中的会话重启之前仍用旧档案。
 
 ## 档位与格内选择
 
@@ -21,8 +21,8 @@
 
 ## advisor 映射
 
-- 代码验收与跨厂商交付物审阅不走 agy 车道，同一次代码验收因此不会同时派给 GPT 与 Gemini。验收形状：`mainstay`，`gpt-6.3-astra[medium]`。
-- diff 涉及钱或计费、权限与登录、对外发消息、关键数据写入或数据迁移的文件时，验收形状用 `crux`，`gpt-6.3-astra[high]`。
+- 代码验收与跨厂商交付物审阅不走 agy 车道，同一次代码验收因此不会同时派给 GPT 与 Gemini。自写与 Claude `worker` 改动的验收形状：`mainstay`，`gpt-6.3-astra[medium]`；GPT `worker` 改动的验收形状：`mainstay`，`opus-5-5[medium]`，走 claude 车道。
+- diff 涉及钱或计费、权限与登录、对外发消息、关键数据写入或数据迁移的文件时，验收形状用 `crux`：自写与 Claude `worker` 的改动用 `gpt-6.3-astra[high]`，GPT `worker` 的改动用 `opus-5-5[xhigh]`。
 - 决策形状：`mainstay`，`gpt-6.3-astra[medium]`。
 - verdict 自报低置信度：`crux`。
 - 复杂方案的盲双轨出稿与界面文案交互顾问走 agy 车道：默认 `gemini-4-neon[high]`，极复杂架构用 `crux` 的 `gemini-4-neon[xhigh]`。

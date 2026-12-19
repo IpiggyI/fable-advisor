@@ -1,6 +1,6 @@
 # Fable Advisor routing profile
 
-This user routing profile was declared on 2026-12-12, anchored to `gpt-6.3-astra`, `haiku-5-5`, `sonnet-5-5`, `opus-5-5`, `fable-5-2`, and `gemini-4-neon`. Re-evaluate an entry when any model it involves changes generation. `fable-advisor:orchestration` consumes this profile and owns orchestration behaviour (tier entry, escalation ladder). A running session keeps the old profile until it restarts.
+This user routing profile was declared on 2026-12-19, anchored to `gpt-6.3-astra`, `haiku-5-5`, `sonnet-5-5`, `opus-5-5`, `fable-5-2`, and `gemini-4-neon`. Re-evaluate an entry when any model it involves changes generation. `fable-advisor:orchestration` consumes this profile and owns orchestration behaviour (tier entry, escalation ladder). A running session keeps the old profile until it restarts.
 
 ## Tiers and choosing inside a cell
 
@@ -21,8 +21,8 @@ This user routing profile was declared on 2026-12-12, anchored to `gpt-6.3-astra
 
 ## Advisor mapping
 
-- Code acceptance and cross-vendor deliverable review never use the agy lane, so one code acceptance never goes to both GPT and Gemini. Acceptance shape: `mainstay`, `gpt-6.3-astra[medium]`.
-- When the diff touches files concerning money or billing, permissions and login, sending messages externally, or critical data writes or data migration, the acceptance shape uses `crux`, `gpt-6.3-astra[high]`.
+- Code acceptance and cross-vendor deliverable review never use the agy lane, so one code acceptance never goes to both GPT and Gemini. Acceptance shape for a self-written or Claude `worker` change: `mainstay`, `gpt-6.3-astra[medium]`; for a GPT `worker` change: `mainstay`, `opus-5-5[medium]` on the claude lane.
+- When the diff touches files concerning money or billing, permissions and login, sending messages externally, or critical data writes or data migration, the acceptance shape uses `crux`: `gpt-6.3-astra[high]` for a self-written or Claude `worker` change, `opus-5-5[xhigh]` for a GPT `worker` change.
 - Decision shape: `mainstay`, `gpt-6.3-astra[medium]`.
 - A verdict that reports low confidence: `crux`.
 - Blind dual-track drafts of a complex plan and UI copy & interaction advice go through the agy lane: default `gemini-4-neon[high]`, extremely complex architecture `crux`'s `gemini-4-neon[xhigh]`.

@@ -409,7 +409,7 @@ def case_real_marker_handoff():
         good = fixture.contract("valid")
         bad = fixture.contract("invalid")
         good.write_text(json.dumps(base_spec()))
-        bad.write_text(json.dumps(base_spec(title="Title 1")))
+        bad.write_text(json.dumps(base_spec(unknown_key=1)))
         marker = fixture.marker(good)
 
         marker.parent.mkdir()

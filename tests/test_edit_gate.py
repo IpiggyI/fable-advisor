@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
-"""Exercise first-write decisions against host-shaped JSONL transcripts."""
+"""Exercise write decisions against host-shaped JSONL transcripts."""
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 import json
 import os
 from pathlib import Path
-import re
 import runpy
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from unittest.mock import patch
 
@@ -81,10 +79,10 @@ class EditGate(unittest.TestCase):
             for row in rows
         ))
 
-    def run_hook(self, raw=None, *, env=None, command=None, **updates):
+    def run_hook(self, raw=None, *, env=None, **updates):
         if raw is None:
             raw = json.dumps(dict(self.payload, **updates)).encode("utf-8")
-        run = subprocess.run(command or [sys.executable, str(HOOK)], input=raw, cwd=self.cwd,
+        run = subprocess.run([sys.executable, str(HOOK)], input=raw, cwd=self.cwd,
                              env=self.env if env is None else env, capture_output=True, timeout=10)
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertNotIn(PRIVATE.encode(), run.stdout + run.stderr)
@@ -96,6 +94,7 @@ class EditGate(unittest.TestCase):
     def denied(self, **updates):
         output, error = self.run_hook(**updates)
         self.assertEqual(error, b"")
+        self.assertIn("hookSpecificOutput", output)
         decision = output["hookSpecificOutput"]
         self.assertEqual(decision["hookEventName"], "PreToolUse")
         self.assertEqual(decision["permissionDecision"], "deny")
@@ -130,14 +129,67 @@ class EditGate(unittest.TestCase):
                 self.denied(tool_name=name, tool_input={field: target},
                             cwd=r"C:\Repo", session_id=name)
 
-    def test_missing_unit_deny_once_and_new_user(self):
+    def test_missing_unit_denied_until_judgment(self):
         self.assertIn("No Unit: judgment", self.denied())
-        self.allowed(tool_use_id="write-2")
+        self.denied(tool_use_id="write-2")
+        self.write(user(), judgment(CODING))
         self.allowed(tool_use_id="write-3")
-        self.write(user(), user("user-2", origin=None))
+        self.write(user(), judgment(CODING), user("user-2", origin=None))
         self.denied(tool_use_id="write-4")
-        self.assertEqual({mark.read_text() for mark in (self.state / "edit-gate").glob("*.deny")},
-                         {"write-1", "write-4"})
+        self.assertFalse(self.state.exists())
+
+    def test_launch_root_after_cd(self):
+        self.write({}, {"cwd": 1}, {"cwd": ""}, {"cwd": r"\\?\C:\Repo"}, user(cwd="C:/repo/a"))
+        with self.subTest("scratch"):
+            self.allowed(cwd="c:/repo/.scratch/x", tool_input={"file_path": "C:/repo/.scratch/x/a.md"})
+        with self.subTest("sibling subtree"):
+            self.denied(cwd="c:/repo/a", tool_input={"file_path": "C:/Repo/b/c.ts"})
+        with self.subTest("nested coordination"):
+            self.denied(cwd="c:/repo/a", tool_input={"file_path": ".scratch/x"}, session_id="nested")
+
+    def test_current_root_outside_launch_or_without_cwd(self):
+        for header in ({"cwd": "/workspace/project"}, {}):
+            with self.subTest(header=header):
+                self.write(header, user())
+                cwd = "/workspace/sibling"
+                self.allowed(cwd=cwd, tool_input={"file_path": "../outside/a"})
+                self.allowed(cwd=cwd, tool_input={"file_path": ".scratch/x"})
+                for index in range(2):
+                    self.denied(cwd=cwd, tool_input={"file_path": cwd + "/src/d.ts"},
+                                tool_use_id=str(index), session_id=str(header))
+
+    def test_coordination_paths_only_at_root(self):
+        for target in (".agent-discuss/x", "docs/adr/x", "docs/agents/x",
+                       "CONTEXT.md", "AGENTS.md", "CLAUDE.md"):
+            with self.subTest(target=target):
+                self.allowed(tool_input={"file_path": target}, session_id=target)
+        for target in ("docs/zh/x.md", "src/CLAUDE.md", "docs/adr-other/x"):
+            self.denied(tool_input={"file_path": target}, session_id=target)
+
+    def test_unit_fields_and_wrapping(self):
+        for text in ("- " + CODING, "* " + CODING, "+ " + CODING, "1. " + CODING,
+                     "1) " + CODING, "`" + CODING + "`", "Unit: fix   who=worker   basis=patch",
+                     "Unit: fix basis=code dial=diagnose who=advisor files=a",
+                     "Unit: fix who=explorer who=bogus files=x basis=patch",
+                     "```\n- " + CODING + "\n```"):
+            with self.subTest(text=text):
+                self.write(user(), judgment(text))
+                self.allowed(session_id=text)
+        for text in ("Unit: fix who=bogus who=self basis=patch", "Unit: fix who=self basis=",
+                     "Unit: who=self basis=patch", "Unit: fix basis=patch files=read-only who=self"):
+            with self.subTest(text=text):
+                self.write(user(), judgment(text))
+                self.denied(session_id=text)
+
+    def test_queued_human_only_resets_scope(self):
+        for origin in ("peer", "task-notification", "human"):
+            row = {"type": "attachment", "attachment": {
+                "type": "queued_command", "origin": {"kind": origin}}}
+            self.write(user(), judgment(CODING), row)
+            if origin == "human":
+                self.denied()
+            else:
+                self.allowed()
 
     def test_absolute_aliases_still_gate_workspace_writes(self):
         for cwd in (r"C:\Repo", "/workspace/Project"):
@@ -156,7 +208,7 @@ class EditGate(unittest.TestCase):
         self.write(user(), judgment(READONLY + "\nUnit: 诊断 who=self basis=implement"))
         self.allowed(session_id="new-session")
 
-    def test_known_non_user_rows_do_not_reset_scope_or_count(self):
+    def test_known_non_user_rows_do_not_reset_scope(self):
         ignored = [
             user("notice", "<task-notification>done", origin={"kind": "task-notification"}),
             user("legacy-notice", "<task-notification>done", origin=None),
@@ -175,9 +227,9 @@ class EditGate(unittest.TestCase):
         self.write(user())
         self.denied()
         self.write(user(), *ignored)
-        self.allowed()
+        self.denied()
 
-    def test_gate_resets_scope_without_resetting_deny_count(self):
+    def test_gate_requires_fresh_judgment_on_every_write(self):
         for name, gate_result, call_id in (
             ("AskUserQuestion", answer(), "ask"), ("ExitPlanMode", rejected(), "plan"),
         ):
@@ -186,7 +238,7 @@ class EditGate(unittest.TestCase):
                 self.assertIn("requires a new Unit:", self.denied(session_id=name))
                 self.write(user(), judgment(CODING), call(name, call_id),
                            gate_result, call("AskUserQuestion", "later"), answer("later"))
-                self.allowed(session_id=name)
+                self.denied(session_id=name)
         self.write(user(), call("AskUserQuestion", "ask"), answer(), judgment(CODING))
         self.allowed(session_id="judged-after-answer")
 
@@ -195,15 +247,11 @@ class EditGate(unittest.TestCase):
                    result("plan", "Approved", response={"plan": CODING}), answer())
         self.denied()
 
-    def test_rejected_exit_plan_mode_preserves_existing_deny_marker(self):
+    def test_rejected_exit_plan_mode_still_denies(self):
         self.denied()
-        directory = self.state / "edit-gate"
-        marker, = directory.glob("*.deny")
         self.write(user(), call("ExitPlanMode", "plan"),
                    result("plan", "The user doesn't want to proceed with this tool use", error=True))
-        self.allowed(tool_use_id="write-2")
-        self.assertEqual(list(directory.glob("*.deny")), [marker])
-        self.assertEqual(marker.read_text(encoding="utf-8"), "write-1")
+        self.denied(tool_use_id="write-2")
 
     def test_approved_plan_paths_and_latest_real_user(self):
         approved = result("plan", "Alternate approval wording", response={"plan": CODING})
@@ -218,7 +266,7 @@ class EditGate(unittest.TestCase):
         self.write(user("clear", origin=None, planContent=CODING), user("follow-up"))
         self.denied()
 
-    def test_split_and_unrelated_judgments_preserve_deny_count(self):
+    def test_judgments_visible_on_next_write_until_answer(self):
         for session, text_id in (("split", "rejected-write"), ("unrelated", "correction")):
             with self.subTest(session=session):
                 self.write(user())
@@ -229,35 +277,14 @@ class EditGate(unittest.TestCase):
                 self.allowed(session_id=session, tool_use_id="write-2")
                 self.allowed(session_id=session, tool_use_id="write-3")
                 self.write(user(), call("AskUserQuestion", "ask"), answer())
-                self.allowed(session_id=session, tool_use_id="write-4")
+                self.denied(session_id=session, tool_use_id="write-4")
 
-    def test_parallel_first_writes_deny_once(self):
+    def test_parallel_writes_both_denied(self):
         with ThreadPoolExecutor(max_workers=2) as pool:
             results = list(pool.map(lambda n: self.run_hook(tool_use_id=f"write-{n}"), (1, 2)))
         self.assertEqual([error for _, error in results], [b"", b""])
-        self.assertEqual(sum(not output for output, _ in results), 1)
         self.assertEqual(sum(output.get("hookSpecificOutput", {}).get("permissionDecision") == "deny"
-                             for output, _ in results), 1)
-
-    def test_expiry_and_safe_marker_names(self):
-        directory = self.state / "edit-gate"
-        directory.mkdir(parents=True)
-        old = directory / "old.deny"
-        old_seen = directory / "old.seen"
-        new = directory / "new.deny"
-        for path in (old, old_seen, new):
-            path.touch()
-        stale = time.time() - 8 * 86400
-        for path in (old, old_seen):
-            os.utime(path, (stale, stale))
-        self.write(user("../../user:一"))
-        self.denied(session_id="../session:一")
-        self.assertFalse(old.exists())
-        self.assertFalse(old_seen.exists())
-        self.assertTrue(new.exists())
-        marker, = set(directory.iterdir()) - {new}
-        self.assertRegex(marker.name, re.compile(r"^[A-Za-z0-9._-]+$"))
-        self.assertEqual(marker.read_text(), "write-1")
+                             for output, _ in results), 2)
 
     def test_bad_payload_or_transcript_fails_open_with_one_diagnostic(self):
         for kwargs in ({"raw": b"[broken"}, {"raw": b"\xff"}, {"transcript_path": None},
@@ -306,31 +333,6 @@ class EditGate(unittest.TestCase):
         output, error = self.run_hook()
         self.assertEqual(output["hookSpecificOutput"]["permissionDecision"], "deny")
         self.assertEqual(error, b"")
-
-    def test_marker_expiry_error_preserves_deny(self):
-        directory = self.state / "edit-gate"
-        directory.mkdir(parents=True)
-        old = directory / "old.deny"
-        old.touch()
-        stale = time.time() - 8 * 86400
-        os.utime(old, (stale, stale))
-        program = """
-from pathlib import Path
-import runpy
-import sys
-from unittest.mock import patch
-
-hook = Path(sys.argv[1])
-sys.path.insert(0, str(hook.parent))
-with patch.object(Path, "unlink", side_effect=PermissionError("fixture")) as unlink:
-    runpy.run_path(str(hook), run_name="__main__")
-    unlink.assert_called_once()
-"""
-        output, error = self.run_hook(command=[sys.executable, "-c", program, str(HOOK)])
-        self.assertEqual(output.get("hookSpecificOutput", {}).get("permissionDecision"), "deny")
-        self.assertEqual(error.splitlines(), [b"fable-advisor edit gate marker cleanup failed"])
-        self.allowed(tool_use_id="write-2")
-        self.assertEqual({mark.read_text() for mark in directory.glob("*.deny")}, {"", "write-1"})
 
 
 if __name__ == "__main__":
