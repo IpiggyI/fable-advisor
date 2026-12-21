@@ -37,7 +37,7 @@
 
 ## Claude Code 候选
 
-到达方式：GPT 经 codex runner（spec `model`、`effort`）；Gemini 经 agy runner（只用于 advisor 报告模式）；Claude 经本插件的 agent 文件加按次 `model`（派发不带 `name`）。按次 `model` 只接受别名 `haiku`、`sonnet`、`opus`、`fable`；别名是指针，实际运行的型号以子代理记录中的 `message.model` 为准。每个 Claude 拨盘对应的 agent 文件：`<role>-<effort>`，强度缩写为 `l`、`md`、`h`、`xh`（依次对应 `low`、`medium`、`high`、`xhigh`），派发时带该拨盘型号的 `model` 别名（`opus-5-5` → `opus`）。
+到达方式：GPT 经 codex runner（spec `model`、`effort`；每个场景文件带两档的默认拨盘）；Gemini 经 agy runner（只用于 advisor 报告模式）；Claude 经本插件的 agent 文件，每个角色每个档位一份，名为 `<角色>-<档位>`，派发不带 `name`。每份文件的 `model` 与 `effort` 是该格的第一个 Claude 拨盘，所以用这个拨盘派发时两者都不传；用格内其他 Claude 拨盘时，按次传入 `model` 与 `effort`，`model` 取该拨盘型号的别名（`opus-5-5` → `opus`）。按次 `model` 只接受别名 `haiku`、`sonnet`、`opus`、`fable`；别名是指针，实际运行的型号以子代理记录中的 `message.model` 为准。
 
 | 角色 | `mainstay` | `crux` |
 |---|---|---|

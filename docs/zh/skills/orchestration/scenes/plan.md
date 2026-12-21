@@ -3,11 +3,10 @@ scene: plan
 lane: agy
 role: advisor
 mode: report
-default_tier: mainstay
-default_dial: gemini-4-neon[high]
-max_rounds: 2
+mainstay_dial: gemini-4-neon[high]
+crux_dial: gemini-4-neon[xhigh]
 auto_diff: false
-after: 对照代码核验每一条 [inferred]，按 plan-gate.md 的四个标题合并，并以 Gemini: <spec_hash> 引用这份 receipt。
+after: 对照代码核验每一条 [inferred]，再并入你的方案；说明哪些一致、采纳了哪些、排除了哪些、还有哪些分歧。
 ---
 <!-- Prompt structure adapted from agent-cast (MIT License). -->
 为上面的目标独立起草一份方案。阅读列出的文件，以及它们引向的代码；不要改动任何内容。

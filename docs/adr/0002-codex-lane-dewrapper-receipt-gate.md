@@ -1,6 +1,6 @@
 # 0002 — codex 车道去 wrapper 化 + receipt gate 选型
 
-- **Status**: accepted（「2026-08-12 追记」的 prompt 首行已被 [ADR 0018](./0018-post-5-1-tuning.md) 决策 2 修订）
+- **Status**: accepted（「2026-08-12 追记」的 prompt 首行已被 [ADR 0018](./0018-post-5-1-tuning.md) 决策 2 修订；「决策」第 2 点的收尾关口已被 [ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 决策 3 修订为收尾提醒，见「2026-12-21 追记」）
 - **Date**: 2026-07-15
 - **影响范围**: `scripts/run-codex.mjs`、`hooks/`、`skills/orchestration/SKILL.md`、`agents/`（codex-implementer 已删）
 - **Migrated**: 2026-07-25，从 `.memory/decisions/codex-lane-dewrapper-receipt-gate.md` 迁入（见 [ADR 0004](./0004-adr-store-in-repo.md)）
@@ -60,3 +60,7 @@ receipt gate 与 PreToolUse spawn 护栏针对的是**两类不同威胁**，容
 - `codex resume` 列表以会话首条用户消息为显示名；runner 的 prompt 以 `# Objective` 开头，lane 会话名因此不可辨。`renderPrompt` 现于首行加 `[fable-advisor] <spec slug>`（slug 取 spec 文件名去 `.json`；`codex exec` 0.147 无命名 flag，prompt 首行是唯一可控点）。`run-grok.mjs` 同步同款标题行（镜像维护，ADR 0009）。
 - 补充实测（2026-08-12，codex 0.147）：`codex exec --json` 不再向 `~/.codex/sessions/` 落盘 rollout（未传 `--ephemeral` 亦然），lane 会话因此不进 `codex resume` 列表；标题行对仍落盘的 codex 版本/调用形态生效，e2e 以假 codex 捕获 stdin 验证 prompt 首行。
 - 版本 3.8.0（同批含 grok 目录预检降级，见 ADR 0009 追记）。
+
+## 2026-12-21 追记：收尾关口改为收尾提醒
+
+[ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 修订「决策」第 2 点，随 7.4.0 发布：钩子改名为 `receipt-reminder.py`。发现没有完整回执、也没有运行器在跑的待验收规格时，它向主代理输出一次提醒（收尾事件的 `additionalContext`），不再以退出码 2 拦截收尾；同一份规格的同一种状态在一个会话里只提醒一次（ADR 0050 决策 3、4）。缺少 python 时放行的方向不变。

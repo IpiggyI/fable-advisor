@@ -1,6 +1,6 @@
 # agy lane
 
-`agy lane` 经 Antigravity 命令行 `agy` 运行 Gemini，只用只读的 `advisor` 报告模式。它只服务两种用途：盲双轨方案的 Gemini 一方，以及界面文案与交互顾问（[plan-gate.md](plan-gate.md)）。代码验收与跨厂商交付物审阅不走 `agy lane`，`agy lane` 不跑任何 `worker`。
+`agy lane` 经 Antigravity 命令行 `agy` 运行 Gemini，只用只读的 `advisor` 报告模式。它服务盲双轨方案的 Gemini 一方（[plan-gate.md](plan-gate.md)），以及其他只读契约，例如界面文案与交互评审。代码验收与跨厂商交付物审阅不走 `agy lane`，`agy lane` 不跑任何 `worker`。
 
 ## Spec
 
@@ -14,10 +14,10 @@
 }
 ```
 
-- `role` 必须是 `advisor`，`mode` 必须是 `report`。型号以 `gemini-` 开头时 `lane` 默认为 `agy`；仍然写上它。
-- 拨盘必须落在路由档案该 `tier` 的 `advisor` 格内：`mainstay` 为 `gemini-4-neon[high]`，极复杂的架构用 `crux` 的 `gemini-4-neon[xhigh]`。型号标识可以带强度后缀（`-high`）；此时 `effort` 与后缀一致，或省略。
-- `basis` 遵循路由规则：`mainstay` 省略，`crux` 写 `{"kind": "low-confidence" | "user-declaration", "ref": "…"}`。
-- 可选：`title`（规则与 codex runner 相同）、`idle_timeout_sec`（默认 600）、`timeout_sec`、`resume_session_id`、`allow_stale_reuse_reason`、`force`。`verification` 省略或写 `[]`。其他任何键都是 `spec_invalid`。
+- `mode` 必须是 `report`；写了 `lane` 时必须是 `agy`。`role` 默认取 `advisor`，`tier` 默认取 `mainstay`；两者都是 receipt 记下的标签。
+- 拨盘取路由档案的 `advisor` 格：`mainstay` 为 `gemini-4-neon[high]`，极复杂的架构用 `crux` 的 `gemini-4-neon[xhigh]`。型号标识可以带强度后缀（`-high`）；此时 `effort` 与后缀一致，或省略。不在 runner 已知清单里的型号原样传给 `agy`，没写 `effort` 时不带强度。
+- `basis` 在任何档位都可以省略：形状是 `kind` 和 `ref` 两个字符串，原样记下。
+- 可选：`title`（规则与 codex runner 相同）、`idle_timeout_sec`（默认 600）、`timeout_sec`、`resume_session_id`、`force`。`verification` 里的命令不执行，标准错误里写明这一点。类型写法的调整按 [runners.md](runners.md) 第 1 节。其他任何键都是 `spec_invalid`。
 
 把它单独放在一次后台 Bash 调用里运行：
 
@@ -25,7 +25,7 @@
 node "<plugin root>/scripts/run-agy.mjs" --spec .fable-advisor/pending/<slug>.json --cwd <repo> [--force]
 ```
 
-`dispatch.mjs --scene plan` 与 `--scene ui-copy` 替你写出 spec 并运行这条命令。
+`dispatch.mjs --scene plan` 替你写出 spec 并运行这条命令；其他 agy 请求的 spec 由你自己写。
 
 ## 只读运行与写入检测
 
@@ -61,9 +61,9 @@ runner 打印 receipt，并写入 `.fable-advisor/receipts/<spec_hash>.json`。�
 
 ## 续接
 
-把 `resume_session_id` 设为 receipt 的 `agy_conversation_id`，在同一个 `--cwd` 里运行。路由档案的 agy 续用窗口（1 小时）从该会话最后一份 receipt 算起；超过窗口时 runner 拒绝运行，除非 `allow_stale_reuse_reason` 说明为什么需要旧会话。经 `dispatch.mjs` 时传 `--resume <id>`；场景的 `max_rounds` 限定轮数。
+把 `resume_session_id` 设为 receipt 的 `agy_conversation_id`，在同一个 `--cwd` 里运行。路由档案的 agy 续用窗口（1 小时）从该会话最后一份 receipt 算起；runner 不检查这个窗口，按 SKILL.md「会话续用」由主代理判断。经 `dispatch.mjs` 时传 `--resume <id>`。
 
 ## 请求模板
 
 - **盲双轨方案：** 用户原话、需求、硬约束，以及要读的文件或目录。不放你自己草稿里的任何内容。`plan` 场景要求给出结论、标为 `[checked]` 或 `[inferred]` 的建议、风险、留给用户的决定，以及没查到的内容。
-- **界面文案与交互：** 页面服务的人群；它帮他们完成的任务；当前文案与交互流程，原文照录；要评判的内容。采纳每条建议之前，先对照真实行为核验它。
+- **界面文案与交互**（没有专用场景）： 页面服务的人群；它帮他们完成的任务；当前文案与交互流程，原文照录；要评判的内容。采纳每条建议之前，先对照真实行为核验它。

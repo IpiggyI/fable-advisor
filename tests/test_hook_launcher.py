@@ -12,6 +12,16 @@ import unittest
 HOOKS = Path(__file__).resolve().parents[1] / "plugin/hooks/hooks.json"
 
 
+class Manifest(unittest.TestCase):
+    def test_reminders(self):
+        hooks = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]
+        self.assertNotIn("PreToolUse", hooks)
+        write, = hooks["PostToolUse"]
+        self.assertEqual(write["matcher"], "Edit|Write|MultiEdit|NotebookEdit")
+        self.assertIn("/hooks/judgment-reminder.py", write["hooks"][0]["command"])
+        self.assertIn("/hooks/receipt-reminder.py", hooks["Stop"][0]["hooks"][0]["command"])
+
+
 class Launcher(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -25,7 +35,7 @@ class Launcher(unittest.TestCase):
         hooks = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]
         self.commands = [hook["command"] for groups in hooks.values()
                          for group in groups for hook in group["hooks"]]
-        self.assertEqual(len(self.commands), 7)
+        self.assertEqual(len(self.commands), 4)
 
     def executable(self, path, body):
         path.write_text("#!/bin/sh\n" + body + "\n", encoding="utf-8")
@@ -35,7 +45,7 @@ class Launcher(unittest.TestCase):
         env = dict(os.environ, HOME=str(self.root), USERPROFILE=str(self.root),
                    PATH=os.pathsep.join(map(str, (self.apps, self.root))),
                    CLAUDE_PLUGIN_ROOT=str(self.root), REAL_PYTHON=sys.executable)
-        payload = '{"command":"dispatch.mjs","agent_type":"fable-advisor:worker"}'
+        payload = '{"agent_type":"fable-advisor:worker"}'
         calls = self.root / "calls"
         for index, command in enumerate(self.commands):
             with self.subTest(index=index):
@@ -51,8 +61,7 @@ class Launcher(unittest.TestCase):
                     expected.append(runtime + " " + str(self.root / "hooks" / name))
                 else:
                     self.assertIn("python runtime missing (fail open", result.stderr)
-                    self.assertEqual(result.stdout.strip(), "" if name in (
-                        "receipt-gate.py", "route-gate.py") else "{}")
+                    self.assertEqual(result.stdout.strip(), "{}")
                 self.assertEqual(calls.read_text().splitlines(), expected)
                 self.assertIn("command -v", command)
 

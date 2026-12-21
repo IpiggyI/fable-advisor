@@ -1,6 +1,6 @@
 # agy lane
 
-The agy lane runs Gemini through `agy`, the Antigravity command line, in read-only `advisor` report mode. It serves two uses only: the Gemini side of a blind dual-track plan and UI copy and interaction review ([plan-gate.md](plan-gate.md)). Code acceptance and cross-vendor deliverable review never use the agy lane, and no `worker` runs on the agy lane.
+The agy lane runs Gemini through `agy`, the Antigravity command line, in read-only `advisor` report mode. It serves the Gemini side of a blind dual-track plan ([plan-gate.md](plan-gate.md)) and other read-only contracts, such as a UI copy and interaction review. Code acceptance and cross-vendor deliverable review never use the agy lane, and no `worker` runs on the agy lane.
 
 ## Spec
 
@@ -14,10 +14,10 @@ The agy lane runs Gemini through `agy`, the Antigravity command line, in read-on
 }
 ```
 
-- `role` must be `advisor` and `mode` must be `report`. `lane` defaults to `agy` for a `gemini-` model; write it anyway.
-- The dial must sit in the routing profile's `advisor` cell for `tier`: `gemini-4-neon[high]` at `mainstay`, `gemini-4-neon[xhigh]` at `crux` for extremely complex architecture. A model id may carry the effort as a suffix (`-high`); `effort` then matches it or is omitted.
-- `basis` follows the route rules: omit it at `mainstay`, and give `{"kind": "low-confidence" | "user-declaration", "ref": "…"}` at `crux`.
-- Optional: `title` (same rule as the codex runner), `idle_timeout_sec` (default 600), `timeout_sec`, `resume_session_id`, `allow_stale_reuse_reason`, `force`. `verification` is omitted or `[]`. Any other key is `spec_invalid`.
+- `mode` must be `report`; `lane`, when written, must be `agy`. `role` defaults to `advisor` and `tier` to `mainstay`; both are labels the receipt records.
+- The routing profile's `advisor` cell gives the dial: `gemini-4-neon[high]` at `mainstay`, `gemini-4-neon[xhigh]` at `crux` for extremely complex architecture. A model id may carry the effort as a suffix (`-high`); `effort` then matches it or is omitted. A model off the runner's known list passes to `agy` as written, with no effort unless `effort` is given.
+- `basis` is optional at any tier: a `kind` and a `ref` string, recorded as written.
+- Optional: `title` (same rule as the codex runner), `idle_timeout_sec` (default 600), `timeout_sec`, `resume_session_id`, `force`. Commands in `verification` are not run, and stderr says so. Type adjustments follow [runners.md](runners.md) section 1. Any other key is `spec_invalid`.
 
 Run it alone in a background Bash call:
 
@@ -25,7 +25,7 @@ Run it alone in a background Bash call:
 node "<plugin root>/scripts/run-agy.mjs" --spec .fable-advisor/pending/<slug>.json --cwd <repo> [--force]
 ```
 
-`dispatch.mjs --scene plan` and `--scene ui-copy` write the spec and run this command for you.
+`dispatch.mjs --scene plan` writes the spec and runs this command for you; any other agy request is a spec you write yourself.
 
 ## Read-only run and write detection
 
@@ -61,9 +61,9 @@ A run that started and ended in any class other than `complete` or `interrupted`
 
 ## Resuming
 
-Set `resume_session_id` to the receipt's `agy_conversation_id` and run in the same `--cwd`. The routing profile's agy reuse window (1 hour) counts from the last receipt for that conversation; past it the runner refuses unless `allow_stale_reuse_reason` explains why the old conversation is needed. Through `dispatch.mjs`, pass `--resume <id>`; the scene's `max_rounds` caps the rounds.
+Set `resume_session_id` to the receipt's `agy_conversation_id` and run in the same `--cwd`. The routing profile's agy reuse window (1 hour) counts from the last receipt for that conversation; the runner does not check it, and SKILL.md "Session reuse" leaves it to the main agent. Through `dispatch.mjs`, pass `--resume <id>`.
 
 ## Request templates
 
 - **Blind dual-track plan:** the user's words verbatim, the requirement, the hard constraints, and the files or directories to read. Nothing from your own draft. The `plan` scene asks for conclusions, recommendations marked `[checked]` or `[inferred]`, risks, decisions for the user, and what was not found.
-- **UI copy and interaction:** who the page serves; the task it helps them finish; the current copy and interaction flow, verbatim; what to judge. Check every suggestion against the real behaviour before adopting it.
+- **UI copy and interaction** (no scene of its own): who the page serves; the task it helps them finish; the current copy and interaction flow, verbatim; what to judge. Check every suggestion against the real behaviour before adopting it.

@@ -3,9 +3,8 @@ scene: review
 lane: codex
 role: advisor
 mode: report
-default_tier: mainstay
-default_dial: gpt-6.3-astra[medium]
-max_rounds: 2
+mainstay_dial: gpt-6.3-astra[medium]
+crux_dial: gpt-6.3-astra[high]
 auto_diff: true
 after: 主代理自己给每条发现定级；只有定为 blocking 的发现作为返工发回。第 2 轮仍有 blocking 发现，或同一处连续两轮有 blocking 发现时，按 SKILL.md 的审查轮次规则处理。
 ---

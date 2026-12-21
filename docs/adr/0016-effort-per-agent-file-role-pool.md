@@ -1,6 +1,6 @@
 # 0016 — 档位入文件名：claude 车道角色池落成 9 个 agent 定义，模型留给按次参数
 
-- **Status**: accepted（2026-09-16 用户口述路由表并指定落在 `plugin/agents/`；advisor 裁定 A′；同日用户追加三项裁定：档位后缀改缩写、新增 `worker-md`、退役两个裸名并把 Cursor 门改成守 advisor 系；决策 1 中 `worker-md` 的到达条件已被 [ADR 0021](./0021-tiers-mainstay-crux-rescue.md) 决策 8 修订；决策 1 的文件集合已被 [ADR 0031](./0031-haiku-5-5-rework-limit-other-hosts.md) 修订，新增 `explorer-md`）
+- **Status**: accepted（2026-09-16 用户口述路由表并指定落在 `plugin/agents/`；advisor 裁定 A′；同日用户追加三项裁定：档位后缀改缩写、新增 `worker-md`、退役两个裸名并把 Cursor 门改成守 advisor 系；决策 1 中 `worker-md` 的到达条件已被 [ADR 0021](./0021-tiers-mainstay-crux-rescue.md) 决策 8 修订；决策 1 的文件集合已被 [ADR 0031](./0031-haiku-5-5-rework-limit-other-hosts.md) 修订，新增 `explorer-md`；背景里「`effort` 没有按次参数」已被 [ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 工单 01 的探针证伪，决策 1、2 的代理文件划分已被 ADR 0050 决策 11 修订为每个角色每个档位一个文件，见「2026-12-21 追记」）
 - **Date**: 2026-09-16
 - **影响范围**: `plugin/agents/`（9 个文件，删除 `worker.md` 与 `fable-advisor.md`）、`plugin/skills/orchestration/{lanes-claude-code,SKILL,lanes-cursor}.md`、`cursor-hooks/**`、`tests/test_lane_family_gate.py`、`README.md`、对应 `docs/zh/**` 孪生；版本维持 5.1.0（两个字段不动）。不改 runner、`plugin/hooks/**`、其余测试。
 - **关联**: [ADR 0014](./0014-role-pool-posture.md)（角色池与姿态——本次把角色池从"概念加两个 agent"落成可派发的 8 格）、[ADR 0015](./0015-global-orchestration-entry.md)（填充表迁到用户档案、决策 6 的"submitted, not observed"措辞、决策 7 把 explorer agent 推给工单 08——本次定案）、[ADR 0012](./0012-orchestration-skill-progressive-disclosure.md)（`SKILL.md` 词数预算，本次沿用）。核对记录 `.scratch/audit/260916-review-global-orchestration-handoff/issues/08-explorer-probe.md`（第四、五轮）。
@@ -68,3 +68,10 @@ advisor|fable-5-1[low]|fable-5-1[medium]|fable-5-1[high*,xhigh]
 ## 备注
 
 插件级 agent 文件的 frontmatter `effort:` 只直接实测过 `medium` 与 `high` 两个取值；`low` 与 `xhigh` 是从项目级 agent 文件的实测结果外推的（项目级四个取值全部命中）。这两格属于"我们外推的"而非"我们验证的"，须在 5.2.0 安装后重启会话各派一次探针、读子代理转写的 `effort` 字段来确认。
+
+## 2026-12-21 追记：按次强度生效，代理文件改为六个
+
+[ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 决策 11，随 7.4.0 发布：
+- 2026-12-21 在 Claude Code 2.1.353 上探针：`Agent` 工具有按次的 `effort` 参数，传入的强度覆盖代理文件的 `effort`；代理文件写的 `model` 在派发不传型号时生效；两者同时写时，按次传入的型号和强度都覆盖文件的值。
+- 代理文件改为 6 个 `<角色>-<档位>`，frontmatter 写路由档案该格第一个 Claude 候选和它的默认强度；格内的其他拨盘按次传入型号和强度。决策 1、2 的划分和「模型只在恒定时才钉进文件」失效。
+- 决策 5（不传 `name`）没有重新探针，继续有效。

@@ -3,9 +3,8 @@ scene: work
 lane: codex
 role: worker
 mode: implement
-default_tier: mainstay
-default_dial: gpt-6.3-astra[medium]
-max_rounds: 3
+mainstay_dial: gpt-6.3-astra[medium]
+crux_dial: gpt-6.3-astra[high]
 auto_diff: false
 after: 根据 receipt 的核验结果与契约文件的限定路径 diff 验收；不要重跑已通过的检查。
 ---

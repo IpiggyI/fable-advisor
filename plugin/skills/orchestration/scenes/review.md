@@ -3,9 +3,8 @@ scene: review
 lane: codex
 role: advisor
 mode: report
-default_tier: mainstay
-default_dial: gpt-6.3-astra[medium]
-max_rounds: 2
+mainstay_dial: gpt-6.3-astra[medium]
+crux_dial: gpt-6.3-astra[high]
 auto_diff: true
 after: Grade every finding yourself; only findings you grade blocking go back as rework. If round 2 still has blocking findings, or one spot has blocking findings in two consecutive rounds, follow the Review rounds rule in SKILL.md.
 ---

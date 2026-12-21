@@ -6,12 +6,10 @@ import { performance } from "node:perf_hooks";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { parseCodexReuseWindow, parseRoutingProfile, validateRoute } from "./routing-profile.mjs";
 import {
-  acquireRunningMarker, captureProcess, CODEX_ROUTE_MODELS, collectChangedFiles, createDeadlineTimer, emitReceipt,
-  compareFileDigests, digestFiles, errorMessage, hashSpec, INTERRUPT_GRACE_MS, killProcessTree, latestLaneActivity, monitorProcess,
-  PROCESS_GRACE_MS, requirePositiveNumber, requireString, requireStringArray, runVerification,
-  takeBatchPid, validateTitle,
+  acquireRunningMarker, captureProcess, checkLaneValue, collectChangedFiles, createDeadlineTimer, emitReceipt,
+  compareFileDigests, digestFiles, errorMessage, hashSpec, INTERRUPT_GRACE_MS, killProcessTree, monitorProcess, normalizeContract,
+  PROCESS_GRACE_MS, requirePositiveNumber, requireString, runVerification, validateTitle,
 } from "./runner-common.mjs";
 
 const DEFAULT_MODEL = "gpt-6.3-astra";
@@ -28,12 +26,11 @@ const interruption = new AbortController();
 const SESSION_TIMEOUT_MS = 30_000;
 const HEARTBEAT_MS = 60_000;
 const runtime = {
-  runner: "codex", diagnostic, batchPid: takeBatchPid(), heartbeatMs: HEARTBEAT_MS, forcedCleanup: false,
+  runner: "codex", diagnostic, heartbeatMs: HEARTBEAT_MS, forcedCleanup: false,
 };
 const progress = { phase: "preparing", events: 0, lastEventAt: null, sessionId: null };
 let releaseRunningMarker = async () => {};
 const IS_WINDOWS = process.platform === "win32";
-const VALID_MODELS = new Set(DEFAULT_EFFORTS.keys());
 const VALID_EFFORTS = new Set(["low", "medium", "high", "xhigh", "max"]);
 const VALID_SERVICE_TIERS = new Set(["fast"]);
 const PREAMBLE_DIR = path.resolve(
@@ -44,7 +41,6 @@ const PREAMBLE_DIR = path.resolve(
 );
 const PREAMBLE_PATH = path.join(PREAMBLE_DIR, "lane-preamble.md");
 const REPORT_PREAMBLE_PATH = path.join(PREAMBLE_DIR, "lane-preamble-report.md");
-const ROUTING_PROFILE_PATH = path.join(PREAMBLE_DIR, "routing-profile.md");
 const SPEC_KEYS = new Set([
   "role",
   "tier",
@@ -62,7 +58,6 @@ const SPEC_KEYS = new Set([
   "timeout_sec",
   "idle_timeout_sec",
   "resume_session_id",
-  "allow_stale_reuse_reason",
   "title",
 ]);
 
@@ -104,15 +99,6 @@ function parseArguments(argv) {
   return { specPath, cwd, error: null };
 }
 
-const CLAUDE_LANE_NEXT_ACTION = "This contract cannot run on the codex lane: delete the pending spec, tell the user, and dispatch it on the claude lane (SKILL.md \"Re-routing\").";
-
-// A spec_invalid cause that no spec edit fixes: the contract belongs on the claude lane.
-function claudeLaneError(message) {
-  const error = new Error(message);
-  error.nextAction = CLAUDE_LANE_NEXT_ACTION;
-  return error;
-}
-
 function normalizeSpec(value) {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("Write the spec as a JSON object");
@@ -129,40 +115,10 @@ function normalizeSpec(value) {
     }
   }
   const mode = value.mode ?? "implement";
-  const role = mode === "implement" ? "worker" : "advisor";
-  if (mode === "report" && value.role === "explorer") {
-    throw claudeLaneError("The routing profile's explorer row has no GPT candidate; dispatch the explorer on the claude lane");
-  }
-  if (value.role !== role) {
-    throw new Error(`Set role to ${role} for ${mode} mode`);
-  }
-  if (!["mainstay", "crux"].includes(value.tier)) {
-    throw new Error("Set tier to mainstay or crux");
-  }
-  requireString(value.objective, "objective", { nonEmpty: true });
-  requireStringArray(value.files, "files");
-  requireString(value.interfaces, "interfaces");
-  requireString(value.constraints, "constraints");
-  requireStringArray(value.verification, "verification", {
-    nonEmptyItems: true,
-    minLength: mode === "report" ? 0 : 1,
-  });
-
-  if (value.model !== undefined) {
-    if (!VALID_MODELS.has(value.model)) {
-      throw new Error(`Set model to one of: ${[...VALID_MODELS].join(", ")}`);
-    }
-  }
-  if (value.effort !== undefined) {
-    if (!VALID_EFFORTS.has(value.effort)) {
-      throw new Error(`Set effort to one of: ${[...VALID_EFFORTS].join(", ")}`);
-    }
-  }
-  if (value.service_tier !== undefined) {
-    if (!VALID_SERVICE_TIERS.has(value.service_tier)) {
-      throw new Error(`Set service_tier to one of: ${[...VALID_SERVICE_TIERS].join(", ")}`);
-    }
-  }
+  normalizeContract(value, mode, diagnostic);
+  checkLaneValue("model", value.model, DEFAULT_EFFORTS, diagnostic);
+  checkLaneValue("effort", value.effort, VALID_EFFORTS, diagnostic);
+  checkLaneValue("service_tier", value.service_tier, VALID_SERVICE_TIERS, diagnostic);
   if (value.profile !== undefined) {
     requireString(value.profile, "profile", { nonEmpty: true });
   }
@@ -174,9 +130,6 @@ function normalizeSpec(value) {
   }
   if (value.resume_session_id !== undefined) {
     requireString(value.resume_session_id, "resume_session_id", { nonEmpty: true });
-  }
-  if (value.allow_stale_reuse_reason !== undefined) {
-    requireString(value.allow_stale_reuse_reason, "allow_stale_reuse_reason", { nonEmpty: true });
   }
 
   const model = value.model ?? DEFAULT_MODEL;
@@ -192,13 +145,12 @@ function normalizeSpec(value) {
     constraints: value.constraints,
     verification: value.verification,
     model,
-    effort: value.effort ?? DEFAULT_EFFORTS.get(model),
+    effort: value.effort ?? DEFAULT_EFFORTS.get(model) ?? null,
     service_tier: value.service_tier ?? null,
     profile: value.profile ?? null,
     timeout_sec: value.timeout_sec ?? null,
     idle_timeout_sec: value.idle_timeout_sec ?? DEFAULT_IDLE_TIMEOUT_SEC,
     resume_session_id: value.resume_session_id ?? null,
-    allow_stale_reuse_reason: value.allow_stale_reuse_reason ?? null,
     title: value.title,
   };
 }
@@ -327,7 +279,6 @@ async function executeCodex(spec, cwd, promptContents) {
       ...profileArgs,
       "--json",
       "--model", spec.model,
-      "-c", `model_reasoning_effort=${spec.effort}`,
       // workspace-write on Windows raises Win32 1312 (no logon session for the restricted token).
       "--sandbox", spec.mode === "report"
         ? "read-only"
@@ -342,9 +293,9 @@ async function executeCodex(spec, cwd, promptContents) {
       "resume",
       "--json",
       "--model", spec.model,
-      "-c", `model_reasoning_effort=${spec.effort}`,
       "--skip-git-repo-check",
     ];
+  if (spec.effort !== null) args.push("-c", `model_reasoning_effort=${spec.effort}`);
   if (spec.service_tier !== null) {
     args.push("-c", `service_tier=${spec.service_tier}`);
   }
@@ -471,7 +422,6 @@ function initialState(startedAt) {
     profile: null,
     codexSessionId: null,
     resumedFrom: null,
-    staleReuseReason: null,
     endToCloseMs: null,
     maxIdleMs: null,
     idleTimeoutSec: null,
@@ -480,7 +430,6 @@ function initialState(startedAt) {
     startedAt,
     errorClass: null,
     reason: null,
-    nextAction: null,
     dirtyBaseline: null,
     changedFiles: [],
     verification: [],
@@ -491,7 +440,7 @@ function initialState(startedAt) {
 function receiptGuidance(state) {
   const resume = state.codexSessionId ? ` with resume_session_id=${state.codexSessionId}` : "";
   const reroute = "Delete the pending spec, tell the user, and re-route the contract unchanged to the next candidate in the cell, in the profile's lane order (SKILL.md \"Re-routing\"); this is not a capability failure.";
-  // A rework ticket is a new pending file; the old one stays without a complete receipt and blocks the receipt gate.
+  // A rework ticket is a new pending file; the old one stays without a complete receipt, and the receipt reminder names it.
   const clock = !resume
     ? `A clock cut the lane before it reported a session id, so it cannot resume. ${reroute}`
     : state.mode === "report"
@@ -501,7 +450,7 @@ function receiptGuidance(state) {
     case "complete":
       return [null, null];
     case "spec_invalid":
-      return [state.reason, state.nextAction ?? "Fix the spec as reason says and run the runner again; the pending spec stays."];
+      return [state.reason, "Fix the spec as reason says and run the runner again; the pending spec stays."];
     case "codex_unavailable":
       return ["The Codex CLI is unavailable on PATH.", reroute];
     case "preparation_stalled":
@@ -572,7 +521,6 @@ function buildReceipt(state) {
     profile: state.profile,
     codex_session_id: state.codexSessionId,
     resumed_from: state.resumedFrom,
-    allow_stale_reuse_reason: state.staleReuseReason,
     end_to_close_ms: state.endToCloseMs,
     max_idle_ms: state.maxIdleMs,
     idle_timeout_sec: state.idleTimeoutSec,
@@ -614,15 +562,12 @@ async function loadSpec(specPath, state) {
   state.tier = value?.tier ?? null;
   state.basis = value?.basis ?? null;
   if (value?.mode === "implement" || value?.mode === "report") state.mode = value.mode;
-  const reuseReason = value?.allow_stale_reuse_reason;
-  if (typeof reuseReason === "string" && reuseReason.trim()) state.staleReuseReason = reuseReason;
   return normalizeSpec(value);
 }
 
-async function rejectSpec(state, reason, nextAction = null) {
+async function rejectSpec(state, reason) {
   state.errorClass = "spec_invalid";
   state.reason = reason;
-  state.nextAction = nextAction;
   diagnostic(`invalid spec: ${reason}`);
   return emitCodexReceipt(state);
 }
@@ -665,42 +610,7 @@ async function main() {
     state.idleTimeoutSec = spec.idle_timeout_sec;
     state.timeoutSec = spec.timeout_sec;
   } catch (error) {
-    return rejectSpec(state, errorMessage(error), error?.nextAction ?? null);
-  }
-
-  let profile;
-  try {
-    profile = await readFile(ROUTING_PROFILE_PATH, "utf8");
-  } catch (error) {
-    return rejectSpec(state, `Make the routing profile readable at ${ROUTING_PROFILE_PATH} (${errorMessage(error)})`);
-  }
-  try {
-    const tables = parseRoutingProfile(profile);
-    const routeModel = CODEX_ROUTE_MODELS.get(spec.model) ?? spec.model;
-    const verdict = validateRoute(spec.role, spec.tier, `${routeModel}[${spec.effort}]`, spec.basis, tables);
-    if (!verdict.valid) throw verdict.claudeLane ? claudeLaneError(verdict.message) : new Error(verdict.message);
-  } catch (error) {
-    return rejectSpec(state, `Routing profile ${ROUTING_PROFILE_PATH}: ${errorMessage(error)}`, error?.nextAction ?? null);
-  }
-  if (spec.resume_session_id !== null && spec.allow_stale_reuse_reason === null) {
-    let windowMs;
-    let latest;
-    try {
-      windowMs = parseCodexReuseWindow(profile);
-      latest = await latestLaneActivity(state.cwd, spec.resume_session_id, "codex_session_id");
-    } catch (error) {
-      return rejectSpec(state, errorMessage(error));
-    }
-    if (latest === null || Date.now() - latest > windowMs) {
-      const wholeHours = windowMs % 3_600_000 === 0;
-      const units = windowMs / (wholeHours ? 3_600_000 : 60_000);
-      const window = `${units} ${wholeHours ? "hour" : "minute"}${units === 1 ? "" : "s"}`;
-      const activity = latest === null ? "No matching lane activity was found"
-        : `Last lane activity was at ${new Date(latest).toISOString()}`;
-      return rejectSpec(state,
-        `${activity} for session ${spec.resume_session_id}; the Codex reuse window is ${window}, so omit resume_session_id or set allow_stale_reuse_reason to a non-empty note explaining the past-window reuse.`,
-        'Omit resume_session_id and dispatch a fresh session at the same tier and dial, carrying the defect, the original contract, the prior report and the receipt; or set allow_stale_reuse_reason to the past-window note SKILL.md "Session reuse" requires.');
-    }
+    return rejectSpec(state, errorMessage(error));
   }
 
   progress.sessionId = spec.resume_session_id;

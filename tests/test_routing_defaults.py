@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Check scene and agent-file defaults and runner model coverage against the candidate table."""
+from pathlib import Path
+import re
+import unittest
+
+
+PLUGIN = Path(__file__).resolve().parents[1] / "plugin"
+ORCHESTRATION = PLUGIN / "skills/orchestration"
+FAMILIES = {"codex": "gpt-", "agy": "gemini-"}
+CLAUDE = ("haiku-", "sonnet-", "opus-", "fable-")
+
+
+def candidates():
+    profile = (ORCHESTRATION / "routing-profile.md").read_text(encoding="utf-8")
+    section = profile.split("## Claude Code candidates\n", 1)[1].split("\n## ", 1)[0]
+    rows = [line.strip("|").split("|") for line in section.splitlines() if line.startswith("|")]
+    tiers = [cell.strip(" `") for cell in rows[0][1:]]
+    table = {}
+    for role, *cells in rows[2:]:
+        for tier, cell in zip(tiers, cells, strict=True):
+            dials = []
+            for item in cell.split("›"):
+                model, efforts = item.strip().removesuffix("]").split("[")
+                values = [value.strip() for value in efforts.split(",")]
+                default = next((v for v in values if v.endswith("*")), values[0])
+                dials.append((model, default.rstrip("*")))
+            table[role.strip(), tier] = dials
+    return table
+
+
+def known_models(lane):
+    source = (PLUGIN / f"scripts/run-{lane}.mjs").read_text(encoding="utf-8")
+    entries = source.split("const DEFAULT_EFFORTS = new Map(", 1)[1].split(");", 1)[0]
+    if "DEFAULT_MODEL" in entries:
+        default = re.search(r'const DEFAULT_MODEL = ("[^"]+")', source).group(1)
+        entries = entries.replace("DEFAULT_MODEL", default)
+    return set(re.findall(r'\["([^"]+)",\s*"[^"]+"\]', entries))
+
+
+class RoutingDefaults(unittest.TestCase):
+    def test_scene_dials(self):
+        table = candidates()
+        for name in ("plan", "review", "work"):
+            text = (ORCHESTRATION / f"scenes/{name}.md").read_text(encoding="utf-8")
+            scene = dict(line.split(": ", 1) for line in text.split("---\n")[1].splitlines())
+            family = FAMILIES[scene["lane"]]
+            for tier in ("mainstay", "crux"):
+                with self.subTest(scene=name, tier=tier):
+                    row = table[scene["role"], tier]
+                    model, effort = next(dial for dial in row if dial[0].startswith(family))
+                    self.assertEqual(scene[f"{tier}_dial"], f"{model}[{effort}]")
+
+    def test_agent_files(self):
+        table = candidates()
+        files = sorted(path.stem for path in (PLUGIN / "agents").glob("*.md"))
+        expected = sorted(f"{role}-{tier}" for role in ("explorer", "worker", "advisor")
+                          for tier in ("mainstay", "crux"))
+        self.assertEqual(files, expected)
+        for name in expected:
+            role, tier = name.split("-")
+            with self.subTest(agent=name):
+                text = (PLUGIN / f"agents/{name}.md").read_text(encoding="utf-8")
+                front = dict(line.split(": ", 1) for line in text.split("---\n")[1].splitlines())
+                model, effort = next(dial for dial in table[role, tier] if dial[0].startswith(CLAUDE))
+                self.assertEqual(front["name"], name)
+                self.assertEqual((front["model"], front["effort"]), (model.split("-")[0], effort))
+
+    def test_runner_models(self):
+        models = {model for row in candidates().values() for model, _ in row}
+        for lane, family in FAMILIES.items():
+            with self.subTest(lane=lane):
+                required = {model for model in models if model.startswith(family)}
+                self.assertTrue(required)
+                self.assertFalse(required - known_models(lane), required - known_models(lane))
+
+
+if __name__ == "__main__":
+    unittest.main()

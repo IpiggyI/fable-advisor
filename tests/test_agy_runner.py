@@ -180,7 +180,7 @@ class AgyRunner(unittest.TestCase):
             folder.mkdir()
         install_fake_agy(self.bin)
         self.env = {key: value for key, value in os.environ.items() if key.upper() not in {
-            "PATH", "FABLE_LANE_ACTIVE", "FABLE_BATCH_PID", "FOO_API_KEY",
+            "PATH", "FABLE_LANE_ACTIVE", "FOO_API_KEY",
             "PYTHONUTF8", "PYTHONIOENCODING", "NODE_OPTIONS",
         }}
         self.env.update(HOME=str(self.home), USERPROFILE=str(self.home),
@@ -193,10 +193,13 @@ class AgyRunner(unittest.TestCase):
         self.tracked = self.cwd / "tracked.txt"
         self.tracked.write_bytes(b"clean")
 
-    def job(self, overrides=None, argv=(), mode="report", env=None, slug="job"):
+    def job(self, overrides=None, argv=(), mode="report", env=None, slug="job", omit=()):
         spec = self.control / "pending" / f"{slug}.json"
         spec.parent.mkdir(parents=True, exist_ok=True)
-        raw = json.dumps({**BASE, **(overrides or {})}).encode()
+        fields = {**BASE, **(overrides or {})}
+        for key in omit:
+            del fields[key]
+        raw = json.dumps(fields).encode()
         spec.write_bytes(raw)
         digest = hashlib.sha256(raw).hexdigest()
         cmd = [NODE, str(PLUGIN / "scripts/run-agy.mjs"), "--spec", spec.relative_to(self.cwd).as_posix(), "--cwd", str(self.cwd), *argv]
@@ -214,6 +217,7 @@ class AgyRunner(unittest.TestCase):
             stdout, stderr = process.communicate(timeout=9)
             self.fail(("runner timed out", stdout, stderr))
         _, _, spec, digest = job
+        self.stderr = stderr
         self.assertEqual(process.returncode, int(error != "complete"), (stdout, stderr))
         receipt = json.loads(stdout)
         self.assertEqual(receipt["error_class"], error, (receipt, stderr))
@@ -265,20 +269,42 @@ class AgyRunner(unittest.TestCase):
             time.sleep(0.02)
         self.fail("init conversation id was not written to the marker while agy was running")
 
-    def test_route_and_spec_rejections_do_not_spawn(self):
-        for overrides in (dict(extra=True), dict(role="worker"), dict(mode="implement"), dict(lane="codex"),
-                          dict(lane=None), dict(model="gpt-6.2-sol"), dict(effort="low"), dict(verification=None),
-                          dict(verification=["echo no"]), dict(force=1), dict(tier="crux", effort="xhigh"),
-                          dict(tier="rescue"), dict(resume_session_id="absent")):
+    def test_spec_rejections_do_not_spawn(self):
+        for overrides in (dict(extra=True), dict(role=1), dict(mode="implement"), dict(lane="codex"),
+                          dict(lane=None), dict(model=1), dict(effort=""), dict(verification=None),
+                          dict(verification=7), dict(force=1), dict(model=MODEL + "-low"),
+                          dict(basis={"ref": "missing kind"}), dict(tier=[])):
             with self.subTest(overrides=overrides):
                 receipt = self.run_job(error="spec_invalid", overrides=overrides)
-                if overrides.get("tier") == "rescue":
-                    self.assertIn("mainstay", receipt["reason"])
-                    self.assertIn("crux", receipt["reason"])
-                    self.assertNotIn("rescue", receipt["reason"])
                 self.assertIsNotNone(receipt["next_action"])
         self.assertEqual(self.calls(), [])
         self.assertFalse(self.cooldown.exists())
+
+    def test_labels_and_lane_values(self):
+        basis = dict(kind="custom", ref="reference")
+        receipt = self.run_job(overrides=dict(role="explorer", tier="custom", basis=basis, effort="extreme",
+                                              files="tracked.txt", interfaces=["first", "second"], constraints=["third"]))
+        self.assertEqual((receipt["role"], receipt["tier"], receipt["basis"]), ("explorer", "custom", basis))
+        self.assertIn("extreme is not on the known list", self.stderr)
+        self.assertEqual(self.calls()[0]["args"][:4], ["--model", MODEL, "--effort", "extreme"])
+        self.assertIn("first\nsecond", self.calls()[0]["prompt"])
+        self.run_job(overrides=dict(tier="crux", effort="xhigh"))
+        for model in (MODEL, "future-model"):
+            receipt = self.run_job(overrides=dict(model=model), omit=("role", "tier", "effort"))
+            self.assertEqual((receipt["role"], receipt["tier"]), ("advisor", "mainstay"))
+            args = self.calls()[-1]["args"]
+            self.assertEqual(args[:2], ["--model", model])
+            if model == MODEL:
+                self.assertEqual(args[2:4], ["--effort", "high"])
+            else:
+                self.assertIn("future-model is not on the known list", self.stderr)
+                self.assertNotIn("--effort", args)
+
+    def test_verification_commands_are_skipped_with_notice(self):
+        receipt = self.run_job(overrides=dict(verification=["echo ran > skipped", "echo second"]))
+        self.assertEqual(receipt["verification"], [])
+        self.assertFalse((self.cwd / "skipped").exists())
+        self.assertIn("The agy lane is read-only: the 2 verification command(s) in the spec were not run.", self.stderr)
 
     def test_spec_title(self):
         self.run_job(overrides=dict(title="修复登录 (v2) 第 3 步"))
@@ -400,8 +426,11 @@ class AgyRunner(unittest.TestCase):
         receipt = self.control / "receipts" / f"{first['spec_hash']}.json"
         first["lane_finished_at"] = (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()
         receipt.write_text(json.dumps(first))
-        self.run_job(overrides=dict(resume_session_id="first-session"), error="spec_invalid")
-        self.run_job(overrides=dict(resume_session_id="first-session", allow_stale_reuse_reason="Carry the prior context"))
+        key = "allow_stale_" + "reuse_reason"
+        resumed = self.run_job(overrides=dict(resume_session_id="first-session"))
+        self.assertNotIn(key, resumed)
+        invalid = self.run_job(overrides={key: "context"}, error="spec_invalid")
+        self.assertIn(f"unknown spec keys: {key}", invalid["reason"])
 
     def test_unavailable_and_deadlines(self):
         self.run_job(env={"PATH": str(self.prompt_tmp)}, error="agy_unavailable")

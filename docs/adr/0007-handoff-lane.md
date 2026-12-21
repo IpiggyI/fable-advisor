@@ -1,6 +1,6 @@
 # 0007 — 新增 Handoff lane（交接车道）：用户中介、opt-in、无机械门禁
 
-- **Status**: accepted
+- **Status**: accepted（整篇已被 [ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 决策 9 撤回：交接车道删除，见「2026-12-21 追记」）
 - **Date**: 2026-07-26
 - **影响范围**: `skills/orchestration/SKILL.md`、根目录 `CONTEXT.md`、`README.md`、`.claude-plugin/plugin.json`；用户侧 profile 在私有规则 `~/.claude/rules/fable-advisor.md`（仓外）。零代码改动，`hooks/`、`scripts/`、`tests/` 不触碰
 - **关联**: [ADR 0006](./0006-pareto-lane-routing-inhouse-promotion.md)（两段式路由与 profile 分层，本车道是其 stage 2 的条件成员）；[ADR 0002](./0002-codex-lane-dewrapper-receipt-gate.md)（receipt gate 的职责边界）；[ADR 0001](./0001-upstream-sync-fork.md)（分叉纪律）；spec 归档 `.scratch/feature/260726-add-handoff-lane/spec.md`
@@ -76,3 +76,7 @@
 - 决策链：上游 v4.0.0 审计后关于"第四条路"的讨论；使用边界（用户声明制）由用户拍板，架构师补"可建议不可自动路由"与验收/兜底规则。
 - 本车道与 [ADR 0006](./0006-pareto-lane-routing-inhouse-promotion.md) 的两段式框架完全兼容：stage 1 的胜任筛选照旧，handoff 只是 stage 2 候选集的条件成员，声明不得推翻胜任判定。
 - 本次相对上游 [`DannyMac180/fable-advisor`](https://github.com/DannyMac180/fable-advisor) 再添一处有意分叉（第四条车道），按 [ADR 0001](./0001-upstream-sync-fork.md) 的纪律记录在案，同步上游时按"本地硬化提交"处理。
+
+## 2026-12-21 追记：交接车道删除
+
+[ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 决策 9 撤回本 ADR，随 7.4.0 发布：`handoff-lane.md` 及其中文孪生删除，技能正文的车道表去掉交接车道。交接车道的文档上线以来读取 0 次，椰椰确认不再使用。

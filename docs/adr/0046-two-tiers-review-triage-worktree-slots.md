@@ -1,6 +1,6 @@
 # 0046 — 7.2.0：档位改为两档，路由档案删除价格、速度与假设声明；审查发现分三级并按真实频率定级；工作树按需建立、槽位复用，单独执行者不再要求干净工作区
 
-- **Status**: accepted（2026-12-12 椰椰在 Gemini 会话中定下两档、删除 R3、三级优先级与 7.2.0；同日在 Claude 会话中确认窄红线（决策 7）、删除「Declared assumptions」（决策 5）、基线差分进本批（决策 14，后经复核撤回）；同日椰椰与 Gemini 复核本文初稿（`.scratch/refactor/261212-simplify-for-7-2-0/gemini-review-adr-0046.md`），按「7.2.0 只做减法，不为个别边界新增设定」精简决策 3、4、8、14，拉直决策 7、9、10；Claude 落实复核时的两项取舍（决策 2 中 worker `mainstay` 改为 `sonnet-5-5[high]`，决策 7 中结构与质量意见留在 `suggestion`）同日经椰椰确认；2026-12-12 随 7.2.0 发布；实施工单见 [`.scratch/refactor/261212-simplify-for-7-2-0/spec.md`](../../.scratch/refactor/261212-simplify-for-7-2-0/spec.md)）
+- **Status**: accepted（2026-12-12 椰椰在 Gemini 会话中定下两档、删除 R3、三级优先级与 7.2.0；同日在 Claude 会话中确认窄红线（决策 7）、删除「Declared assumptions」（决策 5）、基线差分进本批（决策 14，后经复核撤回）；同日椰椰与 Gemini 复核本文初稿（`.scratch/refactor/261212-simplify-for-7-2-0/gemini-review-adr-0046.md`），按「7.2.0 只做减法，不为个别边界新增设定」精简决策 3、4、8、14，拉直决策 7、9、10；Claude 落实复核时的两项取舍（决策 2 中 worker `mainstay` 改为 `sonnet-5-5[high]`，决策 7 中结构与质量意见留在 `suggestion`）同日经椰椰确认；2026-12-12 随 7.2.0 发布；实施工单见 [`.scratch/refactor/261212-simplify-for-7-2-0/spec.md`](../../.scratch/refactor/261212-simplify-for-7-2-0/spec.md)；决策 6 已被 [ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 决策 9 撤回，决策 7 中「契约明文点名的场景按常见处理」已被 ADR 0050 决策 22 修订，决策 15 随批次调度器删除而失效，见「2026-12-21 追记」）
 - **Date**: 2026-12-12
 - **影响范围**:
   - 路由代码：`plugin/hooks/route-gate.py`、`plugin/scripts/routing-profile.mjs`、`plugin/scripts/run-codex.mjs`（`tier` 白名单）；`plugin/scripts/dispatch.mjs` 与 `plugin/scripts/run-agy.mjs` 经 `routing-profile.mjs` 随之收敛。
@@ -148,3 +148,10 @@
 - 复核：椰椰与 Gemini 在 Gemini 会话中复核本文初稿，提出四个精简开关（`.scratch/refactor/261212-simplify-for-7-2-0/gemini-review-adr-0046.md`）；椰椰带回本会话后，Claude 核对其中的派发数据（worker `mainstay` 的 `sonnet-5-5` 102 次 `high`、0 次 `xhigh`），按复核结论修订本文。
 - 决策 7 至 10 让罕见问题不再返工，属于「放宽验收标准」，由椰椰决定：三级优先级在 Gemini 会话中定，窄红线在 2026-12-12 本会话选定。
 - 本会话运行的插件版本较旧，判断卡仍要求用宿主自带的 `advisor` 咨询。会话中三次调用了它（分析、合并、本文初稿），意见已并入：R3 使 `rescue` 的 GPT 候选不可达这一论据、`runners.md` 第 1 节的前提依赖、红线验算、决策 7 与决策 9 的定义冲突、Files 前提。按 ADR 0045 决策 13，这些调用只作参考，不算满足任何一道门。
+
+## 2026-12-21 追记：其他宿主删除，定级规则修订
+
+[ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 随 7.4.0 发布：
+- 决策 6 撤回：`lanes-other-hosts.md` 删除（ADR 0050 决策 9）。
+- 决策 7：「契约明文点名的场景按常见处理」改为两句：契约明确点名的具体用例算常见用法；从宽泛承诺推演出来的特殊写法，按真实用户够不够得着来定级（ADR 0050 决策 22）。
+- 决策 15 失效：`run-batch.mjs` 删除（ADR 0050 决策 10）。

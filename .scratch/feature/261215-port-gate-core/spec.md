@@ -1,6 +1,6 @@
 # 规格：移植门禁核心到 fable-advisor（第 3 步）
 
-Status: needs-info
+Status: wontfix
 
 Plan: complex
 Gemini: 5c110f391f478416a3bb412a18745cb5e86414a7dbdb3bfa44e648662c646f75
@@ -239,3 +239,8 @@ Unit: acceptance who=advisor dial=gpt-6.3-astra[high] basis=门禁核心的第�
   - 不同：`批准 P1，以后再说` 识别为批准；没有逗号的同一句不识别。
 - 受影响的决定：ADR 0048 决策 15（批准口令）要按上游现状修订，上面三处差异交椰椰定；决策 16（正本可改的范围）里 `parse_commands()` 一类上游已经改完，只剩「宿主常量移出核心」。其余决定（宿主层小改判定、决定单第 1、2 项、观察窗口、逐字节共用的上限）不受这批改动影响。
 - 下一步：`gemini-advisor` 提交这批改动后，本规格以那个提交为基准重写，不再按 `559a1a9`。
+
+### 2026-12-21 — 不做；由收缩功能面的规格取代
+
+- 椰椰 2026-12-20 选定不移植门禁核心，2026-12-21 确认。本规格由[收缩功能面的规格](../../refactor/261220-shrink-function-surface/spec.md)取代；决定记在 [ADR 0050](../../../docs/adr/0050-shrink-function-surface-reminders-not-refusals.md) 决策 24，ADR 0048 决策 14 至 20 撤回。
+- 2026-12-21 关闭：本工作项只有 `spec.md`，没有工单和 `evidence/`；被撤回的决定已记进 ADR 0050，没有其他要移出的规则；没有可删的附件；文中没有本机路径和用户名。

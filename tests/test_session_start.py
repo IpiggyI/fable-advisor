@@ -4,7 +4,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
@@ -18,7 +17,7 @@ CARD_PATH = Path("skills/orchestration/delegation-card.md")
 STARTUP = b'{"hook_event_name":"SessionStart","source":"startup"}'
 
 
-def run_hook(payload=STARTUP, entrypoint="cli", plugin_root=PLUGIN_ROOT, extra_env=None, cwd=None):
+def run_hook(payload=STARTUP, entrypoint="cli", plugin_root=PLUGIN_ROOT, extra_env=None, cwd=None, home=None):
     env = os.environ.copy()
     env.update(extra_env or {})
     if entrypoint is None:
@@ -30,7 +29,7 @@ def run_hook(payload=STARTUP, entrypoint="cli", plugin_root=PLUGIN_ROOT, extra_e
             [sys.executable, str(plugin_root / HOOK_PATH)],
             input=payload,
             capture_output=True,
-            env={**env, "HOME": tmp, "USERPROFILE": tmp},
+            env={**env, "HOME": home or tmp, "USERPROFILE": home or tmp},
             cwd=tmp if cwd is None else cwd,
         )
 
@@ -109,12 +108,13 @@ def case_prunes_payload_cwd():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp) / "项目" / ".fable-advisor"
         kept = [
+            write_file(root / "batches/expired.json", old),
             write_file(root / "pending/spec.json", old, spec),
             write_file(root / "receipts" / (digest + ".json"), old),
             write_file(root / "receipts" / (digest + ".verification-12.log"), old),
             write_file(root / "receipts/fresh.json", fresh),
             write_file(root / "running/fresh.json", fresh),
-            write_file(root / "handoff/old.json", old),
+            write_file(root / "notes/old.json", old),
             write_file(root / "worktrees/old/file", old),
             write_file(root / "other/old.json", old),
             write_file(root / "old.json", old),
@@ -123,18 +123,7 @@ def case_prunes_payload_cwd():
             write_file(root / "receipts/expired.json", old),
             write_file(root / "receipts" / (digest + ".verification-copy.log"), old),
             write_file(root / "running/expired.json", old),
-            write_file(root / "batches/expired.json", old),
         ]
-
-        batches = root / "batches"
-        for name in ("expired", "fresh-file", "fresh-directory", "fresh-top"):
-            batch = batches / name
-            child = write_file(batch / "nested/file", fresh if name == "fresh-file" else old)
-            nested_mtime = fresh if name == "fresh-directory" else old
-            os.utime(child.parent, (nested_mtime, nested_mtime))
-            batch_mtime = fresh if name == "fresh-top" else old
-            os.utime(batch, (batch_mtime, batch_mtime))
-            (expired if name == "expired" else kept).append(batch)
 
         payload = json.dumps({"cwd": str(root.parent)}, ensure_ascii=False).encode("utf-8")
         assert_injected(run_hook(payload))
@@ -168,17 +157,21 @@ def case_prune_does_not_follow_cleanup_links():
     old = time.time() - 31 * 86400
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp) / ".fable-advisor"
-        kept = write_file(root / "handoff/expired.json", old)
+        kept = write_file(root / "notes/expired.json", old)
         (root / "running").symlink_to(kept.parent, target_is_directory=True)
-        batch = root / "batches/expired"
-        batch.mkdir(parents=True)
-        link = batch / "handoff"
-        link.symlink_to(kept.parent, target_is_directory=True)
-        os.utime(link, (old, old), follow_symlinks=False)
-        os.utime(batch, (old, old))
-        assert_injected(run_hook(cwd=tmp))
+        (root / "reminded").symlink_to(kept.parent, target_is_directory=True)
+        assert_injected(run_hook(cwd=tmp, home=tmp))
         assert kept.is_file(), kept
-        assert not batch.exists(), batch
+
+
+def case_prunes_reminders():
+    now = time.time()
+    with tempfile.TemporaryDirectory() as home:
+        root = Path(home) / ".fable-advisor/reminded"
+        old = write_file(root / "session-judgment-old", now - 31 * 86400)
+        fresh = write_file(root / "session-receipt-fresh", now - 29 * 86400)
+        assert_injected(run_hook(home=home))
+        assert not old.exists() and fresh.exists()
 
 
 def case_card_length():
@@ -186,29 +179,15 @@ def case_card_length():
     assert length <= 3000, "delegation card has %d characters (limit: 3000)" % length
 
 
-def case_card_route_matches_profile():
-    profile = (PLUGIN_ROOT / "skills/orchestration/routing-profile.md").read_text(encoding="utf-8")
-    _, heading, section = profile.partition("\n## Claude Code candidates\n")
-    assert heading, "missing Claude Code candidates section"
-    table = section.split("\n## ", 1)[0]
-    row = re.search(r"^\|\s*explorer\s*\|([^|]+)\|", table, re.MULTILINE)
-    assert row, "missing Claude Code explorer row"
-    first_candidate = row.group(1).split("›", 1)[0].strip()
-    candidate = re.fullmatch(r"([\w.-]+)\[([^\]]+)\]", first_candidate)
-    assert candidate, "missing dial in first candidate: %r" % first_candidate
-    model, efforts = candidate.groups()
-    defaults = [effort.strip()[:-1] for effort in efforts.split(",") if effort.strip().endswith("*")]
-    assert len(defaults) == 1, "expected one starred effort in %r" % first_candidate
-    expected = "%s[%s]" % (model, defaults[0])
+def case_card_names_mainstay_explorer():
     card = (PLUGIN_ROOT / CARD_PATH).read_text(encoding="utf-8")
-    route = re.search(r"`Route: role=explorer tier=mainstay dial=([^`]+)`", card)
-    assert route, "missing mainstay explorer route in delegation card"
-    assert route.group(1) == expected, "card dial %s differs from profile default %s" % (
-        route.group(1), expected,
-    )
+    assert "`fable-advisor:explorer-mainstay`" in card, "card does not name the mainstay explorer agent"
+    assert (PLUGIN_ROOT / "agents/explorer-mainstay.md").is_file(), "missing agents/explorer-mainstay.md"
+    assert "Route:" not in card, "card still carries a route line"
 
 
 CASES = [
+    ("home reminder markers expire after 30 days without project state", case_prunes_reminders),
     ("interactive entrypoints inject the full card", case_injects_for_interactive_entrypoints),
     ("UTF-8 stdin under a GBK locale yields ASCII JSON", case_utf8_stdin_under_gbk_locale),
     ("invalid input fails open with a diagnostic", case_invalid_input),
@@ -218,7 +197,7 @@ CASES = [
     ("SDK entrypoints prune using the process cwd when cwd is absent", case_prunes_sdk_with_process_cwd),
     ("a prune failure emits one ASCII diagnostic and keeps the card", case_prune_failure_keeps_card),
     ("card stays within 3000 characters", case_card_length),
-    ("card route matches the default dial in the profile", case_card_route_matches_profile),
+    ("card names the mainstay explorer agent and carries no route line", case_card_names_mainstay_explorer),
 ]
 # Creating symlinks can require privileges on Windows.
 if os.name != "nt":

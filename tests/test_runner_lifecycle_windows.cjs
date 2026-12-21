@@ -54,12 +54,7 @@ async function run(killMode) {
   for (const folder of [scripts, preambles, cwd]) fs.mkdirSync(folder, {recursive: true});
   const runner = path.join(scripts, 'run-codex.mjs');
   fs.copyFileSync(path.join(root, 'plugin', 'scripts', 'run-codex.mjs'), runner);
-  fs.copyFileSync(path.join(root, 'plugin', 'scripts', 'routing-profile.mjs'), path.join(scripts, 'routing-profile.mjs'));
   fs.copyFileSync(path.join(root, 'plugin', 'scripts', 'runner-common.mjs'), path.join(scripts, 'runner-common.mjs'));
-  const cell = 'gpt-6.3-astra[max]';
-  const table = '| Role | `mainstay` | `crux` |\n|---|---|---|\n' +
-    ['explorer', 'worker', 'advisor'].map(role => `| ${role} | ${cell} | ${cell} |\n`).join('');
-  fs.writeFileSync(path.join(preambles, 'routing-profile.md'), '## Claude Code candidates\n\n' + table);
   fs.writeFileSync(path.join(preambles, 'lane-preamble.md'), 'Fixture preamble');
   fs.writeFileSync(path.join(preambles, 'lane-preamble-report.md'), 'Fixture report preamble');
   const specPath = path.join(cwd, '.fable-advisor', 'pending', 'job.json');

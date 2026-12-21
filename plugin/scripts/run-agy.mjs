@@ -7,22 +7,21 @@ import { access, lstat, mkdtemp, readFile, realpath, rm, unlink, writeFile } fro
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
-import { parseAgyReuseWindow, parseRoutingProfile, validateRoute } from "./routing-profile.mjs";
 import {
   acquireRunningMarker, COOLDOWN_MS, createDeadlineTimer, emitReceiptWithStatus, errorMessage,
-  hashSpec, INTERRUPT_GRACE_MS, killProcessTree, latestLaneActivity, monitorProcess, PROCESS_GRACE_MS,
-  readCooldown, recordCooldown, requirePositiveNumber, requireString, requireStringArray, takeBatchPid,
-  validateTitle,
+  hashSpec, INTERRUPT_GRACE_MS, killProcessTree, checkLaneValue, monitorProcess, normalizeContract, PROCESS_GRACE_MS,
+  readCooldown, recordCooldown, requirePositiveNumber, requireString, validateTitle,
 } from "./runner-common.mjs";
 
 const WINDOWS = process.platform === "win32";
 const DEFAULT_IDLE_SEC = 600;
-const PROFILE = new URL("../skills/orchestration/routing-profile.md", import.meta.url);
+const DEFAULT_EFFORTS = new Map([["gemini-4-neon", "high"]]);
+const VALID_EFFORTS = new Set(["low", "medium", "high", "xhigh", "max"]);
 const PREAMBLE = new URL("../skills/orchestration/lane-preamble-report.md", import.meta.url);
 const SPEC_KEYS = new Set([
   "objective", "files", "interfaces", "constraints", "verification", "role", "mode", "tier", "basis",
   "model", "effort", "lane", "title", "idle_timeout_sec", "timeout_sec", "resume_session_id",
-  "allow_stale_reuse_reason", "force",
+  "force",
 ]);
 const EFFORT_SUFFIX = /-(low|medium|high|xhigh|max)$/;
 const NOT_LOGGED_IN = /\b(?:not (?:(?:logged|signed) in|authenticated)|(?:login|sign[- ]in|authentication) (?:is )?required|(?:please|must) (?:log\s*in|sign\s*in|authenticate|be (?:logged|signed) in|run\s+[`'"]?agy\s+(?:auth\s+)?login)|no (?:active )?(?:login|authenticated session))\b/i;
@@ -31,7 +30,7 @@ const READ_TOOLS = new Set(["read_file", "list_dir", "grep_search", "find_by_nam
 const WRITE_TOOLS = new Set(["write_file", "edit_file"]);
 const interrupted = new AbortController();
 const runtime = {
-  runner: "agy", diagnostic, batchPid: null, heartbeatMs: 60_000, forcedCleanup: false,
+  runner: "agy", diagnostic, heartbeatMs: 60_000, forcedCleanup: false,
 };
 
 function diagnostic(message) {
@@ -61,49 +60,26 @@ function normalizeSpec(spec) {
   if (!spec || typeof spec !== "object" || Array.isArray(spec)) throw new Error("Write the spec as a JSON object");
   const unknown = Object.keys(spec).filter((key) => !SPEC_KEYS.has(key));
   if (unknown.length) throw new Error(`Remove unknown spec keys: ${unknown.join(", ")}`);
-  if (spec.role !== "advisor" || spec.mode !== "report") throw new Error("Set role to advisor and mode to report");
-  requireString(spec.model, "model", { nonEmpty: true });
-  const lane = spec.lane === undefined && spec.model.startsWith("gemini-") ? "agy" : spec.lane;
-  if (lane !== "agy") throw new Error("Set lane to agy and use a Gemini model from the routing profile");
-  requireString(spec.objective, "objective", { nonEmpty: true });
-  requireStringArray(spec.files, "files");
-  requireString(spec.interfaces, "interfaces");
-  requireString(spec.constraints, "constraints");
-  if (spec.verification !== undefined && (!Array.isArray(spec.verification) || spec.verification.length)) {
-    throw new Error("Omit verification or set it to an empty array for the agy lane");
+  if (spec.mode !== "report") throw new Error("Set mode to report for the agy lane");
+  if (spec.lane !== undefined && spec.lane !== "agy") throw new Error("Set lane to agy");
+  normalizeContract(spec, spec.mode, diagnostic);
+  if (spec.verification.length) {
+    diagnostic(`The agy lane is read-only: the ${spec.verification.length} verification command(s) in the spec were not run.`);
   }
+  requireString(spec.model, "model", { nonEmpty: true });
+  const suffix = DEFAULT_EFFORTS.has(spec.model.replace(EFFORT_SUFFIX, "")) ? EFFORT_SUFFIX.exec(spec.model)?.[1] : undefined;
+  if (!suffix) checkLaneValue("model", spec.model, DEFAULT_EFFORTS, diagnostic);
+  checkLaneValue("effort", spec.effort, VALID_EFFORTS, diagnostic);
   for (const key of ["idle_timeout_sec", "timeout_sec"]) {
     if (spec[key] !== undefined) requirePositiveNumber(spec[key], key);
   }
-  for (const key of ["effort", "resume_session_id", "allow_stale_reuse_reason"]) {
-    if (spec[key] !== undefined) requireString(spec[key], key, { nonEmpty: true });
-  }
+  if (spec.resume_session_id !== undefined) requireString(spec.resume_session_id, "resume_session_id", { nonEmpty: true });
   if (spec.force !== undefined && typeof spec.force !== "boolean") throw new Error("Set force to a boolean");
-  const suffix = EFFORT_SUFFIX.exec(spec.model)?.[1];
   if (suffix && spec.effort !== undefined && spec.effort !== suffix) {
     throw new Error(`Set effort to ${suffix} to match the model suffix, or omit it`);
   }
-  return { ...spec, effort: spec.effort ?? suffix, idle_timeout_sec: spec.idle_timeout_sec ?? DEFAULT_IDLE_SEC };
-}
-
-async function validateSpecRoute(spec, cwd) {
-  const profile = await readFile(PROFILE, "utf8");
-  const tables = parseRoutingProfile(profile);
-  const dial = spec.effort ? `${spec.model}[${spec.effort}]` : spec.model;
-  const forms = [dial];
-  if (EFFORT_SUFFIX.test(spec.model)) {
-    forms.push(`${spec.model.replace(EFFORT_SUFFIX, "")}[${spec.effort}]`, spec.model);
-  }
-  const cell = tables.claude_code.advisor[spec.tier];
-  const routeDial = forms.find((form) => cell?.includes(form)) ?? dial;
-  const route = validateRoute(spec.role, spec.tier, routeDial, spec.basis, tables, "agy");
-  if (!route.valid) throw new Error(route.message);
-  if (!spec.resume_session_id || spec.allow_stale_reuse_reason) return;
-  const windowMs = parseAgyReuseWindow(profile);
-  const latest = await latestLaneActivity(cwd, spec.resume_session_id, "agy_conversation_id");
-  if (latest === null || Date.now() - latest > windowMs) {
-    throw new Error(`No activity for conversation ${spec.resume_session_id} within the agy reuse window (${windowMs / 60_000} minutes). Omit resume_session_id or explain the stale reuse in allow_stale_reuse_reason.`);
-  }
+  const effort = spec.effort ?? suffix ?? DEFAULT_EFFORTS.get(spec.model);
+  return { ...spec, effort, suffix, idle_timeout_sec: spec.idle_timeout_sec ?? DEFAULT_IDLE_SEC };
 }
 
 function childEnvironment() {
@@ -152,7 +128,7 @@ async function promptArgument(prompt, shim, makeTemporary) {
 
 function cliArgs(spec, prompt) {
   const args = ["--model", spec.model];
-  if (spec.effort && !EFFORT_SUFFIX.test(spec.model)) args.push("--effort", spec.effort);
+  if (spec.effort && !spec.suffix) args.push("--effort", spec.effort);
   const seconds = (spec.timeout_sec ?? 0).toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 20 });
   args.push("--output-format", "stream-json", "--print-timeout", `${seconds}s`);
   if (spec.resume_session_id) args.push("--conversation", spec.resume_session_id);
@@ -331,7 +307,7 @@ function initializeReceipt() {
   return {
     receipt_version: 1, producer: "agy", lane: "agy", cwd: process.cwd(), spec_hash: null,
     mode: null, role: null, tier: null, basis: null, model: null, model_used: null, effort: null,
-    agy_conversation_id: null, resumed_from: null, allow_stale_reuse_reason: null, lane_finished_at: null,
+    agy_conversation_id: null, resumed_from: null, lane_finished_at: null,
     report: "", idle_timeout_sec: DEFAULT_IDLE_SEC, timeout_sec: null, started_at: new Date().toISOString(),
     finished_at: null, exit_status: null, error_class: null, reason: null, next_action: null,
     commands: [], unknown_tools: [], changed_files: [], verification: [],
@@ -343,12 +319,11 @@ async function prepareSpec(options, receipt) {
   const raw = await readFile(options.specPath);
   receipt.spec_hash = hashSpec(raw);
   const spec = normalizeSpec(JSON.parse(raw.toString("utf8")));
-  for (const key of ["mode", "role", "tier", "basis", "model", "effort", "idle_timeout_sec", "timeout_sec", "allow_stale_reuse_reason"]) {
+  for (const key of ["mode", "role", "tier", "basis", "model", "effort", "idle_timeout_sec", "timeout_sec"]) {
     receipt[key] = spec[key] ?? null;
   }
   receipt.model_used = spec.model;
   receipt.resumed_from = spec.resume_session_id ?? null;
-  await validateSpecRoute(spec, receipt.cwd);
   return spec;
 }
 
@@ -452,7 +427,6 @@ if (process.env.FABLE_LANE_ACTIVE === "1") {
   diagnostic("Refusing to start agy inside another active lane (FABLE_LANE_ACTIVE=1)");
   process.exitCode = 1;
 } else {
-  runtime.batchPid = takeBatchPid();
   const stop = () => interrupted.abort();
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);

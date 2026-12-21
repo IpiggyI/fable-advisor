@@ -1,6 +1,6 @@
 # 0045 — 7.1.0 四阶段泳道协同、只读 `agy` 车道与首次写入关口
 
-- **Status**: accepted（2026-12-12 椰椰审定本文与 `.scratch/feature/261212-add-swimlane-workflow-7-1-0/` 工单 01–06；未发布，随 7.1.0 发布。同日完成 Gemini 方案与 Claude 独立方案盲双轨合并，并由椰椰确认四项分歧裁决 A1–A4 与 `agent-cast` 工程内核吸收路线；同日 Claude 会话逐条核对合并稿后，椰椰确认 A1 的三项补充（决策 2）并指定由 Claude 会话独自改写本文与工单；拍板规则单列 `plan-gate.md`（决策 8）由改写方按「一个概念一个名字」定；同日椰椰确认插件规则与宿主自带 `advisor` 解绑（决策 13）；同日工单 01 探针完成，椰椰按结果定三项：`plan-gate.py` 只保留 `PreToolUse` 检查、接受同一条消息里的判断行导致的多拒一次、机密变量只在 `agy` 车道按名字剥离（决策 2、6）；已向 [ADR 0038](./0038-per-unit-delegation-judgment.md)、[ADR 0039](./0039-review-severity-and-mechanical-checks.md)、[ADR 0041](./0041-telemetry-and-audit.md)、[ADR 0042](./0042-drop-grok-cursor-prune-codex-window.md) 与 [ADR 0044](./0044-code-over-prose-round-two.md) 追加回指；同日椰椰把 `agy` 运行器改为精简方案，去掉副本隔离、降级备份、内容哈希快照与机密变量黑名单（决策 2，工单 07）；决策 12 中 `review.md` 沿用的两级划分与 Round 2 条款由其决策 7、9 修订；决策 6 的 `edit_gate` 台账事件与决策 9 中的台账与复盘脚本部分已被 [ADR 0047](./0047-remove-telemetry-on-demand-review.md) 删除，复盘条件 8 改从会话记录判断；决策 6 的「每条用户消息只拒绝一次」、豁免清单与判断范围已被 [ADR 0048](./0048-gate-scope-and-non-git-runners.md) 修订，见「2026-12-19 追记」）
+- **Status**: accepted（2026-12-12 椰椰审定本文与 `.scratch/feature/261212-add-swimlane-workflow-7-1-0/` 工单 01–06；未发布，随 7.1.0 发布。同日完成 Gemini 方案与 Claude 独立方案盲双轨合并，并由椰椰确认四项分歧裁决 A1–A4 与 `agent-cast` 工程内核吸收路线；同日 Claude 会话逐条核对合并稿后，椰椰确认 A1 的三项补充（决策 2）并指定由 Claude 会话独自改写本文与工单；拍板规则单列 `plan-gate.md`（决策 8）由改写方按「一个概念一个名字」定；同日椰椰确认插件规则与宿主自带 `advisor` 解绑（决策 13）；同日工单 01 探针完成，椰椰按结果定三项：`plan-gate.py` 只保留 `PreToolUse` 检查、接受同一条消息里的判断行导致的多拒一次、机密变量只在 `agy` 车道按名字剥离（决策 2、6）；已向 [ADR 0038](./0038-per-unit-delegation-judgment.md)、[ADR 0039](./0039-review-severity-and-mechanical-checks.md)、[ADR 0041](./0041-telemetry-and-audit.md)、[ADR 0042](./0042-drop-grok-cursor-prune-codex-window.md) 与 [ADR 0044](./0044-code-over-prose-round-two.md) 追加回指；同日椰椰把 `agy` 运行器改为精简方案，去掉副本隔离、降级备份、内容哈希快照与机密变量黑名单（决策 2，工单 07）；决策 12 中 `review.md` 沿用的两级划分与 Round 2 条款由其决策 7、9 修订；决策 6 的 `edit_gate` 台账事件与决策 9 中的台账与复盘脚本部分已被 [ADR 0047](./0047-remove-telemetry-on-demand-review.md) 删除，复盘条件 8 改从会话记录判断；决策 6 的「每条用户消息只拒绝一次」、豁免清单与判断范围已被 [ADR 0048](./0048-gate-scope-and-non-git-runners.md) 修订，见「2026-12-19 追记」；决策 3、4、7、12 已被 [ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 修订，决策 5 中机械校验扩展到 `agy` 车道的部分与决策 6 的方案关口已被 ADR 0050 撤回，决策 6 的编辑关口已被 ADR 0050 修订为判断行提醒，见「2026-12-21 追记」）
 - **Date**: 2026-12-12
 - **影响范围**:
   - 运行器与共用内核：新增 `plugin/scripts/run-agy.mjs`、`plugin/scripts/runner-common.mjs` 与 `plugin/scripts/dispatch.mjs`，把 `plugin/scripts/run-codex.mjs` 的共用基础能力原样搬入共用内核（`run-codex.mjs` 行为不变，报告模式脏基线跳过逻辑保留）并修复中文分组计数。
@@ -247,3 +247,13 @@
 - 判断行解析放宽（ADR 0048 决策 3）；人工排队消息开始新的判断范围（ADR 0048 决策 5）。
 
 「同一条消息里的判断行」一条不变。复盘条件 2 随首拒锁删除而失效。
+
+## 2026-12-21 追记：方案关口删除，编辑关口改为提醒，盲双轨可选，场景只留三个
+
+[ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 随 7.4.0 发布：
+- 决策 3：盲双轨是可选做法，主代理判断值得做或椰椰点名时才做；合并时说明哪些一致、采纳了哪些、排除了哪些、还有哪些分歧，不要求四个标题和回执哈希。同一问题两次失败时，请一位上下文干净的 `advisor` 复核诊断，不设 `check` 场景（ADR 0050 决策 17、21）。
+- 决策 4：界面文案评审不设 `ui-copy` 场景，需要时在只读契约里提出（ADR 0050 决策 9）。
+- 决策 5：路由档案核对与机械校验整体删除，不扩展到 `agy` 车道（ADR 0050 决策 5）。
+- 决策 6：`plan-gate.py` 删除；`edit-gate.py` 改为写入之后的判断行提醒 `judgment-reminder.py`，提醒一次，不拒绝写入（ADR 0050 决策 1、2）。
+- 决策 7：方案拍板的触发条件不变，批准用宿主的选择题取得；第 3 层验收按风险触发（ADR 0050 决策 16、18）。
+- 决策 12：场景只留 `plan`、`review`、`work`，场景文件带 `mainstay_dial`、`crux_dial` 两档默认拨盘，去掉 `max_rounds`；`work` 场景没有验证命令时照常运行并写明（ADR 0050 决策 6、7、8）。

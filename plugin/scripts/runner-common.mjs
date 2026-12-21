@@ -12,20 +12,8 @@ const MAX_TIMER_DELAY_MS = 2_147_483_647;
 export const PROCESS_GRACE_MS = 2_000;
 // A stopped CLI gets this long after SIGINT to close its session before SIGKILL.
 export const INTERRUPT_GRACE_MS = 5_000;
-// The receipt gate treats a running marker older than MARKER_STALE_MS as dead; keep both values in step with hooks/receipt-gate.py.
-export const MARKER_STALE_MS = 180_000;
-// An older GPT model runs as requested; the route check reads it as the profile model it stands in for.
-export const CODEX_ROUTE_MODELS = new Map(
-  ["gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra"].map((model) => [model, "gpt-6.3-astra"]),
-);
-
-// The batch scheduler names itself in FABLE_BATCH_PID so this runner can take over its marker;
-// the CLI and the verification commands inherit the environment, so the variable is removed before either starts.
-export function takeBatchPid() {
-  const batchPid = process.env.FABLE_BATCH_PID;
-  delete process.env.FABLE_BATCH_PID;
-  return batchPid;
-}
+// The receipt reminder treats a running marker older than MARKER_STALE_MS as dead; keep both values in step with hooks/receipt-reminder.py.
+const MARKER_STALE_MS = 180_000;
 
 export function errorMessage(error) {
   return error instanceof Error ? error.message : String(error);
@@ -44,6 +32,37 @@ export function requireStringArray(value, name, { nonEmptyItems = false, minLeng
   for (const item of value) {
     requireString(item, `${name} item`, { nonEmpty: nonEmptyItems });
   }
+}
+
+export function normalizeContract(spec, mode, diagnostic) {
+  if (spec.role === undefined) spec.role = mode === "implement" ? "worker" : "advisor";
+  if (spec.tier === undefined) spec.tier = "mainstay";
+  for (const key of ["role", "tier", "objective"]) requireString(spec[key], key, { nonEmpty: true });
+  if (spec.basis !== undefined) {
+    for (const key of ["kind", "ref"]) requireString(spec.basis?.[key], `basis.${key}`, { nonEmpty: true });
+  }
+  if (spec.verification === undefined) spec.verification = [];
+  for (const key of ["files", "verification"]) {
+    if (typeof spec[key] === "string") {
+      spec[key] = [spec[key]];
+      diagnostic(`Converted ${key} from a string to a one-item array`);
+    }
+    requireStringArray(spec[key], key, { nonEmptyItems: true });
+  }
+  for (const key of ["interfaces", "constraints"]) {
+    if (Array.isArray(spec[key])) {
+      requireStringArray(spec[key], key, { nonEmptyItems: true });
+      spec[key] = spec[key].join("\n");
+      diagnostic(`Joined ${key} strings with newlines`);
+    }
+    requireString(spec[key], key);
+  }
+}
+
+export function checkLaneValue(name, value, known, diagnostic) {
+  if (value === undefined) return;
+  requireString(value, name, { nonEmpty: true });
+  if (!known.has(value)) diagnostic(`${name} ${value} is not on the known list, passing it to the lane`);
 }
 
 export function requirePositiveNumber(value, name) {
@@ -418,37 +437,12 @@ export async function emitReceiptWithStatus(runtime, receipt) {
   return { exitCode: receipt.error_class === "complete" ? 0 : 1, written };
 }
 
-export async function latestLaneActivity(cwd, sessionId, sessionIdKey) {
-  const directory = path.join(cwd, ".fable-advisor", "receipts");
-  let entries;
-  try {
-    entries = await readdir(directory, { withFileTypes: true });
-  } catch (error) {
-    if (error.code === "ENOENT") return null;
-    throw new Error(`Make the receipt directory ${directory} readable (${errorMessage(error)})`);
-  }
-  let latest = null;
-  for (const entry of entries) {
-    if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
-    try {
-      const receipt = JSON.parse(await readFile(path.join(directory, entry.name), "utf8"));
-      if (receipt?.[sessionIdKey] !== sessionId || typeof receipt.lane_finished_at !== "string") continue;
-      const finishedAt = Date.parse(receipt.lane_finished_at);
-      if (Number.isFinite(finishedAt) && (latest === null || finishedAt > latest)) latest = finishedAt;
-    } catch {
-      // Unreadable or malformed receipts cannot establish session activity.
-      continue;
-    }
-  }
-  return latest;
-}
-
 function formatDuration(ms) {
   const seconds = Math.floor(ms / 1_000);
   return `${Math.floor(seconds / 60)}m${String(seconds % 60).padStart(2, "0")}s`;
 }
 
-export async function claimMarker(markerPath, contents, batchPid) {
+async function claimMarker(markerPath, contents) {
   try {
     await writeFile(markerPath, contents, { encoding: "utf8", flag: "wx" });
     return true;
@@ -467,18 +461,7 @@ export async function claimMarker(markerPath, contents, batchPid) {
   }
   try {
     const { mtimeMs } = await file.stat();
-    if (Date.now() - mtimeMs < MARKER_STALE_MS) {
-      if (!batchPid) return false;
-      const raw = await file.readFile("utf8");
-      let marker;
-      try {
-        marker = JSON.parse(raw);
-      } catch (error) {
-        if (error instanceof SyntaxError) return false;
-        throw error;
-      }
-      if (marker?.runner !== "batch" || String(marker.pid) !== batchPid) return false;
-    }
+    if (Date.now() - mtimeMs < MARKER_STALE_MS) return false;
     const bytes = Buffer.from(contents, "utf8");
     const { bytesWritten } = await file.write(bytes, 0, bytes.length, 0);
     if (bytesWritten !== bytes.length) throw new Error("incomplete running marker write");
@@ -489,9 +472,9 @@ export async function claimMarker(markerPath, contents, batchPid) {
   }
 }
 
-// The running marker tells the receipt gate and a second runner that this spec is in flight.
+// The running marker tells the receipt reminder and a second runner that this spec is in flight.
 export async function acquireRunningMarker(runtime, state, specPath, progress) {
-  const { runner, batchPid, diagnostic, heartbeatMs } = runtime;
+  const { runner, diagnostic, heartbeatMs } = runtime;
   const markerDirectory = path.join(state.cwd, ".fable-advisor", "running");
   const markerPath = path.join(markerDirectory, `${state.specHash}.json`);
   const startedMs = Date.now();
@@ -507,12 +490,12 @@ export async function acquireRunningMarker(runtime, state, specPath, progress) {
   }, null, 2)}\n`;
   try {
     await mkdir(markerDirectory, { recursive: true });
-    if (!(await claimMarker(markerPath, render(), batchPid))) {
+    if (!(await claimMarker(markerPath, render()))) {
       diagnostic(`another runner is running this spec (marker ${markerPath}); wait for that runner to exit instead of starting a second one`);
       return null;
     }
   } catch (error) {
-    diagnostic(`could not write running marker ${markerPath}: ${errorMessage(error)}; the receipt gate will not see this run`);
+    diagnostic(`could not write running marker ${markerPath}: ${errorMessage(error)}; the receipt reminder will not see this run`);
     return async () => {};
   }
 

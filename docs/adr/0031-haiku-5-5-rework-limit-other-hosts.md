@@ -1,6 +1,6 @@
 # 0031 — `haiku-5-5` 替换 `haiku-4-5` 并新增 `explorer-md`；车道返工设上限；其他宿主的兜底条款
 
-- **Status**: accepted（2026-10-09 椰椰的声明与决定；同日随 6.3.0 发布，说明书 `docs/manuals/6.3.0.html`；2026-10-18 决策 4 的兜底条款由 [ADR 0033](./0033-host-classes-and-runners-split.md) 决策 5 取代）
+- **Status**: accepted（2026-10-09 椰椰的声明与决定；同日随 6.3.0 发布，说明书 `docs/manuals/6.3.0.html`；2026-10-18 决策 4 的兜底条款由 [ADR 0033](./0033-host-classes-and-runners-split.md) 决策 5 取代；决策 2 新增的 `explorer-md` 随代理文件重排而失效，决策 4 的后继规则已被 [ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 决策 9 撤回，见「2026-12-21 追记」）
 - **Date**: 2026-10-09
 - **影响范围**:
   - `plugin/skills/orchestration/routing-profile.md`：声明日期、锚点、排名表 Claude 的 `starter`、explorer 的 agent 文件映射、Claude Code 表的 explorer `mainstay` 格，Cursor 表的 explorer `mainstay` 与 `crux` 格。
@@ -50,3 +50,9 @@
 
 - 出现第二个有固定入口的宿主（例如有了它自己的钉选机制），就给它写 lanes 文件，不再走兜底条款。
 - 试用中出现第三次返工仍在同一会话的记录，说明文本规则没被遵守，再考虑机械校验。
+
+## 2026-12-21 追记：`explorer-md` 并入六个代理文件，其他宿主的规则删除
+
+[ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 随 7.4.0 发布：
+- 决策 2：代理文件改为每个角色每个档位一个，`haiku-5-5[medium]` 由 `explorer-mainstay` 的 frontmatter 直接带上，`explorer-md` 不再存在（ADR 0050 决策 11）。
+- 决策 4 及其后继 ADR 0033 决策 5：其他宿主的规则删除（ADR 0050 决策 9）。

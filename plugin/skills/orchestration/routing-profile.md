@@ -37,7 +37,7 @@ Each window counts from the lane's last activity. The windows are my reuse polic
 
 ## Claude Code candidates
 
-Reach: GPT through the codex runner (spec `model`, `effort`); Gemini through the agy runner (advisor report mode only); Claude through this plugin's agent files with a per-dispatch `model` (dispatch without `name`). The per-dispatch `model` accepts only the aliases `haiku`, `sonnet`, `opus`, `fable`, which are pointers; the model actually run is the `message.model` in the subagent's record. Agent file per Claude dial: `<role>-<effort>` with the effort abbreviated (`low` → `l`, `medium` → `md`, `high` → `h`, `xhigh` → `xh`), dispatched with the `model` alias of the dial's model (`opus-5-5` → `opus`).
+Reach: GPT through the codex runner (spec `model`, `effort`; each scene file carries the default dial of both tiers); Gemini through the agy runner (advisor report mode only); Claude through this plugin's agent files, one per role and tier named `<role>-<tier>`, dispatched without `name`. Each file's `model` and `effort` are the cell's first Claude dial, so a dispatch at that dial passes neither; another Claude dial in the cell passes `model` and `effort` per dispatch, with the alias of the dial's model (`opus-5-5` → `opus`). The per-dispatch `model` accepts only the aliases `haiku`, `sonnet`, `opus`, `fable`, which are pointers; the model actually run is the `message.model` in the subagent's record.
 
 | Role | `mainstay` | `crux` |
 |---|---|---|

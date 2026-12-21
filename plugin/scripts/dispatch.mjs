@@ -5,24 +5,23 @@ import { lstat, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "n
 import { constants, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseRoutingProfile, validateRoute } from "./routing-profile.mjs";
 import {
-  CODEX_ROUTE_MODELS, COOLDOWN_MS, collectReviewDiff, errorMessage, hashSpec, monitorProcess, readCooldown, recordCooldown,
+  COOLDOWN_MS, collectReviewDiff, errorMessage, hashSpec, monitorProcess, readCooldown, recordCooldown,
   validateTitle,
 } from "./runner-common.mjs";
 
 const SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
 const ORCHESTRATION = path.resolve(SCRIPTS, "../skills/orchestration");
-const SCENES = ["plan", "check", "ui-copy", "work", "review"];
-const SCENE_KEYS = new Set(["scene", "lane", "role", "mode", "default_tier", "default_dial", "max_rounds", "auto_diff", "after"]);
+const SCENES = ["plan", "review", "work"];
+const SCENE_KEYS = new Set(["scene", "lane", "role", "mode", "mainstay_dial", "crux_dial", "auto_diff", "after"]);
 const OPTIONS = new Set([
   "--scene", "--cwd", "--objective", "--objective-file", "--slug", "--files", "--interfaces",
   "--constraints", "--verification", "--diff", "--resume", "--tier", "--model", "--effort",
   "--basis-kind", "--basis-ref", "--title", "--force",
 ]);
 const REPEATABLE = new Set(["--files", "--verification"]);
+const RESULTS_ADVICE = "To show the reader existing check results, pass the receipt or output file paths with --files, or write them into the objective.";
 const DIFF_LIMIT = 60 * 1024;
-const EFFORT_SUFFIX = /-(low|medium|high|xhigh|max)$/;
 const runtime = { diagnostic, forcedCleanup: false };
 
 function diagnostic(message) {
@@ -53,6 +52,9 @@ function parseArguments(argv) {
 
 function validateArguments(options) {
   if (!SCENES.includes(options["--scene"])) throw new Error(`Pass --scene followed by ${SCENES.join(", ")}`);
+  if (options["--tier"] !== undefined && !["mainstay", "crux"].includes(options["--tier"])) {
+    throw new Error("Set --tier to mainstay or crux");
+  }
   if (!options["--cwd"]) throw new Error("Pass --cwd <repo> with the working directory");
   if (Boolean(options["--objective"]) === Boolean(options["--objective-file"])) {
     throw new Error("Pass exactly one of --objective <text> or --objective-file <path>");
@@ -91,56 +93,45 @@ function validateScene(scene, name) {
   if (!["agy", "codex"].includes(scene.lane)) throw new Error("Set lane to agy or codex");
   if (!["report", "implement"].includes(scene.mode)) throw new Error("Set mode to report or implement");
   if (scene.lane === "agy" && scene.mode !== "report") throw new Error("Set mode to report for agy");
-  const role = scene.mode === "report" ? "advisor" : "worker";
-  if (scene.role !== role) throw new Error(`Set role to ${role} for ${scene.mode} mode`);
-  if (!/^[1-9]\d*$/.test(scene.max_rounds) || !Number.isSafeInteger(Number(scene.max_rounds))) {
-    throw new Error("Set max_rounds to a positive integer");
+  for (const key of ["mainstay_dial", "crux_dial"]) {
+    const dial = /^([\w.-]+)\[(\w+)\]$/.exec(scene[key]);
+    if (!dial) throw new Error(`Set ${key} to model[effort]`);
+    scene[key] = { model: dial[1], effort: dial[2] };
   }
   if (!["true", "false"].includes(scene.auto_diff)) throw new Error("Set auto_diff to true or false");
   if (!scene.after) throw new Error("Set after to non-empty single-line text");
 }
 
-async function loadScene(name, tables) {
+async function loadScene(name) {
   const directory = process.env.FABLE_DISPATCH_SCENES_DIR ?? path.join(ORCHESTRATION, "scenes");
   const file = path.join(directory, `${name}.md`);
   try {
-    const scene = parseScene(await readFile(file, "utf8"), name);
-    const dial = /^([\w.-]+)\[(\w+)\]$/.exec(scene.default_dial);
-    if (!dial) throw new Error("Set default_dial to model[effort]");
-    // Validate template defaults independently of CLI overrides and their basis.
-    const basis = { kind: "user-declaration", ref: file };
-    const route = validateRoute(scene.role, scene.default_tier, scene.default_dial, basis, tables, scene.lane);
-    if (!route.valid) throw new Error(`Fix default_tier or default_dial: ${route.message}`);
-    return { ...scene, model: dial[1], effort: dial[2] };
+    return parseScene(await readFile(file, "utf8"), name);
   } catch (error) {
     throw new Error(`Fix scene file ${file}: ${errorMessage(error)}`);
   }
 }
 
 function buildSpec(scene, options, objective) {
+  const tier = options["--tier"] ?? "mainstay";
+  const dial = scene[`${tier}_dial`];
+  const model = options["--model"] ?? dial.model;
   const spec = {
     objective, files: options["--files"] ?? [], interfaces: options["--interfaces"] ?? "",
     constraints: options["--constraints"] ?? "", role: scene.role, mode: scene.mode,
-    tier: options["--tier"] ?? scene.default_tier, model: options["--model"] ?? scene.model,
-    effort: options["--effort"] ?? scene.effort, verification: [],
+    tier, model, effort: options["--effort"] ?? (model === dial.model ? dial.effort : undefined),
+    verification: scene.mode === "implement" ? options["--verification"] ?? [] : [],
   };
-  if (scene.mode === "implement") {
-    if (!options["--verification"]) throw new Error("Pass at least one --verification <command> for implement mode");
-    spec.verification = options["--verification"];
-  }
   if (options["--basis-kind"]) spec.basis = { kind: options["--basis-kind"], ref: options["--basis-ref"] };
   if (options["--resume"]) spec.resume_session_id = options["--resume"];
   if (scene.lane === "agy") {
     spec.lane = "agy";
     if (options["--force"]) spec.force = true;
-    const suffix = EFFORT_SUFFIX.exec(spec.model)?.[1];
-    if (suffix && options["--effort"] === undefined) spec.effort = suffix;
-    else if (suffix && spec.effort !== suffix) throw new Error(`Pass --effort ${suffix} to match the model suffix, or omit it`);
   }
   return spec;
 }
 
-async function roundNumber(directory, id, limit) {
+async function roundNumber(directory, id) {
   let entries;
   try {
     entries = await readdir(directory, { withFileTypes: true });
@@ -165,7 +156,6 @@ async function roundNumber(directory, id, limit) {
     if (typeof receipt?.lane_finished_at !== "string" || receipt.error_class === "interrupted") continue;
     if ([receipt.codex_session_id, receipt.agy_conversation_id, receipt.resumed_from].includes(id)) count += 1;
   }
-  if (count >= limit) throw new Error(`Session ${id} has reached max_rounds (${limit}); hand the decision to the user`);
   return count + 1;
 }
 
@@ -199,7 +189,32 @@ async function runLane(lane, pending, cwd, force) {
   }
 }
 
-async function summarize(result, scene, receipts, raw) {
+function verificationSummary(results, mode, count) {
+  if (results.length) {
+    const passed = results.filter((item) => item.exit_code === 0).length;
+    return `${passed} passed, ${results.length - passed} failed`;
+  }
+  if (mode === "report") {
+    return count
+      ? `not run; report scenes do not run verification commands, so the ${count} command(s) passed with --verification were not run. ${RESULTS_ADVICE}`
+      : "none; report scenes do not run verification commands";
+  }
+  return count
+    ? `not run; the run ended before its ${count} verification command(s)`
+    : "none; this change was not verified by the runner";
+}
+
+function printOutcome(receipt, mode, commandCount) {
+  const status = receipt.error_class;
+  console.log(status === "complete" ? "run: complete" : `run: ${status}: ${receipt.reason}`);
+  console.log(`verification: ${verificationSummary(receipt.verification, mode, commandCount)}`);
+  if (mode === "report") {
+    const verdict = receipt.report?.trim().split(/[\r\n]/, 1)[0].trim();
+    console.log(`verdict: ${verdict || "(empty report)"}`);
+  }
+}
+
+async function summarize(result, scene, receipts, raw, commandCount) {
   try {
     if (result.spawnError) throw result.spawnError;
     const receipt = JSON.parse(result.stdout);
@@ -213,8 +228,9 @@ async function summarize(result, scene, receipts, raw) {
         diagnostic(`Cannot read receipt file ${file}: ${errorMessage(error)}`);
       }
     }
+    printOutcome(receipt, scene.mode, commandCount);
     for (const [key, value] of Object.entries({
-      error_class: receipt.error_class, reason: receipt.reason, next_action: receipt.next_action,
+      next_action: receipt.next_action,
       session_id: session, receipt_path: written ? file : null,
     })) console.log(`${key}: ${value ?? "(none)"}`);
     if (scene.lane === "codex" && ["codex_failed", "idle_timeout"].includes(receipt.error_class)) {
@@ -242,10 +258,14 @@ async function requireFreePendingPath(pending) {
 }
 
 async function dispatch(options, scene, cwd, spec) {
+  const commandCount = options["--verification"]?.length ?? 0;
+  if (scene.mode === "report" && commandCount) {
+    diagnostic(`Report scenes do not run verification commands; the ${commandCount} command(s) passed with --verification will not run. ${RESULTS_ADVICE}`);
+  }
   const control = path.join(cwd, ".fable-advisor");
   const receipts = path.join(control, "receipts");
   if (spec.resume_session_id) {
-    const round = await roundNumber(receipts, spec.resume_session_id, Number(scene.max_rounds));
+    const round = await roundNumber(receipts, spec.resume_session_id);
     spec.objective = `=== Round ${round} ===\n${spec.objective}`;
   }
   const slug = options["--slug"] ?? `${scene.scene}-${Date.now()}`;
@@ -275,7 +295,7 @@ async function dispatch(options, scene, cwd, spec) {
       throw error;
     }
     const result = await runLane(scene.lane, pending, cwd, options["--force"]);
-    return await summarize(result, scene, receipts, raw);
+    return await summarize(result, scene, receipts, raw, commandCount);
   } finally {
     if (scratch) {
       try {
@@ -294,7 +314,7 @@ Scenes: ${SCENES.join(", ")}
 Options: --slug <name> --title <text> --files <path> --interfaces <text> --constraints <text>
          --verification <command> --diff <base> --resume <id> --tier <tier> --model <model>
          --effort <effort> --basis-kind <kind> --basis-ref <ref> --force --help
-Repeat --files and --verification for multiple entries. Implement mode requires --verification.`);
+Repeat --files and --verification for multiple entries.`);
     return 0;
   }
   if (process.env.FABLE_LANE_ACTIVE === "1") {
@@ -305,19 +325,12 @@ Repeat --files and --verification for multiple entries. Implement mode requires 
   if (!(await stat(cwd).catch((error) => {
     throw new Error(`Pass an accessible directory as --cwd: ${errorMessage(error)}`);
   })).isDirectory()) throw new Error("Pass a directory as --cwd");
-  const tables = parseRoutingProfile(await readFile(path.join(ORCHESTRATION, "routing-profile.md"), "utf8"));
-  const scene = await loadScene(options["--scene"], tables);
+  const scene = await loadScene(options["--scene"]);
   const objective = options["--objective"] ?? await readFile(options["--objective-file"], "utf8").catch((error) => {
     throw new Error(`Pass a readable file as --objective-file: ${errorMessage(error)}`);
   });
   if (!objective.trim()) throw new Error("Provide a non-empty objective");
   const spec = buildSpec(scene, options, `${objective.trimEnd()}\n\n${scene.body}`);
-  // Check the dial the runner checks: an agy model without its effort suffix, an older GPT model as its profile model.
-  const routeModel = scene.lane === "agy"
-    ? spec.model.replace(EFFORT_SUFFIX, "")
-    : CODEX_ROUTE_MODELS.get(spec.model) ?? spec.model;
-  const route = validateRoute(spec.role, spec.tier, `${routeModel}[${spec.effort}]`, spec.basis, tables, scene.lane);
-  if (!route.valid) throw new Error(`Fix --tier, --model, --effort or basis flags: ${route.message}`);
   return dispatch(options, scene, cwd, spec);
 }
 

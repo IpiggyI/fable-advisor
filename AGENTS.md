@@ -1,6 +1,6 @@
 # fable-advisor
 
-A Claude Code plugin that ships a role pool (explorer / worker / advisor at `mainstay` / `crux` tiers) reached through the codex, claude and handoff lanes; any model can run the main agent, which judges for each work unit who does it, itself or a role through a lane, by the delegation card the plugin injects at session start; a declaration ("orchestrate throughout" or "do it yourself this time") overrides that judgment — see [ADR 0038](docs/adr/0038-per-unit-delegation-judgment.md). This is a fork of [`DannyMac180/fable-advisor`](https://github.com/DannyMac180/fable-advisor) carrying local hardening commits — see [ADR 0001](docs/adr/0001-upstream-sync-fork.md) before syncing upstream.
+A Claude Code plugin that ships a role pool (explorer / worker / advisor at `mainstay` / `crux` tiers) reached through the codex, claude and agy lanes; any model can run the main agent, which judges for each work unit who does it, itself or a role through a lane, by the delegation card the plugin injects at session start; a declaration ("orchestrate throughout" or "do it yourself this time") overrides that judgment — see [ADR 0038](docs/adr/0038-per-unit-delegation-judgment.md). This is a fork of [`DannyMac180/fable-advisor`](https://github.com/DannyMac180/fable-advisor) carrying local hardening commits — see [ADR 0001](docs/adr/0001-upstream-sync-fork.md) before syncing upstream.
 
 ## Agent skills
 

@@ -4,7 +4,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import stat
 import sys
 import time
@@ -49,16 +48,7 @@ def prune_files(directory, cutoff, protected=()):
         entry.unlink()
 
 
-def batch_expired(entry, info, cutoff):
-    if info.st_mtime >= cutoff:
-        return False
-    if stat.S_ISDIR(info.st_mode) and not is_link(info):
-        return all(batch_expired(child, child.lstat(), cutoff) for child in entry.iterdir())
-    return True
-
-
-def prune(cwd):
-    root = Path(cwd) / ".fable-advisor"
+def prune(root, reminders=False):
     try:
         info = root.lstat()
     except FileNotFoundError:
@@ -67,30 +57,25 @@ def prune(cwd):
         return
 
     cutoff = time.time() - RETENTION_SECONDS
-    prune_files(root / "receipts", cutoff, pending_digests(root / "pending"))
-    for entry in entries(root / "batches"):
-        info = entry.lstat()
-        if batch_expired(entry, info, cutoff):
-            if stat.S_ISDIR(info.st_mode):
-                if is_link(info):
-                    entry.rmdir()
-                else:
-                    shutil.rmtree(entry)
-            else:
-                entry.unlink()
-    prune_files(root / "running", cutoff)
+    if reminders:
+        prune_files(root / "reminded", cutoff)
+    else:
+        prune_files(root / "receipts", cutoff, pending_digests(root / "pending"))
+        prune_files(root / "running", cutoff)
 
 
 def main():
     try:
         payload = json.loads(sys.stdin.buffer.read().decode("utf-8"))
-        try:
-            cwd = payload.get("cwd") if isinstance(payload, dict) else None
-            prune(cwd if cwd is not None else os.getcwd())
-        except Exception as exc:
-            print("fable-advisor SessionStart prune skipped: %s: %s" % (
-                type(exc).__name__, ascii(str(exc)),
-            ), file=sys.stderr)
+        cwd = payload.get("cwd") if isinstance(payload, dict) else None
+        for reminders in (False, True):
+            try:
+                base = Path.home() if reminders else Path(cwd if cwd is not None else os.getcwd())
+                prune(base / ".fable-advisor", reminders)
+            except Exception as exc:
+                print("fable-advisor SessionStart prune skipped: %s: %s" % (
+                    type(exc).__name__, ascii(str(exc)),
+                ), file=sys.stderr)
 
         if os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk-"):
             print("{}")

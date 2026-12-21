@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """Offline tests for the SubagentStart hook and its shell entry."""
 import json
+import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
-
-from test_route_gate import hook_entries, run_shell_hook
 
 
 PLUGIN = Path(__file__).resolve().parents[1] / "plugin"
@@ -26,6 +25,30 @@ def run_hook(data, hook=HOOK):
                           encoding="utf-8", timeout=10)
 
 
+def hook_entries(event):
+    return json.loads((PLUGIN / "hooks/hooks.json").read_text(encoding="utf-8"))["hooks"][event]
+
+
+def run_shell_hook(entry, payload, *, expect_no_python=False):
+    with tempfile.TemporaryDirectory() as tmp:
+        env = dict(os.environ, CLAUDE_PLUGIN_ROOT=str(PLUGIN), HOME=tmp, USERPROFILE=tmp)
+        if expect_no_python:
+            called = Path(tmp) / "called"
+            env.update(PATH=tmp + os.pathsep + env["PATH"], PYTHON_CALLED=str(called))
+            for name in ("py", "python3", "python"):
+                shim = Path(tmp) / name
+                shim.write_text('#!/bin/sh\nprintf "called\\n" >> "$PYTHON_CALLED"\nexit 1\n')
+                shim.chmod(0o700)
+        result = subprocess.run(
+            [shutil.which("sh"), "-c", entry["hooks"][0]["command"]],
+            input=json.dumps(payload, ensure_ascii=False), capture_output=True,
+            encoding="utf-8", env=env, timeout=10,
+        )
+        if expect_no_python:
+            assert not called.exists(), result
+        return result
+
+
 def assert_injected(result, filename):
     assert result.returncode == 0 and not result.stderr, result
     assert json.loads(result.stdout) == {
@@ -41,14 +64,14 @@ def case_role_pool():
         re.search(r"^name: (\S+)$", file.read_text(encoding="utf-8"), re.MULTILINE)[1]
         for file in sorted((PLUGIN / "agents").glob("*.md"))
     ]
-    assert len(names) == 10, names
+    assert len(names) == 6, names
     for name in names:
         filename = "lane-preamble.md" if name.startswith("worker-") else "lane-preamble-report.md"
         assert_injected(run_hook(payload("fable-advisor:" + name)), filename)
 
 
 def case_unrelated():
-    for name in ("general-purpose", "Explore", "saprobe:scout", "other:fable-advisor:worker-h"):
+    for name in ("general-purpose", "Explore", "saprobe:scout", "other:fable-advisor:worker-mainstay"):
         result = run_hook(payload(name))
         assert result.returncode == 0 and not result.stderr and json.loads(result.stdout) == {}, result
 
@@ -58,7 +81,7 @@ def case_fail_open():
         hooks = Path(tmp) / "hooks"
         hooks.mkdir()
         copied = Path(shutil.copy2(HOOK, hooks))
-        for result in (run_hook(payload("fable-advisor:worker-h"), copied), run_hook("{invalid")):
+        for result in (run_hook(payload("fable-advisor:worker-mainstay"), copied), run_hook("{invalid")):
             assert result.returncode == 0 and json.loads(result.stdout) == {}, result
             lines = result.stderr.splitlines()
             assert len(lines) == 1 and lines[0].startswith("fable-advisor SubagentStart skipped:"), result
@@ -66,13 +89,13 @@ def case_fail_open():
 
 def case_wiring():
     entry, = hook_entries("SubagentStart")
-    assert_injected(run_shell_hook(entry, payload("fable-advisor:worker-h")), "lane-preamble.md")
+    assert_injected(run_shell_hook(entry, payload("fable-advisor:worker-mainstay")), "lane-preamble.md")
     result = run_shell_hook(entry, payload("Explore"), expect_no_python=True)
     assert result.returncode == 0 and not result.stderr and json.loads(result.stdout) == {}, result
 
 
 CASES = [
-    ("all ten role-pool names receive their exact preamble", case_role_pool),
+    ("all six role-pool names receive their exact preamble", case_role_pool),
     ("unrelated agent types are ignored", case_unrelated),
     ("invalid input and missing preambles fail open", case_fail_open),
     ("SubagentStart hook command under sh", case_wiring),

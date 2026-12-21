@@ -1,6 +1,6 @@
 # 0030 — 6.2.0：派发前做全局规划、按结果验收；派发写明路由，由 runner 与钩子校验；车道会话设续用窗口
 
-- **Status**: accepted（2026-10-03 至 10-04 椰椰的决定见「决策门核对」；`gpt-6-astra[xhigh]` 两轮评审的意见已并入；实施进度与批次检查记在任务件的 `## Batch checks`；决策 7 已被 [ADR 0031](./0031-haiku-5-5-rework-limit-other-hosts.md) 修订，加了返工上限；决策 1 的计划条件与隔离项已被 [ADR 0038](./0038-per-unit-delegation-judgment.md) 决策 11、13 修订；决策 3 的登记处已被 ADR 0038 决策 11 修订；决策 7 的 codex 续用窗口已被 [ADR 0042](./0042-drop-grok-cursor-prune-codex-window.md) 决策 6 改为 1 小时，grok 车道与 Cursor 的窗口随 ADR 0042 决策 1 移除；决策 7 的 codex 窗口改由 runner 检查，超窗说明写进 `allow_stale_reuse_reason`，见 [ADR 0043](./0043-posture-retirement-and-code-over-prose.md) 决策 6；决策 6 中 Cursor 表、grok runner 两项随 ADR 0042 决策 1、3 移除，报告模式只收 advisor 见 ADR 0043 决策 8，拒绝信息写明改法见 ADR 0043 决策 4；决策 9 取消的字符上限已被 [ADR 0043](./0043-posture-retirement-and-code-over-prose.md) 决策 10 对主会话加载路径上的文件恢复；决策 4 中「不算 `rescue` 的准入」一句随 [ADR 0046](./0046-two-tiers-review-triage-worktree-slots.md) 决策 1 删除 `rescue` 失效）
+- **Status**: accepted（2026-10-03 至 10-04 椰椰的决定见「决策门核对」；`gpt-6-astra[xhigh]` 两轮评审的意见已并入；实施进度与批次检查记在任务件的 `## Batch checks`；决策 7 已被 [ADR 0031](./0031-haiku-5-5-rework-limit-other-hosts.md) 修订，加了返工上限；决策 1 的计划条件与隔离项已被 [ADR 0038](./0038-per-unit-delegation-judgment.md) 决策 11、13 修订；决策 3 的登记处已被 ADR 0038 决策 11 修订；决策 7 的 codex 续用窗口已被 [ADR 0042](./0042-drop-grok-cursor-prune-codex-window.md) 决策 6 改为 1 小时，grok 车道与 Cursor 的窗口随 ADR 0042 决策 1 移除；决策 7 的 codex 窗口改由 runner 检查，超窗说明写进 `allow_stale_reuse_reason`，见 [ADR 0043](./0043-posture-retirement-and-code-over-prose.md) 决策 6；决策 6 中 Cursor 表、grok runner 两项随 ADR 0042 决策 1、3 移除，报告模式只收 advisor 见 ADR 0043 决策 8，拒绝信息写明改法见 ADR 0043 决策 4；决策 9 取消的字符上限已被 [ADR 0043](./0043-posture-retirement-and-code-over-prose.md) 决策 10 对主会话加载路径上的文件恢复；决策 4 中「不算 `rescue` 的准入」一句随 [ADR 0046](./0046-two-tiers-review-triage-worktree-slots.md) 决策 1 删除 `rescue` 失效；决策 5、6 与决策 7 中运行器拒绝超窗续用的部分已被 [ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 撤回，见「2026-12-21 追记」）
 - **Date**: 2026-10-04
 - **影响范围**:
   - `plugin/skills/orchestration/SKILL.md`：同模派发、角色与档位、路由第一阶段、升级梯 R1、"Rework tickets"、新增的 "Session reuse"、"Parallelism"、第 1 与第 2 层验收、"Run each check once"。
@@ -213,3 +213,9 @@
 - 超出窗口的续用仍然出现，且派发说明里没有例外理由，那时考虑 3B 的机械拦截。
 - Claude Code 升级后钩子拒绝合法输入，先重跑阶段零的探针。
 - 档案的表格语法改动时，一致性测试应先失败；改语法要同时改两个解析器。
+
+## 2026-12-21 追记：不写路由行，不做机械校验，超窗续用不被拒绝
+
+[ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 随 7.4.0 发布：
+- 决策 5、6 撤回：派发提示词和发给子代理的后续消息不写路由行，路由关口删除；运行器规格的 `role`、`tier`、`basis` 是记录用的标签，运行器不核对（ADR 0050 决策 5、12）。角色、档位、型号和强度写在给椰椰看的判断行里（ADR 0050 决策 15）。
+- 决策 7 中运行器拒绝超窗续用的部分撤回，`allow_stale_reuse_reason` 从规格和回执里删除；续用窗口的取值留在路由档案，规则留在技能正文，由主代理判断（ADR 0050 决策 7）。

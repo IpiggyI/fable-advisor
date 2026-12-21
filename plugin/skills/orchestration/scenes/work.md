@@ -3,9 +3,8 @@ scene: work
 lane: codex
 role: worker
 mode: implement
-default_tier: mainstay
-default_dial: gpt-6.3-astra[medium]
-max_rounds: 3
+mainstay_dial: gpt-6.3-astra[medium]
+crux_dial: gpt-6.3-astra[high]
 auto_diff: false
 after: Accept from the receipt's verification results and the path-scoped diff of the contract's files; do not rerun checks that passed.
 ---

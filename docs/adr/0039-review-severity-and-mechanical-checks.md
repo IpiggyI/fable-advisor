@@ -1,6 +1,6 @@
 # 0039 — 审查发现分阻断与建议两级、两轮封顶、按风险选验收强度；机械检查守住的规则从散文删减；契约写明要一起改的同类
 
-- **Status**: accepted（2026-12-05 椰椰选定；未发布，与 [ADR 0038](./0038-per-unit-delegation-judgment.md) 同版随 7.0.0 发布；复盘条件 1–4 的数据来源与判定规则见 [ADR 0041](./0041-telemetry-and-audit.md)「复盘口径表」，台账与复盘脚本已由 [ADR 0047](./0047-remove-telemetry-on-demand-review.md) 删除，改为当场复盘；「未采纳」第 1 条中的大方案盲双轨由 [ADR 0045](./0045-swimlane-workflow-agy-lane-and-edit-gate.md) 决策 3 采纳，第 4 条（车道交回后主代理不重跑测试）继续有效；决策 1 的两级划分已被 [ADR 0046](./0046-two-tiers-review-triage-worktree-slots.md) 决策 7、8 修订为三级并按真实频率由主代理定级，决策 3 的两轮封顶由其决策 9、10 补充停止条件与「同一处连续两轮」；决策 4 的验收方向已被 [ADR 0048](./0048-gate-scope-and-non-git-runners.md) 决策 12 修订，见「2026-12-19 追记」）
+- **Status**: accepted（2026-12-05 椰椰选定；未发布，与 [ADR 0038](./0038-per-unit-delegation-judgment.md) 同版随 7.0.0 发布；复盘条件 1–4 的数据来源与判定规则见 [ADR 0041](./0041-telemetry-and-audit.md)「复盘口径表」，台账与复盘脚本已由 [ADR 0047](./0047-remove-telemetry-on-demand-review.md) 删除，改为当场复盘；「未采纳」第 1 条中的大方案盲双轨由 [ADR 0045](./0045-swimlane-workflow-agy-lane-and-edit-gate.md) 决策 3 采纳，第 4 条（车道交回后主代理不重跑测试）继续有效；决策 1 的两级划分已被 [ADR 0046](./0046-two-tiers-review-triage-worktree-slots.md) 决策 7、8 修订为三级并按真实频率由主代理定级，决策 3 的两轮封顶由其决策 9、10 补充停止条件与「同一处连续两轮」；决策 4 的验收方向已被 [ADR 0048](./0048-gate-scope-and-non-git-runners.md) 决策 12 修订，见「2026-12-19 追记」；决策 4 的触发条件已被 [ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 决策 18 修订，见「2026-12-21 追记」）
 - **Date**: 2026-12-05
 - **影响范围**:
   - `plugin/skills/orchestration/SKILL.md`：「Verification」（Tier 3、审查轮数）、「Rework tickets」、交付契约的 Objective / Files / Constraints 写法；以及删减清单列出的段落。
@@ -67,3 +67,7 @@
 ## 2026-12-19 追记：GPT `worker` 的改动交 claude 车道验收
 
 [ADR 0048](./0048-gate-scope-and-non-git-runners.md) 决策 12 修订决策 4 的验收方向，随 7.3.0 发布：GPT `worker` 的改动由 claude 车道的插件 `advisor` 验收，常规用 `mainstay` 的 `opus-5-5[medium]`，高风险文件用 `crux` 的 `opus-5-5[xhigh]`。主代理自写和 Claude `worker` 的改动仍按路由画像用 `gpt-6.3-astra[medium]`，高风险文件用 `gpt-6.3-astra[high]`。按风险提高验收档位的规则不变。第 3 层验收的触发条件本次不变；获批分工表里每个编程单元都审，随第二期的共用门禁核心落地（ADR 0048 决策 18）。
+
+## 2026-12-21 追记：评审按风险触发
+
+[ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 决策 18 修订决策 4 的触发条件，拨盘不变，随 7.4.0 发布：日常改动由主代理读差异验收。椰椰要求独立评审，或现有检查排除不了一个具体且代价高的错误（会删错数据、动账号、不可撤回的外部写入）时，另请一位上下文干净的读者，拨盘仍取路由档案「Advisor mapping」。跨厂商只在椰椰点名时是必须的。

@@ -1,6 +1,6 @@
 # 0033 — 宿主分三类：Claude Code、Cursor、其他宿主；执行 ADR 0024 的 runner 拆分
 
-- **Status**: accepted（2026-10-18 椰椰的要求与选择；决策类型门经 `gpt-6.1-sol[high]` advisor 裁决：修改后接受，置信度高，两点必要修改与一点建议已并入决策 5、6、6a；codex 会话 `01a14e0e-e55d-74a3-8b22-c318fb34b8e6`；宿主分类已被 [ADR 0042](./0042-drop-grok-cursor-prune-codex-window.md) 决策 2 修订，Cursor 归入其他宿主；决策 5 的按强度分三档与 R3 按拨盘计数已被 [ADR 0046](./0046-two-tiers-review-triage-worktree-slots.md) 决策 6 改为两档并删去 R3）
+- **Status**: accepted（2026-10-18 椰椰的要求与选择；决策类型门经 `gpt-6.1-sol[high]` advisor 裁决：修改后接受，置信度高，两点必要修改与一点建议已并入决策 5、6、6a；codex 会话 `01a14e0e-e55d-74a3-8b22-c318fb34b8e6`；宿主分类已被 [ADR 0042](./0042-drop-grok-cursor-prune-codex-window.md) 决策 2 修订，Cursor 归入其他宿主；决策 5 的按强度分三档与 R3 按拨盘计数已被 [ADR 0046](./0046-two-tiers-review-triage-worktree-slots.md) 决策 6 改为两档并删去 R3；决策 3 的路由行与决策 5、6 的其他宿主规则已被 [ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 撤回，见「2026-12-21 追记」）
 - **Date**: 2026-10-18
 - **影响范围**:
   - `plugin/skills/orchestration/SKILL.md`：「Harness mechanics」改为按事件指路的四个指针；「The route」收入路由行格式；「User routing profile」与升级梯 R3 加宿主条件。
@@ -64,3 +64,9 @@
 - 出现第二个有固定入口的其他宿主（如它自己的钉选机制或可用的门）→ 给它写专属 lanes 文件，不再走 `lanes-other-hosts.md`。
 - 其他宿主上续用窗口缺失造成明显浪费 → 椰椰在路由档案声明其他宿主的窗口。
 - ADR 0024 的复盘条件继续适用：主代理未读 `runners.md` 就运行 runner，或未读对应 lanes 文件就派发，累计两次 → 重议指针措辞。
+
+## 2026-12-21 追记：路由行与其他宿主的规则删除
+
+[ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 随 7.4.0 发布：
+- 决策 3 撤回：路由行删除，派发时的角色、档位、型号和强度写在给椰椰看的判断行里（ADR 0050 决策 12、15）。
+- 决策 5、6 撤回：`lanes-other-hosts.md` 删除，技能正文不再包含其他宿主的派发规则（ADR 0050 决策 9）。

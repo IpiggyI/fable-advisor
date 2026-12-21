@@ -3,11 +3,10 @@ scene: plan
 lane: agy
 role: advisor
 mode: report
-default_tier: mainstay
-default_dial: gemini-4-neon[high]
-max_rounds: 2
+mainstay_dial: gemini-4-neon[high]
+crux_dial: gemini-4-neon[xhigh]
 auto_diff: false
-after: Check every [inferred] item against the code, merge under the four plan-gate.md headings, and cite this receipt as Gemini: <spec_hash>.
+after: Check every [inferred] item against the code before you merge it into your plan; say which points agree, which you adopted, which you ruled out and which remain open.
 ---
 <!-- Prompt structure adapted from agent-cast (MIT License). -->
 Draft an independent plan for the objective above. Read the listed files and any code they lead to; do not change anything.
