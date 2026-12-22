@@ -1,6 +1,6 @@
 # agy lane
 
-The agy lane runs Gemini through `agy`, the Antigravity command line, in read-only `advisor` report mode. It serves the Gemini side of a blind dual-track plan ([plan-gate.md](plan-gate.md)) and other read-only contracts, such as a UI copy and interaction review. Code acceptance and cross-vendor deliverable review never use the agy lane, and no `worker` runs on the agy lane.
+The agy lane runs Gemini through `agy`, the Antigravity command line, in read-only `advisor` report mode. It serves acceptance and decision reviews, the Gemini side of a blind dual-track plan ([plan-gate.md](plan-gate.md)) and other read-only contracts, such as a UI copy and interaction review. No `worker` runs on it.
 
 ## Spec
 
@@ -14,10 +14,9 @@ The agy lane runs Gemini through `agy`, the Antigravity command line, in read-on
 }
 ```
 
-- `mode` must be `report`; `lane`, when written, must be `agy`. `role` defaults to `advisor` and `tier` to `mainstay`; both are labels the receipt records.
-- The routing profile's `advisor` cell gives the dial: `gemini-4-neon[high]` at `mainstay`, `gemini-4-neon[xhigh]` at `crux` for extremely complex architecture. A model id may carry the effort as a suffix (`-high`); `effort` then matches it or is omitted. A model off the runner's known list passes to `agy` as written, with no effort unless `effort` is given.
-- `basis` is optional at any tier: a `kind` and a `ref` string, recorded as written.
-- Optional: `title` (same rule as the codex runner), `idle_timeout_sec` (default 600), `timeout_sec`, `resume_session_id`, `force`. Commands in `verification` are not run, and stderr says so. Type adjustments follow [runners.md](runners.md) section 1. Any other key is `spec_invalid`.
+- `mode` must be `report`; `lane`, when written, must be `agy`. `role`, `tier`, `basis` and type adjustments follow [runners.md](runners.md) section 1.
+- The routing profile's "Advisor mapping" gives the dial. A model id may carry the effort as a suffix (`-high`); `effort` then matches it or is omitted. A model off the runner's known list passes to `agy` as written, with no effort unless `effort` is given.
+- Optional: `title` (same rule as the codex runner), `idle_timeout_sec` (default 600), `timeout_sec`, `resume_session_id`, `force`. Commands in `verification` are not run, and stderr says so. Any other key is `spec_invalid`.
 
 Run it alone in a background Bash call:
 
@@ -25,7 +24,7 @@ Run it alone in a background Bash call:
 node "<plugin root>/scripts/run-agy.mjs" --spec .fable-advisor/pending/<slug>.json --cwd <repo> [--force]
 ```
 
-`dispatch.mjs --scene plan` writes the spec and runs this command for you; any other agy request is a spec you write yourself.
+`dispatch.mjs` with `--scene plan` or `--scene review` writes the spec and runs this command for you; any other agy request is a spec you write yourself.
 
 ## Read-only run and write detection
 
@@ -39,31 +38,20 @@ The runner takes no workspace snapshot. A write that emits no event, or lands ou
 
 ## Environment
 
-The child process gets the parent environment without variables whose names start with `CLAUDE`, `CODEX_` or `ANTIGRAVITY_` (any case), plus `FABLE_LANE_ACTIVE=1`; on Windows it also gets `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8` unless they are set. `run-agy.mjs` and `dispatch.mjs` refuse to start when `FABLE_LANE_ACTIVE=1`. Other variables, secrets included, stay visible to commands `agy` runs, as on the codex lane: never ask Gemini to read or print environment variables.
-
-A prompt over 100,000 bytes (20,000 on Windows, or one with shell metacharacters through a `.cmd` shim) goes through a temporary UTF-8 file that the runner removes afterwards.
+The child process gets the parent environment without variables whose names start with `CLAUDE`, `CODEX_` or `ANTIGRAVITY_`. Other variables, secrets included, stay visible to commands `agy` runs: never ask Gemini to read or print environment variables. `run-agy.mjs` and `dispatch.mjs` refuse to start inside a lane (`FABLE_LANE_ACTIVE=1`).
 
 ## Receipt
 
 The runner prints the receipt and writes it to `.fable-advisor/receipts/<spec_hash>.json`. Beyond the common keys (`error_class`, `reason`, `next_action`, `report`, `model`, `effort`, timestamps) it carries `producer` and `lane` (`agy`), `agy_conversation_id`, `resumed_from`, `commands` and `unknown_tools`. A complete run removes its pending spec.
 
-| `error_class` | Action |
-|---|---|
-| `complete` | Read `report`. |
-| `unexpected_diff` | As above: tell the user and inspect the workspace. |
-| `account_blocked` | Stop. Do not retry or switch candidates; tell the user at once and delete the pending spec. |
-| `not_logged_in` | Do not retry; tell the user to sign in to `agy` and delete the pending spec. |
-| `cooldown` | Wait for the cooldown to end, or rerun with `--force` or `"force": true`. |
-| `spec_invalid` | Fix the spec as `reason` says. |
-| `empty_report`, `idle_timeout`, `agy_failed`, `agy_unavailable`, `git_status_failed`, `interrupted` | Follow `next_action`. |
+Act on `next_action`; when the lane is unavailable for a review, the routing profile's "Advisor mapping" names the next reader. `account_blocked` and `not_logged_in` are hard stops: no retry and no other candidate; tell the user at once and delete the pending spec.
 
 A run that started and ended in any class other than `complete` or `interrupted` opens a 300-second cooldown for the lane, recorded under `~/.fable-advisor/cooldown/`.
 
 ## Resuming
 
-Set `resume_session_id` to the receipt's `agy_conversation_id` and run in the same `--cwd`. The routing profile's agy reuse window (1 hour) counts from the last receipt for that conversation; the runner does not check it, and SKILL.md "Session reuse" leaves it to the main agent. Through `dispatch.mjs`, pass `--resume <id>`.
+Set `resume_session_id` to the receipt's `agy_conversation_id` and run in the same `--cwd`. The reuse window counts from the last receipt for that conversation. Through `dispatch.mjs`, pass `--resume <id>`.
 
-## Request templates
+## UI copy and interaction review
 
-- **Blind dual-track plan:** the user's words verbatim, the requirement, the hard constraints, and the files or directories to read. Nothing from your own draft. The `plan` scene asks for conclusions, recommendations marked `[checked]` or `[inferred]`, risks, decisions for the user, and what was not found.
-- **UI copy and interaction** (no scene of its own): who the page serves; the task it helps them finish; the current copy and interaction flow, verbatim; what to judge. Check every suggestion against the real behaviour before adopting it.
+It has no scene of its own. The spec states who the page serves; the task it helps them finish; the current copy and interaction flow, verbatim; what to judge. Check every suggestion against the real behaviour before adopting it.

@@ -1,6 +1,6 @@
 # 0044 — 第二批代码替代文本：散文验收豁免、C2-1 至 C2-5、批次调度器拆为按需文件、预设硬上限
 
-- **Status**: accepted（2026-12-06 椰椰确认 `.scratch/audit/261205-review-6-x-postures/review.md` 第十一节；未发布，并入 7.0.0；决策 7、8 的按需文件与预设上限延续到 `plan-gate.md` 与 `agy-lane.md`，见 [ADR 0045](./0045-swimlane-workflow-agy-lane-and-edit-gate.md) 决策 8；决策 2 已被 [ADR 0048](./0048-gate-scope-and-non-git-runners.md) 决策 11 修订，见「2026-12-19 追记」；决策 5 已被 [ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 决策 1 撤回，决策 4、7 随批次调度器删除而失效，见「2026-12-21 追记」）
+- **Status**: accepted（2026-12-06 椰椰确认 `.scratch/audit/261205-review-6-x-postures/review.md` 第十一节；未发布，并入 7.0.0；决策 7、8 的按需文件与预设上限延续到 `plan-gate.md` 与 `agy-lane.md`，见 [ADR 0045](./0045-swimlane-workflow-agy-lane-and-edit-gate.md) 决策 8；决策 2 已被 [ADR 0048](./0048-gate-scope-and-non-git-runners.md) 决策 11 修订，见「2026-12-19 追记」；决策 5 已被 [ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 决策 1 撤回，决策 4、7 随批次调度器删除而失效，见「2026-12-21 追记」；决策 8 的上限数值已由 [ADR 0053](./0053-text-self-check-and-manual-visible-tables.md) 决策 2 下调，并新增 `README.md`）
 - **Date**: 2026-12-06
 - **影响范围**:
   - 代码：`plugin/scripts/run-codex.mjs`、`plugin/scripts/run-batch.mjs`、`plugin/hooks/route-gate.py`、`plugin/hooks/hooks.json`，新增 `plugin/hooks/subagent-start.py`。

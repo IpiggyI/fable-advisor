@@ -1,6 +1,6 @@
 # 0050 — 7.4.0 收缩功能面：插件不拒绝工具调用，拒绝降成提醒，路由默认值由场景文件和代理文件代填，车道结果分三项交回
 
-- **Status**: accepted（2026-12-20 椰椰在功能面自检之后作出八项暂定选择；2026-12-21 椰椰确认八处补定，定版本号 7.4.0，并定下「除了椰椰本人的拍板，插件里的拒绝统一降成提醒」，经选择题确认七处补定；同日工单 01 的探针定下代理文件方案；随 7.4.0 发布）
+- **Status**: accepted（2026-12-20 椰椰在功能面自检之后作出八项暂定选择；2026-12-21 椰椰确认八处补定，定版本号 7.4.0，并定下「除了椰椰本人的拍板，插件里的拒绝统一降成提醒」，经选择题确认七处补定；同日工单 01 的探针定下代理文件方案；随 7.4.0 发布；决策 6 中 `review` 场景的拨盘、决策 11 中三个代理文件的强度、决策 23 的取值已由 [ADR 0052](./0052-gemini-first-reviewer.md) 决策 1、2 修订）
 - **Date**: 2026-12-21
 - **影响范围**:
   - 钩子：删除 `plugin/hooks/route-gate.py`、`plan-gate.py`；`edit-gate.py` 改为 `judgment-reminder.py`，`receipt-gate.py` 改为 `receipt-reminder.py`；`hooks.json`、`session-start.py`、`subagent-start.py`。测试 `tests/test_judgment_reminder.py`、`test_receipt_reminder.py`（随钩子改名）、`test_hook_launcher.py`、`test_session_start.py`、`test_subagent_start.py`；删除 `test_route_gate.py`、`test_plan_gate.py`、`test_routing_profile_parity.py`。

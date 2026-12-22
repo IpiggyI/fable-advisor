@@ -1,6 +1,6 @@
 ---
 name: worker-crux
-description: "The claude lane's writing role at the crux tier: takes a deliverable change handed off under a five-part delivery contract, owns the implementation inside its Files, returns a diff plus verification evidence. The file carries the first Claude dial of the routing profile's cell; pass `model` and `effort` per dispatch for another dial in that cell."
+description: "The claude lane's writing role at the crux tier: takes a deliverable change handed off under a five-part delivery contract, owns the implementation inside its Files, returns a diff plus verification evidence."
 model: opus
 effort: medium
 ---

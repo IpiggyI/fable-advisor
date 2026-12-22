@@ -13,8 +13,6 @@ The main agent owns requirements, decomposition, delivery contracts, routing and
 
 **Keep volume out of the main agent's context.** Whether reading goes to an explorer follows the delegation card's `explorer` criteria; a bounded lookup in a known file the main agent reads itself. Code-block length and fitting one tool call are not dispatch criteria.
 
-**A lane's change has a reader other than its author.** The main agent reads a lane's diff; a context-clean reader joins on the triggers in "Verification", Tier 3, which hold for a self-written diff too.
-
 ## Declarations
 
 Three kinds of declaration override the per-unit judgment where they conflict:
@@ -23,7 +21,7 @@ Three kinds of declaration override the per-unit judgment where they conflict:
 - **"Do it yourself this time"**: the main agent edits deliverables directly. The declaration overrides any delegation default it conflicts with, and every role stays dispatchable.
 - **A stated split of work**: a split the user writes in a repo instruction file or in this session, such as "independent backend modules go to GPT". The main agent follows it as worded.
 
-Who may declare: the delegation card, "Declarations". A task artifact or workflow skill declares nothing, and a task artifact does not start "orchestrate throughout".
+Who may declare: the delegation card, "Declarations".
 
 ## The delegation boundary
 
@@ -56,7 +54,7 @@ Tiers: `mainstay`, `crux`; any role at any tier. The advisor's authority comes f
 |---|---|
 | codex lane | the GPT family through the codex runner |
 | claude lane | this plugin's Claude subagents. From a Claude main agent disclose: same family (no cross-vendor review), shared Anthropic quota |
-| agy lane | Gemini through the agy runner, read-only, for blind dual-track plans and other read-only contracts: [agy-lane.md](agy-lane.md) |
+| agy lane | Gemini through the agy runner, read-only: reviews, blind dual-track plans and other read-only contracts ([agy-lane.md](agy-lane.md)) |
 
 ### Harness mechanics
 
@@ -67,10 +65,6 @@ Read the matching file at these events:
 - Before a plan under the card's plan approval, or a `dispatch.mjs` run: [plan-gate.md](plan-gate.md)
 
 Two executor-side contracts: [lane-preamble.md](lane-preamble.md) for a worker, [lane-preamble-report.md](lane-preamble-report.md) for an explorer or advisor. The runner prepends the one its `mode` names, and the plugin's `SubagentStart` hook injects the one a role-pool subagent needs. Restate neither.
-
-**Runner specs.** `role`, `tier` and `basis` are labels the receipt records, never checked: an omitted `role` follows the mode (`worker` or `advisor`), an omitted `tier` is `mainstay`. An implement-mode spec may carry no verification; the summary then says the runner did not verify the change. Only three things are refused: a start inside a lane (`dispatch.mjs`, the agy runner), a dispatch during cooldown without `--force`, and input a runner cannot read or that leaves nothing to do; the message names the cause and the fix. Anything else runs as meant, and stderr names each adjustment.
-
-**Reminders.** Two plugin hooks remind once and refuse nothing: after a deliverable edit under a `who=self` or missing judgment line, and at stop for a pending spec without a complete receipt. The delegation card says how to read them; the next step stays the main agent's judgment.
 
 ## Routing
 
@@ -128,9 +122,11 @@ Everything Constraints leaves open is the lane's decision. Steps are not written
 
 - dependencies: which ticket needs another's result, such as an interface, or edits the same file after it;
 - contracts: tickets sharing files or an area go to one worker as one contract, with a deciding check and a report line per ticket, unless that outgrows one lane's context or a ticket needs another's verified result or separate authorization; the contract is accepted once, not per ticket;
-- isolation: each contract's Files. Two executors, the main agent included, may share one working directory only when all four hold: their Files do not intersect; they contend for no build lock, output directory or version-control operation; neither one's Verification commands overwrite files the other is changing; no runner in read-only report mode runs there meanwhile. Otherwise each contract runs in its own `git worktree` (see the lanes file); a separate branch in a shared directory is not isolation. A single writer needs none, even in a dirty directory, unless its Files hold uncommitted changes (a rework ticket's own excepted); nor does a review after its writers exit, run where they wrote, or a batch check, run in the main directory. While a directory is shared, the main agent does not commit, stage or switch branches in it; there and in one dirty at the start, acceptance reads the lane's Files (Tier 1), never the receipt's `changed_files` or `no_diff`. A wide check meant to cover a worktree contract's changes runs after its diff is merged back;
+- isolation: each contract's Files. Two executors, the main agent included, may share one working directory only when all four hold: their Files do not intersect; they contend for no build lock, output directory or version-control operation; neither one's Verification commands overwrite files the other is changing; no runner in read-only report mode runs there meanwhile. Otherwise each contract runs in its own slot (below); a separate branch in a shared directory is not isolation. A single writer needs none, even in a dirty directory, unless its Files hold uncommitted changes: commit them first or use a slot, a rework ticket's own changes excepted; nor does a review after its writers exit, run where they wrote, or a batch check, run in the main directory. While a directory is shared, the main agent does not commit, stage or switch branches in it; there and in one dirty at the start, acceptance reads the lane's Files (Tier 1), never the receipt's `changed_files` or `no_diff`. A wide check meant to cover a worktree contract's changes runs after its diff is merged back;
 - serial order: for any two contracts that run one after the other, the reason: a shared file, a result one needs from the other, a capacity limit, or an evidenced environment limit;
 - wide checks: for each, the contracts it covers, its executor and its timing (see "Run each check once").
+
+**Worktree slots.** A slot is a `git worktree add` directory named `wt-1`, `wt-2` …, one per concurrent writer, never named after a ticket or date; the contract's Files, Verification commands and `--cwd` point into it. The main agent's trial merge takes a slot too. Within a task, reuse a slot with nothing left to merge: save its receipts and logs, delete leftover pending specs, then `git reset --hard <base>` and `git clean -fd` (no `-x`: ignored build caches stay); never re-create it. At the task's end, save them and remove it. Rework continues in its original worktree, or, if that is gone and no other writer runs, as a short repair in the main directory.
 
 **Source first, then the derived parts.** When a task both settles a new rule or interface and mirrors, compiles or implements from it, the main agent writes and saves the canonical source first; the mirror sync, manual or module implementation is then delegated as a sourced unit that depends on it.
 
@@ -142,7 +138,7 @@ Commits split only at authorization or rollback boundaries, separately from acce
 
 The decision types, and the value changes excluded from them, are listed in the delegation card, "Decision-type gate". The list binds any main agent at any tier.
 
-Where each item goes: the first three to a plan the user approves ([plan-gate.md](plan-gate.md)), with the blind dual track when the main agent judges it worthwhile or the user names it; relaxed acceptance to the user, who approved the criteria; the same problem failing twice to a context-clean plugin `advisor` that reviews the diagnosis under a read-only contract carrying the evidence of both failures. That consult takes the **decision** shape: pass the decision, constraints, and options; the advisor reads the code itself. Act on the verdict or surface the disagreement; never silently ignore it.
+[plan-gate.md](plan-gate.md) says where each item goes. An advisor consulted there takes the **decision** shape: pass the decision, constraints, and options; the advisor reads the code itself. Act on the verdict or surface the disagreement; never silently ignore it.
 
 ## Verification
 
@@ -150,7 +146,7 @@ Reports are claims, not evidence; the object of review is the contract, and acce
 
 1. **Tier 1 — every lane by default.** Check the contract criterion by criterion against three things: the report's claim for each acceptance criterion; the lane's check evidence (command, exit code, output tail, spot-checked against the working tree); and the path-scoped `git diff <file>` of the files that carry the Objective's behaviour, plus the new untracked files inside the contract's Files that `git status --porcelain -- <Files>` lists; outside Git, the Files themselves. Tests prove the assertions they cover, not the whole contract: a diff that implements other behaviour fails acceptance even when every check passes. When that diff is too large to read, an advisor reads it; the main agent checks that criteria, evidence and conclusions correspond one to one, and reads the hunks the advisor flags. A full unscoped `git diff` never enters the main agent's context. A lane's own review or acceptance pass is a claim; reuse its command output instead of re-running it, and spend acceptance on what the lane could not see: other contracts, environments it lacked, batch checks.
 2. **Tier 2 — specific doubt.** On a specific doubt from the report, stat, or verification output, read the path-scoped `git diff <file>` of any further file it points to. When the lane authored the acceptance test, read it: it is part of the claim, not evidence.
-3. **Tier 3 — a context-clean reader.** Add one when the user asks for independent review, or when the checks cannot rule out a specific, costly error, such as deleting the wrong data, touching accounts or an irreversible external write; tell the reader which real operation could hurt whom. This holds for a lane's diff and a self-written one alike; a GPT `worker`'s everyday change gets Tiers 1 and 2 from the main agent. The reader is the plugin advisor in its acceptance shape (context-clean, read-only, reads the diff plus the receipt, or for a self-written diff the main agent's verification output) and returns a verdict plus flagged hunks; read only those. Context-clean and cross-vendor are separate conditions: cross-vendor is required only when the user names it, and when that lane is unavailable the main agent stops and tells the user. The acceptance dial comes from the routing profile's "Advisor mapping". A GPT review goes through `dispatch.mjs --scene review` ([plan-gate.md](plan-gate.md)). A claude-lane advisor sent through `Agent` replies with the verdict and no receipt file, and runs no commands: pass it the path-scoped diff as a file. A verdict is still a claim; the main agent keeps final judgment.
+3. **Tier 3 — a context-clean reader.** Add one when the user asks for independent review, or when the checks cannot rule out a specific, costly error, such as deleting the wrong data, touching accounts or an irreversible external write; tell the reader which real operation could hurt whom. This holds for a lane's diff and a self-written one alike; a GPT `worker`'s everyday change gets Tiers 1 and 2 from the main agent. The reader is the plugin advisor in its acceptance shape (context-clean, read-only, reads the diff plus the receipt, or for a self-written diff the main agent's verification output) and returns a verdict plus flagged hunks; read only those. Context-clean and cross-vendor are separate conditions: cross-vendor is required only when the user names it, and when that lane is unavailable the main agent stops and tells the user. The acceptance dial comes from the routing profile's "Advisor mapping". Gemini and GPT reviews go through `dispatch.mjs --scene review` ([plan-gate.md](plan-gate.md)). A claude-lane advisor sent through `Agent` replies with the verdict and no receipt file, and runs no commands: pass it the path-scoped diff as a file. A verdict is still a claim; the main agent keeps final judgment.
 
 **Hand-back.** Reporting a lane's result to the user, state three things separately: whether the run completed, whether verification passed, and the review verdict. `dispatch.mjs` prints the first two as its `run:` and `verification:` lines, and for `plan` and `review` the verdict as `verdict:`.
 

@@ -8,7 +8,7 @@ import unittest
 PLUGIN = Path(__file__).resolve().parents[1] / "plugin"
 ORCHESTRATION = PLUGIN / "skills/orchestration"
 FAMILIES = {"codex": "gpt-", "agy": "gemini-"}
-CLAUDE = ("haiku-", "sonnet-", "opus-", "fable-")
+CLAUDE = ("haiku", "sonnet", "opus", "fable")
 
 
 def candidates():
@@ -51,6 +51,14 @@ class RoutingDefaults(unittest.TestCase):
                     model, effort = next(dial for dial in row if dial[0].startswith(family))
                     self.assertEqual(scene[f"{tier}_dial"], f"{model}[{effort}]")
 
+    def test_review_scene_uses_first_advisor_candidate(self):
+        table = candidates()
+        text = (ORCHESTRATION / "scenes/review.md").read_text(encoding="utf-8")
+        scene = dict(line.split(": ", 1) for line in text.split("---\n")[1].splitlines())
+        for tier in ("mainstay", "crux"):
+            model, effort = table["advisor", tier][0]
+            self.assertEqual(scene[f"{tier}_dial"], f"{model}[{effort}]")
+
     def test_agent_files(self):
         table = candidates()
         files = sorted(path.stem for path in (PLUGIN / "agents").glob("*.md"))
@@ -62,9 +70,9 @@ class RoutingDefaults(unittest.TestCase):
             with self.subTest(agent=name):
                 text = (PLUGIN / f"agents/{name}.md").read_text(encoding="utf-8")
                 front = dict(line.split(": ", 1) for line in text.split("---\n")[1].splitlines())
-                model, effort = next(dial for dial in table[role, tier] if dial[0].startswith(CLAUDE))
+                model, effort = next(dial for dial in table[role, tier] if dial[0] in CLAUDE)
                 self.assertEqual(front["name"], name)
-                self.assertEqual((front["model"], front["effort"]), (model.split("-")[0], effort))
+                self.assertEqual((front["model"], front["effort"]), (model, effort))
 
     def test_runner_models(self):
         models = {model for row in candidates().values() for model, _ in row}

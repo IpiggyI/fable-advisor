@@ -75,7 +75,9 @@ LOOSE_RES = [
     re.compile(r"(?<![\w.-])(?:6(?:\.\d)?-)?(?:sol|luna|astra)\b(?!-)"),
     re.compile(r"\bGPT-\d+(?:\.\d+)? (?:Luna|Sol|Astra)\b"),
 ]
-ANCHOR_ID_RE = re.compile(r"^[a-z]+(?:-[0-9a-z.]+)+$")
+# A Claude model is written as its alias; a full `claude-…` id may name what ran.
+CLAUDE_VERSION_RE = re.compile(r"(?<!claude-)\b(?:haiku|sonnet|opus|fable)-\d", re.I)
+ANCHOR_ID_RE = re.compile(r"^(?:haiku|sonnet|opus|fable|(?:gpt|gemini)(?:-[0-9a-z.]+)+)$")
 
 
 def collect():
@@ -110,7 +112,7 @@ def check_dial(model, efforts, anchors):
     items = [e for e in re.split(r"[ ,]+", efforts) if e]
     problems = []
     if model not in anchors:
-        problems.append("model %r is not an anchored id" % model)
+        problems.append("model %r is not an anchored name" % model)
     if efforts != ", ".join(items):
         problems.append("efforts must be separated by ', '")
     stars = sum(e.endswith("*") for e in items)
@@ -154,7 +156,7 @@ def main():
     zh_anchors = profile_anchors("docs/zh/" + PROFILE)
     bad_ids = [a for a in anchors if not ANCHOR_ID_RE.match(a)]
     if not anchors or bad_ids or anchors != zh_anchors:
-        fail("profile anchors %r (zh %r) must be canonical ids and equal in both twins — %s"
+        fail("profile anchors %r (zh %r) must be canonical names and equal in both twins — %s"
              % (anchors, zh_anchors, NOTATION))
     else:
         print("PASS  profile anchors: %s" % ", ".join(anchors))
@@ -169,7 +171,7 @@ def main():
                 bad.append("%s:%d cell %r" % (rel, number, cell))
         if bad:
             for item in bad:
-                fail("%s is not an anchored id — %s" % (item, NOTATION))
+                fail("%s is not an anchored name — %s" % (item, NOTATION))
         else:
             print("PASS  table cells: %s" % rel)
             passed += 1
@@ -184,6 +186,8 @@ def main():
             for regex, pattern in RETIRED_RES:
                 if rel != "README.md" and regex.search(line):
                     problems.append("%s:%d matches %r — %s" % (rel, number, pattern, RETIRED))
+            if rel != "README.md" and CLAUDE_VERSION_RE.search(line):
+                problems.append("%s:%d Claude model with a version — %s" % (rel, number, NOTATION))
             for match in DIAL_RE.finditer(line):
                 for problem in check_dial(match.group(1), match.group(2), anchor_set):
                     problems.append("%s:%d %r: %s — %s" % (rel, number, match.group(0), problem, NOTATION))

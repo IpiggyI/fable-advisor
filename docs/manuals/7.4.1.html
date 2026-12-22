@@ -1,0 +1,2143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fable-advisor 7.4.1 版本说明书</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23166858'/%3E%3Cpath d='M5 7h6.5v2.2H7.6v2.1h3.3v2.2H7.6V17H5zm8.7 0H17l2.5 10h-2.5l-.45-2.1h-2.4L13.7 17h-2.5zm1.1 5.9h1.45l-.72-3.4z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --surface-2: #efede7;
+  --surface-hover: #e7e4dc;
+  --border: #e2dfd7;
+  --border-strong: #cbc6ba;
+  --ink: #181a1f;
+  --ink-2: #464c56;
+  --ink-3: #6c727e;
+
+  --accent: #166858;
+  --accent-bg: #e4f2ee;
+  --accent-bd: #b6dbd0;
+  --claude: #a9532f;
+  --claude-bg: #fbece4;
+  --claude-bd: #e7c2b0;
+  --gpt: #12715b;
+  --gpt-bg: #e2f4ee;
+  --gpt-bd: #b2ded0;
+  --gem: #2558b8;
+  --gem-bg: #e8f0fc;
+  --gem-bd: #c2d6f6;
+  --ad: #6042b8;
+  --ad-bg: #efeafb;
+  --ad-bd: #d5c7f4;
+  --gate: #94600d;
+  --gate-bg: #fcf3dd;
+  --gate-bd: #ead29c;
+  --blk: #b63128;
+  --blk-bg: #fdeae8;
+  --blk-bd: #f0c2be;
+  --ok: #1f7545;
+  --ok-bg: #e4f5eb;
+  --ok-bd: #b6dfc5;
+  --sug: #4c5d73;
+  --sug-bg: #edf1f6;
+  --sug-bd: #cfd9e4;
+  --wire: #7f8794;
+
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --radius-sm: 10px;
+  --radius: 16px;
+  --radius-lg: 22px;
+  --shadow-soft: 0 2px 10px rgba(24, 26, 31, 0.04);
+  color-scheme: light dark;
+  scroll-behavior: smooth;
+  scroll-padding-top: 28px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111316;
+    --surface: #181b20;
+    --surface-2: #20242b;
+    --surface-hover: #282d36;
+    --border: #2a2f38;
+    --border-strong: #3b424f;
+    --ink: #eceae4;
+    --ink-2: #b4b9c2;
+    --ink-3: #838a96;
+
+    --accent: #57c7ad;
+    --accent-bg: #14302a;
+    --accent-bd: #24574c;
+    --claude: #e59b78;
+    --claude-bg: #37261e;
+    --claude-bd: #604030;
+    --gpt: #55cba9;
+    --gpt-bg: #123229;
+    --gpt-bd: #215748;
+    --gem: #7ba6f7;
+    --gem-bg: #192742;
+    --gem-bd: #2a4370;
+    --ad: #b197fc;
+    --ad-bg: #261f3d;
+    --ad-bd: #413469;
+    --gate: #e5b95c;
+    --gate-bg: #322713;
+    --gate-bd: #59441f;
+    --blk: #f2887e;
+    --blk-bg: #3b1d1b;
+    --blk-bd: #69312e;
+    --ok: #66cc92;
+    --ok-bg: #143020;
+    --ok-bd: #235438;
+    --sug: #a2b2c6;
+    --sug-bg: #202630;
+    --sug-bd: #353f4f;
+    --wire: #6b7482;
+    --shadow-soft: 0 2px 12px rgba(0, 0, 0, 0.25);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111316;
+  --surface: #181b20;
+  --surface-2: #20242b;
+  --surface-hover: #282d36;
+  --border: #2a2f38;
+  --border-strong: #3b424f;
+  --ink: #eceae4;
+  --ink-2: #b4b9c2;
+  --ink-3: #838a96;
+
+  --accent: #57c7ad;
+  --accent-bg: #14302a;
+  --accent-bd: #24574c;
+  --claude: #e59b78;
+  --claude-bg: #37261e;
+  --claude-bd: #604030;
+  --gpt: #55cba9;
+  --gpt-bg: #123229;
+  --gpt-bd: #215748;
+  --gem: #7ba6f7;
+  --gem-bg: #192742;
+  --gem-bd: #2a4370;
+  --ad: #b197fc;
+  --ad-bg: #261f3d;
+  --ad-bd: #413469;
+  --gate: #e5b95c;
+  --gate-bg: #322713;
+  --gate-bd: #59441f;
+  --blk: #f2887e;
+  --blk-bg: #3b1d1b;
+  --blk-bd: #69312e;
+  --ok: #66cc92;
+  --ok-bg: #143020;
+  --ok-bd: #235438;
+  --sug: #a2b2c6;
+  --sug-bg: #202630;
+  --sug-bd: #353f4f;
+  --wire: #6b7482;
+  --shadow-soft: 0 2px 12px rgba(0, 0, 0, 0.25);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.7; -webkit-font-smoothing: antialiased; overflow-x: clip; }
+a { color: inherit; }
+button, select, input { font-family: inherit; }
+.tnum { font-variant-numeric: tabular-nums; }
+svg.ic { width: 18px; height: 18px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+code {
+  font-family: var(--mono);
+  font-size: 0.875em;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1px 6px;
+  overflow-wrap: anywhere;
+}
+
+pre {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+}
+
+pre code { background: transparent; border: none; padding: 0; font-size: inherit; }
+
+/* 外壳与侧栏 */
+.layout {
+  display: grid;
+  grid-template-columns: 268px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.side {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  padding: 20px 16px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 14.5px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.brand-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: #fff;
+  display: inline-grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+}
+:root[data-theme="dark"] .brand-mark { color: #0b1412; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .brand-mark { color: #0b1412; }
+}
+
+.ver-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  border: 1px solid var(--accent-bd);
+}
+
+.theme-seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  background: var(--surface-2);
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+
+.theme-seg button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  border-radius: 8px;
+  padding: 6px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.theme-seg button svg.ic { width: 14px; height: 14px; }
+.theme-seg button:hover { color: var(--ink); }
+.theme-seg button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-soft);
+}
+
+.nav-list { display: flex; flex-direction: column; gap: 3px; }
+.nav-grp {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-3);
+  letter-spacing: 0.04em;
+  padding: 12px 10px 4px;
+}
+
+.nav-list a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-decoration: none;
+  font-size: 13.5px;
+  color: var(--ink-2);
+  padding: 7px 10px;
+  border-radius: 10px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.nav-list a span.no {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  min-width: 18px;
+}
+
+.nav-list a:hover { background: var(--surface-2); color: var(--ink); }
+.nav-list a.active {
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 600;
+}
+.nav-list a.active span.no { color: var(--accent); }
+
+.side-foot {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--ink-3);
+  line-height: 1.5;
+}
+
+main { min-width: 0; }
+.wrap {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 40px 36px 96px;
+}
+
+.top-bar { display: none; }
+
+/* 版头 */
+.hero {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 36px 40px;
+  box-shadow: var(--shadow-soft);
+  margin-bottom: 44px;
+}
+
+.hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+.chip.acc { background: var(--accent-bg); color: var(--accent); border-color: var(--accent-bd); }
+.chip.claude { background: var(--claude-bg); color: var(--claude); border-color: var(--claude-bd); }
+.chip.gpt { background: var(--gpt-bg); color: var(--gpt); border-color: var(--gpt-bd); }
+.chip.gem { background: var(--gem-bg); color: var(--gem); border-color: var(--gem-bd); }
+.chip.ad { background: var(--ad-bg); color: var(--ad); border-color: var(--ad-bd); }
+.chip.ok { background: var(--ok-bg); color: var(--ok); border-color: var(--ok-bd); }
+.chip.gate { background: var(--gate-bg); color: var(--gate); border-color: var(--gate-bd); }
+.chip.blk { background: var(--blk-bg); color: var(--blk); border-color: var(--blk-bd); }
+.chip.sug { background: var(--sug-bg); color: var(--sug); border-color: var(--sug-bd); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 7px; }
+
+.dial {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 6px;
+  display: inline-block;
+  white-space: nowrap;
+}
+.dial.claude { color: var(--claude); background: var(--claude-bg); border: 1px solid var(--claude-bd); }
+.dial.gpt { color: var(--gpt); background: var(--gpt-bg); border: 1px solid var(--gpt-bd); }
+.dial.gem { color: var(--gem); background: var(--gem-bg); border: 1px solid var(--gem-bd); }
+
+.hero h1 {
+  margin: 0 0 16px;
+  font-size: clamp(28px, 3.6vw, 40px);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+
+.hero-oneliner {
+  font-size: 19px;
+  line-height: 1.65;
+  color: var(--ink);
+  font-weight: 500;
+  background: var(--accent-bg);
+  border-left: 4px solid var(--accent);
+  border-radius: 0 12px 12px 0;
+  padding: 16px 20px;
+  margin: 0 0 24px;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 26px;
+}
+
+.btn-primary {
+  appearance: none;
+  border: 0;
+  background: var(--accent);
+  color: #fff;
+  font-size: 14.5px;
+  font-weight: 700;
+  padding: 11px 20px;
+  border-radius: 12px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+:root[data-theme="dark"] .btn-primary { color: #0b1412; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn-primary { color: #0b1412; }
+}
+
+.btn-ghost {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 18px;
+  border-radius: 12px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.btn-ghost:hover { background: var(--surface-2); }
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.kpi {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+
+.kpi b {
+  display: block;
+  font-size: 24px;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.kpi b small { font-size: 13px; font-weight: 600; color: var(--ink-3); }
+.kpi span { display: block; font-size: 13px; color: var(--ink-2); margin-top: 3px; }
+
+.jump-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.jump {
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.jump:hover { border-color: var(--accent-bd); background: var(--accent-bg); }
+.jump .j-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--accent);
+}
+.jump b { font-size: 14px; line-height: 1.3; }
+
+/* 分部与章节 */
+.part {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 56px 0 28px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--border);
+}
+
+.part-no {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-bg);
+  border: 1px solid var(--accent-bd);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.part h2 { margin: 0; font-size: 22px; letter-spacing: -0.015em; }
+.part p { margin: 0 0 0 auto; font-size: 13.5px; color: var(--ink-3); }
+
+.sec { margin-bottom: 52px; }
+.sec-head { margin-bottom: 20px; }
+.sec-head h3 {
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sec-no {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--ink-2);
+}
+
+/* 网格与单层卡片 */
+.g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.g4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  box-shadow: var(--shadow-soft);
+}
+
+.card h4 { margin: 0 0 8px; font-size: 16.5px; line-height: 1.35; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.card p { margin: 0; font-size: 14.5px; color: var(--ink-2); line-height: 1.65; }
+.card p + p { margin-top: 8px; }
+
+/* 角色卡片 */
+.role-card { border-top: 4px solid var(--border-strong); display: flex; flex-direction: column; gap: 10px; }
+.role-card.you { border-top-color: var(--accent); }
+.role-card.claude { border-top-color: var(--claude); }
+.role-card.helpers { border-top-color: var(--gpt); }
+.role-card.guards { border-top-color: var(--gate); }
+
+.role-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+}
+.role-card.you .role-badge { background: var(--accent-bg); color: var(--accent); }
+.role-card.claude .role-badge { background: var(--claude-bg); color: var(--claude); }
+.role-card.helpers .role-badge { background: var(--gpt-bg); color: var(--gpt); }
+.role-card.guards .role-badge { background: var(--gate-bg); color: var(--gate); }
+
+/* 声明卡片 */
+.sub-label {
+  margin: 24px 0 12px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cmd-card { display: flex; flex-direction: column; gap: 10px; }
+.cmd-card.ok { border-color: var(--ok-bd); }
+.cmd-card.claude { border-color: var(--claude-bd); }
+.cmd-card.neutral { border-color: var(--border-strong); }
+
+.cmd-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cmd-phrase {
+  font-size: 18px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 10px;
+}
+.cmd-card.ok .cmd-phrase { background: var(--ok-bg); color: var(--ok); }
+.cmd-card.claude .cmd-phrase { background: var(--claude-bg); color: var(--claude); }
+.cmd-card.neutral .cmd-phrase { background: var(--surface-2); color: var(--ink); }
+
+.copy-btn {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink-2);
+  border-radius: 9px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.copy-btn svg.ic { width: 14px; height: 14px; }
+.copy-btn:hover { background: var(--surface-2); color: var(--ink); }
+.copy-btn.copied { background: var(--ok-bg); border-color: var(--ok-bd); color: var(--ok); }
+
+/* 流程图 */
+.diagram-box {
+  margin-top: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-soft);
+}
+.diagram-box svg { width: 100%; height: auto; display: block; }
+.diagram-cap { margin-top: 8px; font-size: 12.5px; color: var(--ink-3); text-align: center; }
+
+/* 聊天剧场 */
+.theater {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  box-shadow: var(--shadow-soft);
+}
+
+.theater-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.step-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.step-pill {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s;
+}
+.step-pill:hover { border-color: var(--border-strong); color: var(--ink); }
+.step-pill[aria-selected="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+:root[data-theme="dark"] .step-pill[aria-selected="true"] { color: #0b1412; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .step-pill[aria-selected="true"] { color: #0b1412; }
+}
+
+.step-nav { display: flex; gap: 8px; }
+.step-nav button {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 10px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.step-nav button:hover:not(:disabled) { background: var(--surface-2); }
+.step-nav button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.theater-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.pane-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-3);
+  letter-spacing: 0.03em;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.chat-stage {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 360px;
+}
+
+.bubble { display: flex; gap: 10px; align-items: flex-start; }
+.bubble.user { flex-direction: row-reverse; }
+
+.avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.avatar.you { background: var(--accent); color: #fff; }
+.avatar.cc { background: var(--claude-bg); color: var(--claude); border: 1px solid var(--claude-bd); }
+.avatar.gpt { background: var(--gpt-bg); color: var(--gpt); border: 1px solid var(--gpt-bd); }
+.avatar.gem { background: var(--gem-bg); color: var(--gem); border: 1px solid var(--gem-bd); }
+:root[data-theme="dark"] .avatar.you { color: #0b1412; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .avatar.you { color: #0b1412; }
+}
+
+.msg {
+  max-width: 88%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 11px 14px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.bubble.user .msg { background: var(--accent-bg); border-color: var(--accent-bd); }
+.msg-sender { font-size: 11.5px; font-weight: 700; color: var(--ink-3); margin-bottom: 4px; }
+.msg p { margin: 0; color: var(--ink); }
+.msg p + p { margin-top: 6px; }
+
+.guard-panel { display: flex; flex-direction: column; gap: 9px; }
+.guard-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.guard-info b { display: block; font-size: 13px; line-height: 1.3; }
+.guard-info span { display: block; font-size: 12px; color: var(--ink-3); margin-top: 2px; }
+
+.light-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--ink-3);
+}
+.light-pill.green { background: var(--ok-bg); color: var(--ok); border-color: var(--ok-bd); }
+.light-pill.red { background: var(--blk-bg); color: var(--blk); border-color: var(--blk-bd); }
+.light-pill.blue { background: var(--gem-bg); color: var(--gem); border-color: var(--gem-bd); }
+.light-pill.amber { background: var(--gate-bg); color: var(--gate); border-color: var(--gate-bd); }
+
+.state-strip {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.state-item {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 13px;
+}
+.state-item small { display: block; font-size: 11.5px; color: var(--ink-3); }
+.state-item b { display: block; font-size: 13.5px; margin-top: 2px; }
+
+/* 场景模拟器 */
+.sim-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  box-shadow: var(--shadow-soft);
+}
+.sim-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.sim-tab {
+  appearance: none;
+  text-align: left;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 13px;
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.sim-tab b { display: block; font-size: 14.5px; margin-bottom: 3px; }
+.sim-tab span { display: block; font-size: 12.5px; color: var(--ink-3); }
+.sim-tab:hover { border-color: var(--border-strong); background: var(--surface-2); }
+.sim-tab[aria-pressed="true"] {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.sim-tab[aria-pressed="true"] b { color: var(--accent); }
+
+.sim-summary {
+  background: var(--surface-2);
+  border-left: 4px solid var(--accent);
+  border-radius: 0 12px 12px 0;
+  padding: 12px 16px;
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+.sim-answers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.ans-card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 15px;
+  background: var(--bg);
+}
+.ans-card small { display: block; font-size: 12px; font-weight: 700; color: var(--ink-3); margin-bottom: 6px; }
+.ans-card b { display: block; font-size: 15px; line-height: 1.4; color: var(--ink); margin-bottom: 6px; }
+.ans-card p { margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.55; }
+
+/* 预算进度条 */
+.mz { font-family: var(--sans); color: var(--ink-3); margin-left: 6px; }
+.budget-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+  box-shadow: var(--shadow-soft);
+  margin-bottom: 16px;
+}
+.budget-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.budget-total { font-size: 26px; font-weight: 800; }
+.budget-total small { font-size: 14px; font-weight: 600; color: var(--ink-3); }
+.meter-row {
+  display: grid;
+  grid-template-columns: minmax(190px, 260px) minmax(0, 1fr) 136px;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13.5px;
+}
+.meter-row:last-child { border-bottom: 0; }
+.meter-name { font-family: var(--mono); font-size: 12.5px; color: var(--ink); overflow-wrap: anywhere; }
+.meter-track { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.meter-fill { height: 100%; border-radius: 999px; background: var(--accent); }
+.meter-fill.near { background: var(--gate); }
+.meter-val { text-align: right; font-family: var(--mono); font-size: 12.5px; color: var(--ink-2); white-space: nowrap; }
+
+/* 以前 vs 现在 */
+.ba-list { display: flex; flex-direction: column; gap: 12px; }
+.ba-row {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr) 28px minmax(0, 1.15fr);
+  align-items: center;
+  gap: 12px;
+  box-shadow: var(--shadow-soft);
+}
+.ba-topic { font-size: 15px; font-weight: 700; }
+.ba-old, .ba-new {
+  border-radius: 12px;
+  padding: 10px 13px;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.ba-old { background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--border); }
+.ba-old > strong:first-child { display: block; font-size: 11px; color: var(--ink-3); margin-bottom: 2px; }
+.ba-new { background: var(--ok-bg); color: var(--ink); border: 1px solid var(--ok-bd); }
+.ba-new > strong:first-child { display: block; font-size: 11px; color: var(--ok); margin-bottom: 2px; }
+.ba-arrow { text-align: center; color: var(--accent); font-weight: 700; font-size: 18px; }
+
+/* 升级步骤 */
+.upgrade-card { display: flex; flex-direction: column; gap: 10px; }
+.up-num {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  border: 1px solid var(--accent-bd);
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 14px;
+}
+.cmd-line {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+.cmd-line code { background: transparent; border: 0; padding: 0; font-size: 12px; overflow-wrap: anywhere; }
+
+/* 可折叠工程抽屉 */
+details.tech-drawer {
+  margin-top: 18px;
+  background: var(--surface);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+details.tech-drawer[open] { border-style: solid; border-color: var(--accent-bd); }
+details.tech-drawer > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 13px 18px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--surface-2);
+  user-select: none;
+}
+details.tech-drawer > summary::-webkit-details-marker { display: none; }
+details.tech-drawer > summary:hover { color: var(--ink); background: var(--surface-hover); }
+details.tech-drawer[open] > summary {
+  background: var(--accent-bg);
+  color: var(--accent);
+  border-bottom: 1px solid var(--accent-bd);
+}
+details.tech-drawer > summary::after {
+  content: "▾";
+  font-size: 14px;
+  color: var(--ink-3);
+  transition: transform 0.15s ease, color 0.15s ease;
+  flex: 0 0 auto;
+}
+details.tech-drawer[open] > summary::after { transform: rotate(180deg); color: var(--accent); }
+
+.drawer-body {
+  padding: 18px 22px;
+  font-size: 14px;
+  color: var(--ink-2);
+  line-height: 1.7;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.drawer-body h5 { margin: 4px 0 6px; font-size: 14.5px; color: var(--ink); }
+.drawer-body ul, .drawer-body ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 5px; }
+.drawer-body p { margin: 0; }
+
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }
+table.data-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  background: var(--surface);
+}
+table.data-tbl th, table.data-tbl td {
+  padding: 8px 11px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+table.data-tbl th {
+  background: var(--surface-2);
+  color: var(--ink);
+  font-weight: 700;
+  white-space: nowrap;
+}
+table.data-tbl tr:last-child td { border-bottom: 0; }
+table.data-tbl td code { overflow-wrap: break-word; }
+
+.foot {
+  margin-top: 56px;
+  padding-top: 22px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--ink-3);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* 常查表格 */
+.sec > .tbl-wrap { margin-top: 0; box-shadow: var(--shadow-soft); border-radius: var(--radius); }
+.sec > .tbl-wrap table.data-tbl { font-size: 14px; }
+.sec > .tbl-wrap table.data-tbl th, .sec > .tbl-wrap table.data-tbl td { padding: 11px 15px; line-height: 1.6; }
+.sec > .tbl-wrap table.data-tbl td { color: var(--ink-2); }
+.sec > .tbl-wrap table.data-tbl td:first-child { color: var(--ink); font-weight: 700; }
+.sec > .tbl-wrap.next { margin-top: 14px; }
+.sec > .lead { margin: 0 0 14px; font-size: 15px; color: var(--ink-2); }
+.sec > .legend { margin: 10px 2px 0; font-size: 13px; color: var(--ink-3); }
+h4.sub-label { margin: 30px 0 12px; }
+.sec-head + h4.sub-label { margin-top: 0; }
+.cands { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cands .nx { display: inline-flex; align-items: center; gap: 6px; }
+.cands .gt { font-style: normal; color: var(--ink-3); }
+.dial.first { font-size: 13.5px; font-weight: 700; padding: 4px 10px; border-width: 2px; }
+table.num td:not(:first-child), table.num th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+table.num td:last-child { color: var(--accent) !important; font-weight: 700; }
+.ba-list + h4.sub-label, .g3 + h4.sub-label, .g4 + h4.sub-label { margin-top: 30px; }
+
+/* 响应式 */
+@media (max-width: 1080px) {
+  .layout { grid-template-columns: 1fr; }
+  .side { display: none; }
+  .top-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 18px;
+  }
+  .wrap { padding: 24px 18px 72px; }
+  .jump-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi-grid, .g4, .sim-answers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .theater-grid { grid-template-columns: 1fr; }
+  .ba-row { grid-template-columns: 1fr; gap: 8px; }
+  .ba-arrow { transform: rotate(90deg); }
+}
+
+@media (max-width: 720px) {
+  .hero { padding: 24px 20px; }
+  .g2, .g3, .sim-tabs, .state-strip { grid-template-columns: 1fr; }
+  .meter-row { grid-template-columns: 1fr; gap: 6px; }
+  .meter-val { text-align: left; }
+  .part { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .part p { margin: 0; }
+}
+@media print {
+  .side, .top-bar { display: none; }
+  .layout { grid-template-columns: 1fr; }
+  details.tech-drawer { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<svg style="display:none" aria-hidden="true">
+  <defs>
+    <symbol id="ic-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></symbol>
+    <symbol id="ic-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9.5 16h5"/></symbol>
+    <symbol id="ic-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8.2-7 10-4-1.8-7-5-7-10V6l7-3z"/><path d="M9.5 12l1.8 1.8L15 10"/></symbol>
+    <symbol id="ic-play" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></symbol>
+    <symbol id="ic-sliders" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+    <symbol id="ic-alert" viewBox="0 0 24 24"><path d="M12 3L2.8 19.5a1 1 0 0 0 .87 1.5h16.66a1 1 0 0 0 .87-1.5L12 3z"/><path d="M12 9.5v4.5m0 3.2h.01"/></symbol>
+    <symbol id="ic-diff" viewBox="0 0 24 24"><path d="M8 7h8M12 3v8M8 17h8"/></symbol>
+    <symbol id="ic-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="ic-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4l1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4m11.4-11.4l1.4-1.4"/></symbol>
+    <symbol id="ic-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+    <symbol id="ic-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="ic-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 22zM20 5.5A2.5 2.5 0 0 0 17.5 3H12v17h5.5a2.5 2.5 0 0 1 2.5 2z"/></symbol>
+    <symbol id="ic-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 6V3m6 3V3M9 21v-3m6 3v-3M6 9H3m3 6H3m18-6h-3m3 6h-3"/></symbol>
+  </defs>
+</svg>
+
+<header class="top-bar" aria-label="快捷工具栏">
+  <a class="brand" href="#top"><span class="brand-mark">fa</span>fable-advisor <span class="ver-pill">v7.4.1</span></a>
+    <div class="theme-seg" role="group" aria-label="主题切换">
+      <button type="button" data-theme-set="auto" aria-pressed="true"><svg class="ic"><use href="#ic-auto"/></svg>跟随</button>
+      <button type="button" data-theme-set="light" aria-pressed="false"><svg class="ic"><use href="#ic-sun"/></svg>浅色</button>
+      <button type="button" data-theme-set="dark" aria-pressed="false"><svg class="ic"><use href="#ic-moon"/></svg>深色</button>
+    </div>
+</header>
+
+<div class="layout">
+  <aside class="side" aria-label="章节导航">
+    <div class="brand-row">
+      <a class="brand" href="#top"><span class="brand-mark">fa</span>fable-advisor</a>
+      <span class="ver-pill">v7.4.1</span>
+    </div>
+
+    <div class="theme-seg" role="group" aria-label="主题切换">
+      <button type="button" data-theme-set="auto" aria-pressed="true"><svg class="ic"><use href="#ic-auto"/></svg>跟随</button>
+      <button type="button" data-theme-set="light" aria-pressed="false"><svg class="ic"><use href="#ic-sun"/></svg>浅色</button>
+      <button type="button" data-theme-set="dark" aria-pressed="false"><svg class="ic"><use href="#ic-moon"/></svg>深色</button>
+    </div>
+
+    <nav class="nav-list" aria-label="页面目录">
+      <div class="nav-grp">第一部分 · 快速上手 7.4.1</div>
+      <a href="#s-roles"><span class="no">01</span>谁在干活，判断卡写了什么</a>
+      <a href="#s-theater"><span class="no">02</span>真实聊天剧场</a>
+      <a href="#s-sim"><span class="no">03</span>换场景试一试</a>
+      <a href="#s-trouble"><span class="no">04</span>看到提醒或报错怎么办</a>
+      <a href="#s-models"><span class="no">05</span>模型怎么选、怎么换</a>
+      <a href="#s-budget"><span class="no">06</span>文字体积与定期复盘</a>
+      <div class="nav-grp">第二部分 · 相对 7.4.0 升级变化</div>
+      <a href="#c-feel"><span class="no">07</span>用起来有什么不同</a>
+      <a href="#c-detail"><span class="no">08</span>为什么改、改了什么</a>
+      <a href="#c-upgrade"><span class="no">09</span>升级安装与核验</a>
+    </nav>
+
+    <div class="side-foot">v7.4.1 · 基线 <code>3bd992b</code>（7.4.0）</div>
+  </aside>
+
+  <main id="top">
+    <div class="wrap">
+      <header class="hero">
+        <div class="hero-eyebrow">
+          <span class="chip">发布准备日 2026-12-21</span>
+          <span class="chip">上一版 7.4.0</span>
+          <span class="chip claude">Claude Code 主宿主</span>
+        </div>
+        <h1>fable-advisor 7.4.1</h1>
+        <p class="hero-oneliner">Claude 和 GPT 负责编排和干活，成品默认交给没参与的 Gemini 审。Claude 型号改写成 haiku、sonnet、opus、fable 四个别名，型号升级时不用再改插件。随包文字去掉重复，少了 8%。</p>
+        <div class="kpi-grid" aria-label="核心数字">
+          <div class="kpi"><b class="tnum">3<small> 家</small></b><span>Claude 编排和干活，GPT 干活，Gemini 评审</span></div>
+          <div class="kpi"><b class="tnum">6<small> 个</small></b><span>内置帮手：3 种角色，各 2 档</span></div>
+          <div class="kpi"><b class="tnum">2<small> 种</small></b><span>提醒，同一件事只提一次</span></div>
+          <div class="kpi"><b class="tnum">0<small> 个</small></b><span>会拦住主代理的钩子</span></div>
+        </div>
+        <div class="jump-grid" aria-label="快速导航">
+          <a class="jump" href="#t-card"><span class="j-ico"><svg class="ic"><use href="#ic-user"/></svg></span><b>判断卡写了什么</b></a>
+          <a class="jump" href="#t-route"><span class="j-ico"><svg class="ic"><use href="#ic-sliders"/></svg></span><b>路由表</b></a>
+          <a class="jump" href="#t-review"><span class="j-ico"><svg class="ic"><use href="#ic-shield"/></svg></span><b>谁写的，谁来审</b></a>
+          <a class="jump" href="#t-trouble"><span class="j-ico"><svg class="ic"><use href="#ic-alert"/></svg></span><b>提醒和报错</b></a>
+          <a class="jump" href="#c-feel"><span class="j-ico"><svg class="ic"><use href="#ic-diff"/></svg></span><b>这一版变了什么</b></a>
+        </div>
+      </header>
+
+      <div class="part">
+        <span class="part-no">第一部分</span>
+        <h2>快速上手 7.4.1</h2>
+      </div>
+
+      <section class="sec" id="s-roles">
+        <div class="sec-head"><h3><span class="no">01</span>谁在干活，判断卡写了什么</h3></div>
+        <div class="g4">
+          <div class="card role-card you">
+            <span class="role-badge"><svg class="ic"><use href="#ic-user"/></svg></span>
+            <h4>你（拍板人）</h4>
+            <p>提需求、看分工方案、在选择题里选一个选项。要放宽验收标准、评审两轮还有必须修的问题时，由你拿主意。</p>
+          </div>
+          <div class="card role-card claude">
+            <span class="role-badge"><svg class="ic"><use href="#ic-bot"/></svg></span>
+            <h4>主代理（对话管家）</h4>
+            <p>就是陪你聊天的 Claude Code 主会话，任一模型都能担任。它听懂需求，按每个小任务决定自己做还是派帮手，读帮手交回的改动并验收。</p>
+          </div>
+          <div class="card role-card helpers">
+            <span class="role-badge"><svg class="ic"><use href="#ic-cpu"/></svg></span>
+            <h4>三类帮手</h4>
+            <p><strong>调研</strong>只查资料不改文件；<strong>干活</strong>在划定文件里改代码并跑检查；<strong>质检</strong>只读不改，给方案和成品提意见，默认由 Gemini 担任。</p>
+          </div>
+          <div class="card role-card guards">
+            <span class="role-badge"><svg class="ic"><use href="#ic-shield"/></svg></span>
+            <h4>4 个后台钩子</h4>
+            <p>开场送一张判断卡；帮手开工时送一段规则；主代理自己改正式文件后提醒一次；收尾时有没做完的外援任务提醒一次。它们都不拦任何动作。</p>
+          </div>
+        </div>
+        <h4 class="sub-label">你可以说的四种话</h4>
+        <div class="g2">
+          <div class="card cmd-card neutral">
+            <div class="cmd-top">
+              <span class="cmd-phrase">什么都不用加</span>
+              <span class="chip acc">默认</span>
+            </div>
+            <h4>按每个小任务自动判断</h4>
+            <p>小修改、修审查意见和页面联动主代理自己干；接口已定的独立后端模块交 GPT 帮手；大范围查资料交调研帮手。</p>
+          </div>
+          <div class="card cmd-card ok">
+            <div class="cmd-top">
+              <span class="cmd-phrase">全程编排</span>
+              <button type="button" class="copy-btn" data-copy="全程编排"><svg class="ic"><use href="#ic-copy"/></svg><span>复制</span></button>
+            </div>
+            <h4>所有正式文件都派人改</h4>
+            <p>不管改动多小，主代理只拆任务、派发和验收，正式文件一律交干活帮手改。</p>
+          </div>
+          <div class="card cmd-card claude">
+            <div class="cmd-top">
+              <span class="cmd-phrase">这次自己做</span>
+              <button type="button" class="copy-btn" data-copy="这次自己做"><svg class="ic"><use href="#ic-copy"/></svg><span>复制</span></button>
+            </div>
+            <h4>主代理直接动手改</h4>
+            <p>压过“独立模块派帮手”这类默认，由主代理直接改文件；需要时它仍然可以派任何帮手。</p>
+          </div>
+          <div class="card cmd-card neutral">
+            <div class="cmd-top">
+              <span class="cmd-phrase">写明一句分工</span>
+              <button type="button" class="copy-btn" data-copy="独立后端模块交 GPT"><svg class="ic"><use href="#ic-copy"/></svg><span>复制</span></button>
+            </div>
+            <h4>照你的原话分工</h4>
+            <p>在本会话或仓库说明文件里写一句分工，例如“独立后端模块交 GPT”，主代理照原话执行，它压过冲突的默认。</p>
+          </div>
+        </div>
+        <div class="diagram-box" aria-label="插件核心协作闭环简图">
+          <svg viewBox="0 0 880 120" role="img" aria-label="提需求、拍板或写一句判断、分头干活、交回三项结果、收尾">
+            <defs>
+              <marker id="arr-flow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 1 1 L 9 5 L 1 9 z" fill="var(--wire)"/>
+              </marker>
+            </defs>
+            <rect x="10" y="22" width="146" height="72" rx="14" fill="var(--surface-2)" stroke="var(--border-strong)" stroke-width="1.5"/>
+            <text x="83" y="52" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">1. 你提需求</text>
+            <text x="83" y="74" text-anchor="middle" font-size="12" fill="var(--ink-2)">先查码，不乱动</text>
+
+            <line x1="156" y1="58" x2="188" y2="58" stroke="var(--wire)" stroke-width="2" marker-end="url(#arr-flow)"/>
+
+            <rect x="190" y="22" width="150" height="72" rx="14" fill="var(--accent-bg)" stroke="var(--accent-bd)" stroke-width="1.5"/>
+            <text x="265" y="52" text-anchor="middle" font-size="14" font-weight="700" fill="var(--accent)">2. 拍板或说一句</text>
+            <text x="265" y="74" text-anchor="middle" font-size="12" fill="var(--ink-2)">大活选择题 · 小活一句话</text>
+
+            <line x1="340" y1="58" x2="372" y2="58" stroke="var(--wire)" stroke-width="2" marker-end="url(#arr-flow)"/>
+
+            <rect x="374" y="22" width="148" height="72" rx="14" fill="var(--claude-bg)" stroke="var(--claude-bd)" stroke-width="1.5"/>
+            <text x="448" y="52" text-anchor="middle" font-size="14" font-weight="700" fill="var(--claude)">3. 分头干活</text>
+            <text x="448" y="74" text-anchor="middle" font-size="12" fill="var(--ink-2)">小改主控 · 后端外援</text>
+
+            <line x1="522" y1="58" x2="554" y2="58" stroke="var(--wire)" stroke-width="2" marker-end="url(#arr-flow)"/>
+
+            <rect x="556" y="22" width="148" height="72" rx="14" fill="var(--gpt-bg)" stroke="var(--gpt-bd)" stroke-width="1.5"/>
+            <text x="630" y="52" text-anchor="middle" font-size="14" font-weight="700" fill="var(--gpt)">4. 交回三项</text>
+            <text x="630" y="74" text-anchor="middle" font-size="12" fill="var(--ink-2)">跑完 · 检查 · 结论</text>
+
+            <line x1="704" y1="58" x2="736" y2="58" stroke="var(--wire)" stroke-width="2" marker-end="url(#arr-flow)"/>
+
+            <rect x="738" y="22" width="132" height="72" rx="14" fill="var(--ok-bg)" stroke="var(--ok-bd)" stroke-width="1.5"/>
+            <text x="804" y="52" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ok)">5. 验收收尾</text>
+            <text x="804" y="74" text-anchor="middle" font-size="12" fill="var(--ink-2)">遗留任务提醒一次</text>
+          </svg>
+        </div>
+        <h4 class="sub-label" id="t-card">判断卡写了什么</h4>
+        <p class="lead">判断卡是每次开新会话时插件递给主代理的一页规则，它靠这一页决定每件事谁来做。</p>
+        <div class="tbl-wrap"><table class="data-tbl "><colgroup><col style="width:13%"><col style="width:47%"><col style="width:40%"></colgroup>
+          <thead><tr><th>这一块</th><th>规定什么</th><th>对你意味着什么</th></tr></thead>
+          <tbody>
+            <tr><td>谁来做</td><td>先把活拆成小单元，每个单元单独判断：主代理自己做，还是派帮手。</td><td>同一次对话里，有的活它自己干，有的派出去，都正常。</td></tr>
+            <tr><td>三条默认派法</td><td>① 接口已定、和界面无关的独立模块派 GPT。② 范围宽、只要结论的查资料派调研帮手。③ 两个以上互不相干的部分同时派。</td><td>几十行小改、修审查意见、和页面绑在一起的界面，留给主代理。</td></tr>
+            <tr><td>判断行</td><td>每个单元开始时写一句 <code>Unit: 名称 who=谁 basis=依据</code>，派出去时再写档位、型号和强度。</td><td>你从这一句看出谁在干、为什么。觉得派错了，直接说。</td></tr>
+            <tr><td>提醒</td><td>主代理自己改正式文件，或收尾时还有没做完的外援任务，各提醒一次。</td><td>你不用处理。主代理改派，或说一句原因后继续。</td></tr>
+            <tr><td>方案拍板</td><td>新功能、跨模块改动、要派 GPT 的活，先给你看分工表。</td><td>你在选择题里选一项，它才动手。你打字说“撤销”，它先停手。</td></tr>
+            <tr><td>声明</td><td>只有你的话、派发方的契约和仓库说明文件能改变默认派法。</td><td>上面后三种说法就是声明。任务单和其他技能不算。</td></tr>
+            <tr><td>五类大决定</td><td>架构与迁移、推翻原方案、改公共接口、放宽验收标准、同一问题失败两次。</td><td>前三类先出方案给你选；放宽标准由你定；失败两次时，请一位没参与的帮手复查诊断。</td></tr>
+            <tr><td>评审</td><td>主代理自己读帮手的改动。你点名，或检查排除不了一个代价高的错误时，再请一位没参与的读者。</td><td>想要第二双眼睛，说一声就行。你点名的那一家用不了时，它停下来告诉你，不会自行换人。</td></tr>
+          </tbody>
+        </table></div>
+        <details class="tech-drawer">
+          <summary>说了“全程编排”之后，哪些文件仍由主代理直接写</summary>
+          <div class="drawer-body">
+            <ul><li><strong>正式文件</strong>（会发布、被测试覆盖、或向用户说明行为的内容）：不管多小都派帮手改。分不清时按正式文件处理。</li><li><strong>协调文件</strong>（任务单、工单、决策记录、工作流状态、版本号）：主代理直接写。</li><li>仓库的 <code>AGENTS.md</code> 可以点名某一类文字交给和当前会话同型号的帮手写，派法见 <code>lanes-claude-code.md</code>。</li></ul>
+          </div>
+        </details>
+      </section>
+
+      <section class="sec" id="s-theater">
+        <div class="sec-head"><h3><span class="no">02</span>真实聊天剧场</h3></div>
+        <div class="theater" id="theater">
+          <div class="theater-bar">
+            <div class="step-pills" role="tablist" aria-label="剧场步骤">
+              <button type="button" class="step-pill" role="tab" data-step="0" aria-selected="true">1 提需求</button>
+              <button type="button" class="step-pill" role="tab" data-step="1" aria-selected="false">2 出方案</button>
+              <button type="button" class="step-pill" role="tab" data-step="2" aria-selected="false">3 选中开工</button>
+              <button type="button" class="step-pill" role="tab" data-step="3" aria-selected="false">4 交回三项</button>
+              <button type="button" class="step-pill" role="tab" data-step="4" aria-selected="false">5 点名评审</button>
+              <button type="button" class="step-pill" role="tab" data-step="5" aria-selected="false">6 收尾</button>
+            </div>
+            <div class="step-nav">
+              <button type="button" id="th-prev" disabled>上一步</button>
+              <button type="button" id="th-next">下一步</button>
+            </div>
+          </div>
+
+          <div class="theater-grid">
+            <div>
+              <div class="pane-title"><span>聊天框</span><span id="th-step-label" class="tnum">第 1 / 6 步</span></div>
+              <div class="chat-stage" id="th-chat"></div>
+            </div>
+            <div>
+              <div class="pane-title"><span>插件此刻在做什么</span><span id="th-guard-note">开场已送判断卡</span></div>
+              <div class="guard-panel" id="th-guards"></div>
+            </div>
+          </div>
+
+          <div class="state-strip" id="th-strip"></div>
+        </div>
+        <h4 class="sub-label">什么活要先给你看方案</h4>
+        <div class="tbl-wrap"><table class="data-tbl "><colgroup><col style="width:13%"><col style="width:41%"><col style="width:46%"></colgroup>
+          <thead><tr><th>分类</th><th>什么算</th><th>你会看到</th></tr></thead>
+          <tbody>
+            <tr><td>小改</td><td>一个模块里几十行，结果只有一种，不碰五类大决定</td><td>一句判断行，然后直接动手</td></tr>
+            <tr><td>方案</td><td>新功能、跨两个以上模块，或要派 GPT</td><td>分工表和一道选择题，选完才动手</td></tr>
+            <tr><td>决策方案</td><td>架构、数据迁移、改公共接口、推翻原方案</td><td>同上。值得做或你点名时，先让 Gemini 独立写一份对照方案，合并后说明哪些一致、采纳了什么、排除了什么、还有什么要你定</td></tr>
+          </tbody>
+        </table></div>
+        <p class="legend">执行中范围变大、分工要改时，会重新请你选一次。</p>
+      </section>
+
+      <section class="sec" id="s-sim">
+        <div class="sec-head"><h3><span class="no">03</span>换场景试一试</h3></div>
+        <div class="sim-box">
+          <div class="sim-tabs" role="group" aria-label="日常场景选择">
+            <button type="button" class="sim-tab" data-sim="tiny" aria-pressed="true"><b>几十行小改</b><span>修个小 bug 或调一处现有逻辑</span></button>
+            <button type="button" class="sim-tab" data-sim="feature" aria-pressed="false"><b>新功能 / 独立后端</b><span>接口已定，和页面分开的模块</span></button>
+            <button type="button" class="sim-tab" data-sim="arch" aria-pressed="false"><b>架构大改 / 数据迁移</b><span>改公共接口或推翻原方案</span></button>
+            <button type="button" class="sim-tab" data-sim="parallel" aria-pressed="false"><b>多任务并行</b><span>两个以上互不干扰的部分</span></button>
+            <button type="button" class="sim-tab" data-sim="nongit" aria-pressed="false"><b>非 Git 目录 / 脏目录</b><span>没建仓库，或有未提交改动</span></button>
+            <button type="button" class="sim-tab" data-sim="notes" aria-pressed="false"><b>只改笔记和协调件</b><span>写决策记录、任务单或说明文件</span></button>
+          </div>
+          <div class="sim-summary" id="sim-summary"></div>
+          <div class="sim-answers" id="sim-answers"></div>
+        </div>
+        <h4 class="sub-label">几件事同时做，怎么不互相踩</h4>
+        <div class="tbl-wrap"><table class="data-tbl "><colgroup><col style="width:42%"><col style="width:58%"></colgroup>
+          <thead><tr><th>情况</th><th>怎么做</th></tr></thead>
+          <tbody>
+            <tr><td>改的文件不相交，也不抢构建和 Git</td><td>在同一个目录里同时跑</td></tr>
+            <tr><td>改的文件相交，或会抢构建、互相覆盖检查产物</td><td>各用一个独立工作树，名字固定为 <code>wt-1</code>、<code>wt-2</code>……，用完清干净再复用，任务结束时删掉</td></tr>
+            <tr><td>只有一个帮手在改</td><td>就在当前目录跑，目录里有别的未提交改动也可以；它要改的文件本身有未提交改动时，先提交或换工作树</td></tr>
+            <tr><td>外援正在评审或出方案</td><td>它跑完之前，同一个目录里不派人改文件</td></tr>
+            <tr><td>全量测试、构建、浏览器检查</td><td>等相关改动都收回来以后跑一次</td></tr>
+          </tbody>
+        </table></div>
+        <details class="tech-drawer">
+          <summary>改哪些文件不会触发提醒</summary>
+          <div class="drawer-body">
+            <ul><li>启动目录下的 <code>.scratch/</code>、<code>.memory/</code>、<code>.fable-advisor/</code>、<code>.trellis/</code>、<code>.agent-discuss/</code>、<code>docs/adr/</code>、<code>docs/agents/</code>。</li><li>启动目录根部的 <code>CONTEXT.md</code>、<code>AGENTS.md</code>、<code>CLAUDE.md</code>。子目录里的同名文件照常提醒。</li><li>Claude Code 自己的计划文件和记忆文件、临时目录，以及启动目录和当前目录之外的文件。</li><li>帮手写的文件、用 SDK 启动的会话，以及判断行已经写明交给帮手的单元。</li></ul>
+          </div>
+        </details>
+      </section>
+
+      <section class="sec" id="s-trouble">
+        <div class="sec-head"><h3><span class="no">04</span>看到提醒或报错怎么办</h3></div>
+        <h4 class="sub-label" id="t-trouble">提醒和报错</h4>
+        <div class="tbl-wrap"><table class="data-tbl "><colgroup><col style="width:23%"><col style="width:39%"><col style="width:38%"></colgroup>
+          <thead><tr><th>你看到</th><th>原因</th><th>怎么办</th></tr></thead>
+          <tbody>
+            <tr><td>改完文件后多了一句英文提醒</td><td>主代理自己改了正式文件，判断行写着“自己做”，或者还没写判断行。文件已经写进去了</td><td>你不用管。主代理改派，或说一句原因后继续。同一行判断只提醒一次</td></tr>
+            <tr><td>想收尾时又多跑了一轮</td><td>有一份外援任务单没有完成，也没有外援在跑</td><td>本会话排的，主代理补跑或删掉并告诉你；别的会话排的，只告诉你，不动它</td></tr>
+            <tr><td>派发报“冷却中”</td><td>外援刚失败过，这条车道停 5 分钟，防止连续失败触发账号风控</td><td>等到提示的时间，或查清原因后加 <code>--force</code></td></tr>
+            <tr><td>派发报“读不懂”（<code>spec_invalid</code>）</td><td>参数或键名写错、缺任务目标、文件读不了，或把改代码的活交给了只读的 Gemini</td><td>报错写明了改法，改好再派。写法上的小出入照意思执行，不会报错</td></tr>
+            <tr><td>派发报“不能在车道里再派发”</td><td>Gemini 外援的进程里又启动了派发入口</td><td>回到主会话派发。这一条没有越过的开关</td></tr>
+            <tr><td>主代理派完就安静了</td><td>外援在后台跑，跑完会叫醒它</td><td>等着就行。要中止，温和结束运行器进程；强杀会让外援脱管继续改文件</td></tr>
+          </tbody>
+        </table></div>
+        <h4 class="sub-label">Gemini 审不了的时候</h4>
+        <div class="tbl-wrap"><table class="data-tbl "><colgroup><col style="width:31%"><col style="width:30%"><col style="width:39%"></colgroup>
+          <thead><tr><th>回执类别</th><th>意思</th><th>接下来</th></tr></thead>
+          <tbody>
+            <tr><td><code>account_blocked</code>、<code>not_logged_in</code></td><td>账号受限，或没有登录</td><td>主代理停下来告诉你，不重试也不换人。登录由你来做</td></tr>
+            <tr><td><code>agy_unavailable</code></td><td>这台机器没装 <code>agy</code>，或启动不了</td><td>换人审：GPT 写的交 <code>opus</code>，其他交 GPT</td></tr>
+            <tr><td><code>agy_failed</code>、<code>idle_timeout</code>、<code>empty_report</code></td><td>跑到一半失败、太久没动静，或没给出结论</td><td>主代理看回执里的下一步；重派前有 5 分钟冷却</td></tr>
+            <tr><td><code>unexpected_diff</code></td><td>Gemini 动了文件。评审本来应当只读</td><td>主代理用 <code>git status</code> 和 <code>git diff</code> 核对，并告诉你</td></tr>
+          </tbody>
+        </table></div>
+        <h4 class="sub-label">外援交回的三行</h4>
+        <div class="tbl-wrap"><table class="data-tbl "><colgroup><col style="width:20%"><col style="width:42%"><col style="width:38%"></colgroup>
+          <thead><tr><th>这一行</th><th>说的是</th><th>别当成</th></tr></thead>
+          <tbody>
+            <tr><td><code>run:</code></td><td>跑完没有，失败时带原因</td><td>跑完了不等于检查通过</td></tr>
+            <tr><td><code>verification:</code></td><td>检查命令通过几条、失败几条；没有检查时写明没有</td><td>评审不跑检查命令</td></tr>
+            <tr><td><code>verdict:</code></td><td>评审或出方案的结论，取报告第一行</td><td>结论通过也不等于检查通过，主代理仍要自己核对</td></tr>
+          </tbody>
+        </table></div>
+        <h4 class="sub-label">审出来的问题分三级</h4>
+        <div class="tbl-wrap"><table class="data-tbl "><colgroup><col style="width:10%"><col style="width:50%"><col style="width:40%"></colgroup>
+          <thead><tr><th>级别</th><th>什么算</th><th>怎么处理</th></tr></thead>
+          <tbody>
+            <tr><td>阻断</td><td>平常使用就会碰到，后果是违反验收标准、丢数据、算错、崩溃这一类。越权、泄密、不可恢复的数据损坏、计费错误、没批准的不可撤回写入，再罕见也算</td><td>必须修。评审最多两轮，还有阻断就停下来由你选：带着问题接受、继续改，或换方案</td></tr>
+            <tr><td>建议</td><td>平常会碰到，但后果没那么重</td><td>记下来，不返工</td></tr>
+            <tr><td>罕见</td><td>要少见的配置、极端时序或不支持的平台才会碰到</td><td>列出来，不修</td></tr>
+          </tbody>
+        </table></div>
+        <p class="legend">级别由主代理定，评审者写的标签只作参考。同一处连续两轮都有阻断时，不再打补丁：删掉、简化，或问你。</p>
+        <details class="tech-drawer">
+          <summary>已知限制</summary>
+          <div class="drawer-body">
+            <ul><li>经命令行改正式文件不触发提醒，插件只看编辑类工具。</li><li>Gemini 经命令改动的文件，只在回执里留下命令原文。回执列出了命令时，主代理要核对工作区。</li><li>外援能读到本机的机密环境变量，任务单里不要让它读取或打印环境变量。</li><li>GPT 干活的回执只看划定的文件，范围外的写入看不到，验收时直接读差异。</li><li>审查不指定文件时，附上的是整个工作区的差异，目录里别的改动会混进来。</li><li>派发时手写的型号和强度没有人核对对不对。</li><li>回执里的型号是提交的值。Claude 帮手实际跑了什么型号，看子会话记录里的 <code>message.model</code>。</li><li>GPT 外援的进程里再派发，插件不会拦，任务单里要写明不许再派发。</li><li>绕过派发入口直接跑 GPT 运行器时，不检查也不记录冷却。</li></ul>
+          </div>
+        </details>
+      </section>
+
+      <section class="sec" id="s-models">
+        <div class="sec-head"><h3><span class="no">05</span>模型怎么选、怎么换</h3></div>
+        <h4 class="sub-label" id="t-route">路由表</h4>
+        <div class="tbl-wrap"><table class="data-tbl route"><colgroup><col style="width:14%"><col style="width:43%"><col style="width:43%"></colgroup>
+          <thead><tr><th>角色</th><th>主力档 <code>mainstay</code>（平时用）</th><th>攻坚档 <code>crux</code>（难点或升级）</th></tr></thead>
+          <tbody>
+            <tr><td>调研<br><code>explorer</code></td><td><div class="cands"><span class="nx"><span class="dial claude first">haiku[high*, xhigh]</span></span></div></td><td><div class="cands"><span class="nx"><span class="dial claude first">sonnet[high*, xhigh]</span></span><span class="nx"><i class="gt">›</i><span class="dial claude">opus[high*, xhigh]</span></span></div></td></tr>
+            <tr><td>干活<br><code>worker</code></td><td><div class="cands"><span class="nx"><span class="dial claude first">sonnet[high*, xhigh]</span></span><span class="nx"><i class="gt">›</i><span class="dial gpt">gpt-6.3-astra[medium]</span></span></div></td><td><div class="cands"><span class="nx"><span class="dial claude first">opus[medium*, high, xhigh]</span></span><span class="nx"><i class="gt">›</i><span class="dial gpt">gpt-6.3-astra[high*, xhigh]</span></span></div></td></tr>
+            <tr><td>质检<br><code>advisor</code></td><td><div class="cands"><span class="nx"><span class="dial gem first">gemini-4-neon[high]</span></span><span class="nx"><i class="gt">›</i><span class="dial gpt">gpt-6.3-astra[medium]</span></span><span class="nx"><i class="gt">›</i><span class="dial claude">opus[high]</span></span><span class="nx"><i class="gt">›</i><span class="dial claude">fable[medium]</span></span></div></td><td><div class="cands"><span class="nx"><span class="dial gem first">gemini-4-neon[xhigh]</span></span><span class="nx"><i class="gt">›</i><span class="dial gpt">gpt-6.3-astra[high*, xhigh]</span></span><span class="nx"><i class="gt">›</i><span class="dial claude">opus[xhigh]</span></span><span class="nx"><i class="gt">›</i><span class="dial claude">fable[high*, xhigh]</span></span></div></td></tr>
+          </tbody>
+        </table></div>
+        <p class="legend">左边优先，粗框是默认。<code>*</code> 是默认强度。干活时，前端用 Claude，独立后端用 GPT。攻坚档也失败时，交给你决定。</p>
+        <h4 class="sub-label" id="t-review">谁写的，谁来审</h4>
+        <div class="tbl-wrap"><table class="data-tbl "><colgroup><col style="width:22%"><col style="width:21%"><col style="width:23%"><col style="width:34%"></colgroup>
+          <thead><tr><th>谁写的</th><th>默认谁审</th><th>Gemini 用不了时</th><th>高风险改动</th></tr></thead>
+          <tbody>
+            <tr><td>主代理自己写</td><td><span class="dial gem">gemini-4-neon[high]</span></td><td><span class="dial gpt">gpt-6.3-astra[medium]</span></td><td><div class="cands"><span class="nx"><span class="dial gem">gemini-4-neon[xhigh]</span></span><span class="nx"><i class="gt">›</i><span class="dial gpt">gpt-6.3-astra[high]</span></span></div></td></tr>
+            <tr><td>Claude 帮手写</td><td><span class="dial gem">gemini-4-neon[high]</span></td><td><span class="dial gpt">gpt-6.3-astra[medium]</span></td><td><div class="cands"><span class="nx"><span class="dial gem">gemini-4-neon[xhigh]</span></span><span class="nx"><i class="gt">›</i><span class="dial gpt">gpt-6.3-astra[high]</span></span></div></td></tr>
+            <tr><td>GPT 帮手写</td><td><span class="dial gem">gemini-4-neon[high]</span></td><td><span class="dial claude">opus[high]</span></td><td><div class="cands"><span class="nx"><span class="dial gem">gemini-4-neon[xhigh]</span></span><span class="nx"><i class="gt">›</i><span class="dial claude">opus[xhigh]</span></span></div></td></tr>
+            <tr><td>合并过 Gemini 草稿的方案</td><td><span class="dial gpt">gpt-6.3-astra[medium]</span></td><td>不受影响</td><td>档案没有单列</td></tr>
+          </tbody>
+        </table></div>
+        <p class="legend">一次验收只请一位读者。日常改动由主代理自己读，不请读者。</p>
+        <h4 class="sub-label" id="t-risk">什么算高风险</h4>
+        <p class="lead">主代理问自己一句：这次改动如果写错，会不会让人多付或少付钱、让不该进的人进来、把消息发给不该收的人，或弄坏没法从别处还原的数据？有一条“会”，就算高风险，评审强度从 <code>high</code> 提到 <code>xhigh</code>。</p>
+        <div class="tbl-wrap"><table class="data-tbl "><colgroup><col style="width:42%"><col style="width:14%"><col style="width:44%"></colgroup>
+          <thead><tr><th>改动</th><th>高风险吗</th><th>为什么</th></tr></thead>
+          <tbody>
+            <tr><td>改优惠券叠加后的应付金额</td><td>是</td><td>算错会多收或少收钱</td></tr>
+            <tr><td>改日期函数，而结算用它算账期</td><td>是</td><td>文件不在支付目录，后果仍然是钱</td></tr>
+            <tr><td>给接口加“只有管理员能调用”</td><td>是</td><td>写漏了，普通用户也能调用</td></tr>
+            <tr><td>改登录过期时间或重置密码流程</td><td>是</td><td>可能让别人进到用户的账号</td></tr>
+            <tr><td>改群发短信的收件人筛选条件</td><td>是</td><td>发错了收不回来</td></tr>
+            <tr><td>把旧订单表搬到新表，或改清理过期数据的条件</td><td>是</td><td>搬错或删多了，很难还原</td></tr>
+            <tr><td>改支付页的按钮文案</td><td>不是</td><td>只改文案，不影响收多少钱</td></tr>
+            <tr><td>调列表页的排序和分页</td><td>不是</td><td>错了看得见，改回来就行</td></tr>
+            <tr><td>改缓存的存放时间</td><td>不是</td><td>缓存能重新生成；缓存的是权限结果时就算高风险</td></tr>
+          </tbody>
+        </table></div>
+        <h4 class="sub-label" id="t-name">点名谁来审</h4>
+        <div class="tbl-wrap"><table class="data-tbl "><colgroup><col style="width:30%"><col style="width:35%"><col style="width:35%"></colgroup>
+          <thead><tr><th>你说</th><th>谁来审</th><th>高风险改动</th></tr></thead>
+          <tbody>
+            <tr><td>“让 Gemini 审”</td><td><span class="dial gem">gemini-4-neon[high]</span></td><td><span class="dial gem">gemini-4-neon[xhigh]</span></td></tr>
+            <tr><td>“让 GPT 审”</td><td><span class="dial gpt">gpt-6.3-astra[medium]</span></td><td><span class="dial gpt">gpt-6.3-astra[high]</span></td></tr>
+            <tr><td>“让 opus 审”</td><td><span class="dial claude">opus[high]</span></td><td><span class="dial claude">opus[xhigh]</span></td></tr>
+            <tr><td>“让 fable 审”</td><td><span class="dial claude">fable[medium]</span></td><td><span class="dial claude">fable[high]</span></td></tr>
+          </tbody>
+        </table></div>
+        <div class="tbl-wrap next"><table class="data-tbl "><colgroup><col style="width:30%"><col style="width:70%"></colgroup>
+          <thead><tr><th>想管多久</th><th>写在哪里</th></tr></thead>
+          <tbody>
+            <tr><td>这一次或这个会话</td><td>在对话里说</td></tr>
+            <tr><td>一个项目</td><td>那个项目的 <code>AGENTS.md</code> 或 <code>CLAUDE.md</code>，写一句“评审交给 GPT”</td></tr>
+            <tr><td>所有项目</td><td>改路由档案的先后顺序，再发一版</td></tr>
+          </tbody>
+        </table></div>
+        <p class="legend">你点名的那家用不了时，主代理停下来告诉你，不会自行换人。<code>sonnet</code> 和 <code>haiku</code> 不在质检的候选里，点名它们时，主代理会先告诉你与路由档案冲突。</p>
+        <h4 class="sub-label">三条车道</h4>
+        <div class="tbl-wrap"><table class="data-tbl "><colgroup><col style="width:10%"><col style="width:12%"><col style="width:38%"><col style="width:24%"><col style="width:16%"></colgroup>
+          <thead><tr><th>车道</th><th>到达哪家</th><th>干什么</th><th>要装什么</th><th>多久内可以接着聊</th></tr></thead>
+          <tbody>
+            <tr><td>claude</td><td>Claude</td><td>调研、前端干活、备选质检</td><td>不用装</td><td>1 小时</td></tr>
+            <tr><td>codex</td><td>GPT</td><td>独立后端干活、备选质检</td><td><code>codex</code> 命令行，已登录</td><td>1 小时</td></tr>
+            <tr><td>agy</td><td>Gemini</td><td>评审、独立写对照方案、看界面文案。只读，不改代码</td><td><code>agy</code> 命令行，已登录</td><td>1 小时</td></tr>
+          </tbody>
+        </table></div>
+        <h4 class="sub-label">想换的时候</h4>
+        <div class="tbl-wrap"><table class="data-tbl "><colgroup><col style="width:20%"><col style="width:32%"><col style="width:48%"></colgroup>
+          <thead><tr><th>你想</th><th>对主代理说</th><th>它会怎么做</th></tr></thead>
+          <tbody>
+            <tr><td>这次审查换成 GPT</td><td>“这次用 GPT 审”</td><td><code>--scene review --model gpt-6.3-astra</code>，车道跟着型号走。高风险改动再加 <code>--tier crux --effort high</code></td></tr>
+            <tr><td>这个活用攻坚档</td><td>“这个用攻坚档”</td><td>外援加 <code>--tier crux</code>，内置帮手换 <code>worker-crux</code> 这类</td></tr>
+            <tr><td>只加强度</td><td>“强度用 xhigh”</td><td>外援加 <code>--effort xhigh</code>，内置帮手按次传强度</td></tr>
+            <tr><td>长期改默认</td><td>把新取值说出来，例如“worker 改成 sonnet[xhigh]”</td><td>改路由档案，同步帮手文件和场景文件，再发一版</td></tr>
+          </tbody>
+        </table></div>
+        <h4 class="sub-label">Claude 的四个名字</h4>
+        <p class="lead"><code>haiku</code>、<code>sonnet</code>、<code>opus</code>、<code>fable</code> 是 Claude Code 的别名，指向哪一代由 Claude Code 决定，插件不用跟着改。会话正在用同一家族的型号时，别名跑的就是会话那个型号。GPT 和 Gemini 没有别名，仍写完整型号，换代时要改档案。</p>
+      </section>
+
+      <section class="sec" id="s-budget">
+        <div class="sec-head"><h3><span class="no">06</span>文字体积与定期复盘</h3></div>
+        <div class="budget-card">
+          <div class="budget-head"><b>每份文字有多长，上限是多少（字符）</b></div>
+            <div class="meter-row">
+              <div class="meter-name">delegation-card.md <span class="mz">判断卡</span></div>
+              <div class="meter-track"><div class="meter-fill near" style="width:99.2%"></div></div>
+              <div class="meter-val tnum">2,977 / 3,000</div>
+            </div>
+            <div class="meter-row">
+              <div class="meter-name">SKILL.md <span class="mz">技能正文</span></div>
+              <div class="meter-track"><div class="meter-fill near" style="width:100.0%"></div></div>
+              <div class="meter-val tnum">24,993 / 25,000</div>
+            </div>
+            <div class="meter-row">
+              <div class="meter-name">runners.md <span class="mz">外援运行说明</span></div>
+              <div class="meter-track"><div class="meter-fill near" style="width:97.5%"></div></div>
+              <div class="meter-val tnum">12,183 / 12,500</div>
+            </div>
+            <div class="meter-row">
+              <div class="meter-name">plan-gate.md <span class="mz">方案拍板</span></div>
+              <div class="meter-track"><div class="meter-fill near" style="width:98.7%"></div></div>
+              <div class="meter-val tnum">4,637 / 4,700</div>
+            </div>
+            <div class="meter-row">
+              <div class="meter-name">routing-profile.md <span class="mz">路由档案</span></div>
+              <div class="meter-track"><div class="meter-fill" style="width:95.6%"></div></div>
+              <div class="meter-val tnum">4,396 / 4,600</div>
+            </div>
+            <div class="meter-row">
+              <div class="meter-name">agy-lane.md <span class="mz">Gemini 车道</span></div>
+              <div class="meter-track"><div class="meter-fill" style="width:92.3%"></div></div>
+              <div class="meter-val tnum">4,155 / 4,500</div>
+            </div>
+            <div class="meter-row">
+              <div class="meter-name">lanes-claude-code.md <span class="mz">Claude 车道</span></div>
+              <div class="meter-track"><div class="meter-fill" style="width:83.3%"></div></div>
+              <div class="meter-val tnum">2,498 / 3,000</div>
+            </div>
+            <div class="meter-row">
+              <div class="meter-name">README.md <span class="mz">仓库首页，不随插件发</span></div>
+              <div class="meter-track"><div class="meter-fill near" style="width:98.9%"></div></div>
+              <div class="meter-val tnum">33,624 / 34,000</div>
+            </div>
+        </div>
+        <h4 class="sub-label">从 7.0.0 到现在有没有变胖</h4>
+        <div class="tbl-wrap"><table class="data-tbl num">
+          <thead><tr><th>字符数</th><th>7.0.0</th><th>7.1.0</th><th>7.2.0</th><th>7.3.0</th><th>7.4.0</th><th>7.4.1</th></tr></thead>
+          <tbody>
+            <tr><td>随插件发的文字总量</td><td>77,757</td><td>93,556</td><td>95,072</td><td>96,404</td><td>77,680</td><td>71,817</td></tr>
+            <tr><td>派一次活要读的五份</td><td>44,874</td><td>50,406</td><td>49,925</td><td>51,257</td><td>51,641</td><td>49,186</td></tr>
+            <tr><td><code>README.md</code></td><td>27,371</td><td>37,087</td><td>37,654</td><td>41,043</td><td>42,710</td><td>33,624</td></tr>
+          </tbody>
+        </table></div>
+        <p class="legend">总量在 7.4.0 看着没涨，是因为删掉了整份文件；派一次活要读的那五份，7.4.0 比 7.0.0 多了 15%。7.4.1 去掉了重复的规则，规则本身一条没删。五份合计仍比 7.0.0 多 10%，因为 7.1.0 新增了方案拍板那一份。</p>
+        <h4 class="sub-label">留下的记录</h4>
+        <div class="tbl-wrap"><table class="data-tbl "><colgroup><col style="width:28%"><col style="width:38%"><col style="width:34%"></colgroup>
+          <thead><tr><th>记录</th><th>在哪</th><th>留多久</th></tr></thead>
+          <tbody>
+            <tr><td>外援的回执和检查输出</td><td>各项目的 <code>.fable-advisor/</code></td><td>30 天，开新会话时清理；还在等验收的保留</td></tr>
+            <tr><td>“已提醒”记号</td><td>主目录的 <code>~/.fable-advisor/reminded/</code></td><td>30 天</td></tr>
+            <tr><td>冷却记录</td><td>主目录的 <code>~/.fable-advisor/cooldown/</code></td><td>5 分钟后失效</td></tr>
+            <tr><td>使用统计</td><td>没有</td><td>想看效果时，主代理当场读会话记录和回执来算</td></tr>
+          </tbody>
+        </table></div>
+        <h4 class="sub-label">更新两周后看什么</h4>
+        <div class="tbl-wrap"><table class="data-tbl "><colgroup><col style="width:52%"><col style="width:48%"></colgroup>
+          <thead><tr><th>看什么</th><th>看到什么就要改</th></tr></thead>
+          <tbody>
+            <tr><td>Gemini 说“阻断”的问题，核对后成立几条、被推翻几条</td><td>推翻的比成立的多：重新考虑谁来当默认评审</td></tr>
+            <tr><td>Gemini 说通过，后来又在同一份改动里发现阻断问题</td><td>出现 1 次就告诉你</td></tr>
+            <tr><td>Gemini 审不了、换人审的次数</td><td>占评审一半以上：调整先后顺序</td></tr>
+            <tr><td>评审期间文件被改动</td><td>出现 1 次就重新考虑要不要加防护</td></tr>
+            <tr><td>你的要求和实际做的不符、该审没审、选错型号</td><td>逐例找出断在哪一步，修那一步</td></tr>
+            <tr><td>两种提醒各响了几次，主代理有没有因此改做法</td><td>由你按数字决定留不留</td></tr>
+          </tbody>
+        </table></div>
+        <p class="legend">复盘的提示词在 <code>docs/agents/periodic-review.md</code>，复制到新会话里发送即可。</p>
+      </section>
+
+      <div class="part">
+        <span class="part-no">第二部分</span>
+        <h2>从 7.4.0 升级到 7.4.1 变了什么</h2>
+        <p>基线 <code>3bd992b</code>（7.4.0）</p>
+      </div>
+
+      <section class="sec" id="c-feel">
+        <div class="sec-head"><h3><span class="no">07</span>用起来有什么不同</h3></div>
+        <div class="ba-list">
+          <div class="ba-row">
+            <div class="ba-topic">1. 谁审成品</div>
+            <div class="ba-old"><strong>7.4.0</strong>GPT 审主代理和 Claude 写的，Claude 审 GPT 写的。审的人总是干活的两家之一。</div>
+            <div class="ba-arrow">→</div>
+            <div class="ba-new"><strong>7.4.1</strong>都先交 Gemini。它没参与编排，也没写代码。</div>
+          </div>
+          <div class="ba-row">
+            <div class="ba-topic">2. Claude 型号升级</div>
+            <div class="ba-old"><strong>7.4.0</strong>档案里写着 <code>opus-5-5</code> 这类带版本号的名字，升级后要改文件再发版。</div>
+            <div class="ba-arrow">→</div>
+            <div class="ba-new"><strong>7.4.1</strong>只写 <code>opus</code>。Claude Code 指向新一代，插件跟着用新一代。</div>
+          </div>
+          <div class="ba-row">
+            <div class="ba-topic">3. 查资料的帮手</div>
+            <div class="ba-old"><strong>7.4.0</strong>主力档 <code>haiku[medium]</code>，攻坚档 <code>sonnet[medium]</code>。</div>
+            <div class="ba-arrow">→</div>
+            <div class="ba-new"><strong>7.4.1</strong>默认强度都提到 <code>high</code>，难的时候可以用 <code>xhigh</code>。</div>
+          </div>
+          <div class="ba-row">
+            <div class="ba-topic">4. Claude 干活帮手</div>
+            <div class="ba-old"><strong>7.4.0</strong>主力档只有 <code>sonnet[high]</code>。</div>
+            <div class="ba-arrow">→</div>
+            <div class="ba-new"><strong>7.4.1</strong>默认不变，多了 <code>xhigh</code> 可选。</div>
+          </div>
+          <div class="ba-row">
+            <div class="ba-topic">5. 备选质检</div>
+            <div class="ba-old"><strong>7.4.0</strong><code>opus[medium]</code> 起步；<code>fable</code> 有 <code>low</code> 档，排在 Gemini 前面。</div>
+            <div class="ba-arrow">→</div>
+            <div class="ba-new"><strong>7.4.1</strong><code>opus</code> 直接用 <code>high</code>；<code>fable</code> 去掉 <code>low</code>，排到最后。</div>
+          </div>
+          <div class="ba-row">
+            <div class="ba-topic">6. 临时换审查型号</div>
+            <div class="ba-old"><strong>7.4.0</strong>审查固定走 GPT 的车道，写 Gemini 型号会派错地方。</div>
+            <div class="ba-arrow">→</div>
+            <div class="ba-new"><strong>7.4.1</strong>写哪家的型号就走哪家的车道。让 Gemini 改代码会直接报错。</div>
+          </div>
+          <div class="ba-row">
+            <div class="ba-topic">7. 没装 agy 的机器</div>
+            <div class="ba-old"><strong>7.4.0</strong>审查用不到 <code>agy</code>。</div>
+            <div class="ba-arrow">→</div>
+            <div class="ba-new"><strong>7.4.1</strong>审查默认要 <code>agy</code>。没装时派发会失败，要加 <code>--model gpt-6.3-astra</code>；高风险改动还要加 <code>--effort high</code>。</div>
+          </div>
+          <div class="ba-row">
+            <div class="ba-topic">8. 什么算高风险</div>
+            <div class="ba-old"><strong>7.4.0</strong>按文件类别判断，支付页改个文案也算。</div>
+            <div class="ba-arrow">→</div>
+            <div class="ba-new"><strong>7.4.1</strong>按写错的后果判断，只改文案、样式或注释的不算。</div>
+          </div>
+          <div class="ba-row">
+            <div class="ba-topic">9. 随包文字</div>
+            <div class="ba-old"><strong>7.4.0</strong>同一条规则常在两三份文件里各写一遍，首页存着全部升级历史。</div>
+            <div class="ba-arrow">→</div>
+            <div class="ba-new"><strong>7.4.1</strong>每条规则只写一处，上限收紧；首页只留最近两版。</div>
+          </div>
+          <div class="ba-row">
+            <div class="ba-topic">10. 这份说明书</div>
+            <div class="ba-old"><strong>7.4.0</strong>路由表做成下拉试算，规则收在折叠里。</div>
+            <div class="ba-arrow">→</div>
+            <div class="ba-new"><strong>7.4.1</strong>常查的都是直接能看的表，每节最多一个折叠。</div>
+          </div>
+        </div>
+        <h4 class="sub-label">没有变的</h4>
+        <div class="chips"><span class="chip">判断卡的内容</span><span class="chip">两种提醒和它们的次数</span><span class="chip">什么时候要你拍板</span><span class="chip">什么时候请独立读者</span><span class="chip">GPT 干活的型号和强度</span><span class="chip">两档和升级顺序</span><span class="chip">问题分三级、评审最多两轮</span><span class="chip">1 小时的续聊窗口</span><span class="chip">冷却 5 分钟</span><span class="chip">回执留 30 天</span></div>
+      </section>
+
+      <section class="sec" id="c-detail">
+        <div class="sec-head"><h3><span class="no">08</span>为什么改、改了什么</h3></div>
+        <div class="tbl-wrap"><table class="data-tbl "><colgroup><col style="width:26%"><col style="width:60%"><col style="width:14%"></colgroup>
+          <thead><tr><th>改动</th><th>为什么</th><th>决策记录</th></tr></thead>
+          <tbody>
+            <tr><td>Claude 型号写别名</td><td>派发本来就用别名，档案里的版本号只在说明文字里出现，换代后就和实际跑的不一致</td><td>ADR 0051</td></tr>
+            <tr><td>评审默认交 Gemini</td><td>编排和干活都是 Claude 与 GPT，评审需要一个完全没参与的第三方。先观察一段时间的效果</td><td>ADR 0052</td></tr>
+            <tr><td>合并过 Gemini 草稿的方案交 GPT</td><td>方案有一部分出自 Gemini，再让它审就不算第三方</td><td>ADR 0052</td></tr>
+            <tr><td>高风险改为看后果</td><td>按文件判断，会把支付页的文案改动算进来，又漏掉影响结算的公共函数</td><td>ADR 0052</td></tr>
+            <tr><td>型号决定车道</td><td>Gemini 用不了时，同一条审查命令加一个型号就能换人</td><td>ADR 0052</td></tr>
+            <tr><td>文字去重复、上限下调</td><td>7.0.0 以后没有自检过。派一次活要读的五份多了 15%，首页多了 56%</td><td>ADR 0053</td></tr>
+            <tr><td>说明书改版</td><td>上一版第 05 节要反复点下拉，判断卡写了什么也看不出来</td><td>ADR 0053</td></tr>
+          </tbody>
+        </table></div>
+        <h4 class="sub-label">改了哪些文件</h4>
+        <div class="tbl-wrap"><table class="data-tbl "><colgroup><col style="width:14%"><col style="width:86%"></colgroup>
+          <thead><tr><th>部分</th><th>文件</th></tr></thead>
+          <tbody>
+            <tr><td>取值</td><td><code>routing-profile.md</code>；帮手文件 <code>explorer-mainstay</code>、<code>explorer-crux</code>、<code>advisor-mainstay</code>；<code>scenes/review.md</code></td></tr>
+            <tr><td>代码</td><td><code>dispatch.mjs</code>：按型号选车道。钩子和两个运行器没有改</td></tr>
+            <tr><td>去重复</td><td><code>SKILL.md</code>、<code>runners.md</code>、<code>plan-gate.md</code>、<code>agy-lane.md</code>、<code>lanes-claude-code.md</code>、六个帮手文件、<code>README.md</code>，以及对应的中文版</td></tr>
+            <tr><td>测试</td><td>型号写法、默认取值、按型号选车道、字符上限四组检查</td></tr>
+          </tbody>
+        </table></div>
+        <h4 class="sub-label">没有采纳的做法</h4>
+        <div class="tbl-wrap"><table class="data-tbl "><colgroup><col style="width:42%"><col style="width:58%"></colgroup>
+          <thead><tr><th>做法</th><th>原因</th></tr></thead>
+          <tbody>
+            <tr><td>评审前给工作区留备份，防止 Gemini 改文件</td><td>7.1.0 时你已否决；这次用途变大，但没有出现新的例子</td></tr>
+            <tr><td>Gemini 失败时由程序自动换人</td><td>换谁要看改动是哪家写的，由主代理判断；自动换还会绕过账号受限时的停止</td></tr>
+            <tr><td>连规则一起删，把文字压得更短</td><td>删规则会改变行为，要单独请你决定</td></tr>
+          </tbody>
+        </table></div>
+        <details class="tech-drawer">
+          <summary>去掉重复后，规则现在写在哪一份</summary>
+          <div class="drawer-body">
+        <div class="tbl-wrap"><table class="data-tbl ">
+          <thead><tr><th>规则</th><th>现在只写在</th></tr></thead>
+          <tbody>
+            <tr><td>工作树槽位的命名、复用和返工位置</td><td><code>SKILL.md</code>「Parallelism」</td></tr>
+            <tr><td>帮手的改动要由谁读</td><td><code>SKILL.md</code>「Verification」</td></tr>
+            <tr><td>谁能作声明、提醒怎么读</td><td><code>delegation-card.md</code></td></tr>
+            <tr><td>五类大决定各自怎么处理</td><td><code>plan-gate.md</code></td></tr>
+            <tr><td>任务单怎么写、标签怎么填</td><td><code>runners.md</code> 第 1 节</td></tr>
+            <tr><td>Claude 帮手怎么派、默认强度从哪来</td><td><code>lanes-claude-code.md</code></td></tr>
+            <tr><td>问题的标签和写法</td><td><code>lane-preamble-report.md</code></td></tr>
+            <tr><td>Gemini 出错后怎么办</td><td>回执的 <code>next_action</code>；账号类两种写在 <code>agy-lane.md</code></td></tr>
+            <tr><td>回执有哪些键、错误有哪些类别</td><td><code>run-codex.mjs</code>、<code>run-agy.mjs</code></td></tr>
+          </tbody>
+        </table></div>
+            <p>完整数据和逐条对照：<code>.scratch/audit/261221-check-text-bloat-since-7-0-0/report.md</code>。</p>
+          </div>
+        </details>
+      </section>
+
+      <section class="sec" id="c-upgrade">
+        <div class="sec-head"><h3><span class="no">09</span>升级安装与核验</h3></div>
+        <div class="g3">
+          <div class="card upgrade-card">
+            <span class="up-num">1</span>
+            <h4>更新 WSL 一侧</h4>
+            <p>发布推送之后运行。先刷新市场索引，再更新插件。</p>
+            <div class="cmd-line"><code>claude plugin marketplace update fable-advisor &amp;&amp; claude plugin update fable-advisor@fable-advisor</code><button type="button" class="copy-btn" data-copy="claude plugin marketplace update fable-advisor &amp;&amp; claude plugin update fable-advisor@fable-advisor"><svg class="ic"><use href="#ic-copy"/></svg><span>复制</span></button></div>
+          </div>
+          <div class="card upgrade-card">
+            <span class="up-num">2</span>
+            <h4>更新 Windows 一侧</h4>
+            <p>在 WSL 里运行。Windows 命令行不接受 WSL 的网络路径，所以先切到 <code>/mnt/c</code>。</p>
+            <div class="cmd-line"><code>cd /mnt/c &amp;&amp; cmd.exe /c "claude plugin marketplace update fable-advisor &amp;&amp; claude plugin update fable-advisor@fable-advisor"</code><button type="button" class="copy-btn" data-copy="cd /mnt/c &amp;&amp; cmd.exe /c &quot;claude plugin marketplace update fable-advisor &amp;&amp; claude plugin update fable-advisor@fable-advisor&quot;"><svg class="ic"><use href="#ic-copy"/></svg><span>复制</span></button></div>
+          </div>
+          <div class="card upgrade-card">
+            <span class="up-num">3</span>
+            <h4>两侧都重启会话</h4>
+            <p>帮手文件只在会话启动时加载。不重启，旧会话还在用旧的型号和规则。</p>
+
+          </div>
+          <div class="card upgrade-card">
+            <span class="up-num">4</span>
+            <h4>抽查新内容</h4>
+            <p>输出 <code>1</code> 说明新路由表已经装上。</p>
+            <div class="cmd-line"><code>grep -c 'gemini-4-neon\[high\] ›' ~/.claude/plugins/cache/fable-advisor/fable-advisor/7.4.1/skills/orchestration/routing-profile.md</code><button type="button" class="copy-btn" data-copy="grep -c 'gemini-4-neon\[high\] ›' ~/.claude/plugins/cache/fable-advisor/fable-advisor/7.4.1/skills/orchestration/routing-profile.md"><svg class="ic"><use href="#ic-copy"/></svg><span>复制</span></button></div>
+          </div>
+          <div class="card upgrade-card">
+            <span class="up-num">5</span>
+            <h4>确认 agy 能用</h4>
+            <p>评审默认要用它。没有输出就是没装，审查时让主代理换 GPT。Windows 一侧用 <code>where agy</code>。</p>
+            <div class="cmd-line"><code>command -v agy</code><button type="button" class="copy-btn" data-copy="command -v agy"><svg class="ic"><use href="#ic-copy"/></svg><span>复制</span></button></div>
+          </div>
+          <div class="card upgrade-card">
+            <span class="up-num">6</span>
+            <h4>改掉旧写法</h4>
+            <p>全局或其他仓库的说明文件里，要是写了 <code>opus-5-5</code> 这类型号，改成别名。插件不改这些文件。</p>
+
+          </div>
+        </div>
+        <h4 class="sub-label">从 7.2.0 直接升上来，还会碰到这些</h4>
+        <div class="tbl-wrap"><table class="data-tbl "><colgroup><col style="width:48%"><col style="width:52%"></colgroup>
+          <thead><tr><th>变了什么</th><th>你要做什么</th></tr></thead>
+          <tbody>
+            <tr><td>帮手改名，按强度命名的十个换成按档位命名的六个</td><td>说明文件里的 <code>explorer-md</code>、<code>worker-h</code>、<code>advisor-xh</code> 这类名字，改成 <code>explorer-mainstay</code>、<code>worker-crux</code> 这类</td></tr>
+            <tr><td>派发不再写 <code>Route:</code> 路线行</td><td>说明文件里要求写它的句子删掉</td></tr>
+            <tr><td>会拦动作的关口都没有了，换成两种提醒</td><td>不用做什么</td></tr>
+            <tr><td>手写的任务单不认 <code>allow_stale_reuse_reason</code></td><td>有这个键的任务单，删掉它再派</td></tr>
+            <tr><td>批次调度器、交接车道、其他宿主的说明，以及 <code>check</code>、<code>ui-copy</code> 场景都删了</td><td>说明文件里提到它们的句子删掉</td></tr>
+            <tr><td>两个旧目录不再使用</td><td>主目录的 <code>~/.fable-advisor/edit-gate/</code> 和各项目的 <code>.fable-advisor/batches/</code> 可以手动删</td></tr>
+          </tbody>
+        </table></div>
+        <p class="legend">逐项说明在仓库的 <code>docs/manuals/7.3.0.html</code> 和 <code>docs/manuals/7.4.0.html</code>。</p>
+      </section>
+
+      <footer class="foot">
+        <span>fable-advisor 7.4.1</span>
+        <span><code>3bd992b</code> → 7.4.1</span>
+      </footer>
+    </div>
+  </main>
+</div>
+
+<script>
+(function () {
+  // 1. 主题切换
+  const root = document.documentElement;
+  const themeBtns = document.querySelectorAll('[data-theme-set]');
+  function applyTheme(mode) {
+    if (mode === 'light' || mode === 'dark') {
+      root.setAttribute('data-theme', mode);
+    } else {
+      root.removeAttribute('data-theme');
+      mode = 'auto';
+    }
+    themeBtns.forEach(btn => {
+      btn.setAttribute('aria-pressed', btn.dataset.themeSet === mode ? 'true' : 'false');
+    });
+    try { localStorage.setItem('fa-manual-theme', mode); } catch (_) {}
+  }
+  let savedTheme = 'auto';
+  try { savedTheme = localStorage.getItem('fa-manual-theme') || 'auto'; } catch (_) {}
+  applyTheme(savedTheme);
+  themeBtns.forEach(btn => {
+    btn.addEventListener('click', () => applyTheme(btn.dataset.themeSet));
+  });
+
+  // 2. 一键复制
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('.copy-btn');
+    if (!btn) return;
+    const text = btn.dataset.copy || '';
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { ok = document.execCommand('copy'); } catch (__) {}
+      ta.remove();
+    }
+    const sp = btn.querySelector('span');
+    if (sp && !btn.dataset.origLabel) btn.dataset.origLabel = sp.textContent;
+    if (sp) sp.textContent = ok ? '已复制' : '复制失败';
+    btn.classList.toggle('copied', ok);
+    clearTimeout(btn._copyTimer);
+    btn._copyTimer = setTimeout(() => {
+      btn.classList.remove('copied');
+      if (sp && btn.dataset.origLabel) sp.textContent = btn.dataset.origLabel;
+    }, 1500);
+  });
+
+  // 3. 6 步聊天剧场：右侧是 4 个钩子与派发入口留下的 3 类拒绝
+  const theaterSteps = [
+    {
+      note: '开场已送判断卡，帮手开工拿到规则',
+      chat: [
+        { who: 'you', tag: '你', text: '<p>把偏好设置页按钮文案改顺一点，顺便把后端偏好设置接口重做。</p>' },
+        { who: 'cc', tag: 'Claude 主代理', text: '<p>收到。我先派调研帮手把页面和接口代码看清楚，这一步不改文件。</p><p><code>Unit: 查偏好设置代码 who=explorer basis=范围宽，只要结论</code></p><p>用主力档调研帮手 <code>explorer-mainstay</code>，<code>haiku[high]</code> 由帮手文件带上，不用另传。</p>' }
+      ],
+      guards: [
+        ['开场判断卡', '会话开始时注入，规则已在上下文里', 'green', '已注入'],
+        ['帮手开场前言', '给调研帮手注入只读规则', 'blue', '已注入'],
+        ['判断行提醒', '还没改正式文件', 'idle', '待命'],
+        ['收尾提醒', '没有待验收的外援任务', 'idle', '待命'],
+        ['报错：车道里再派发', '派发都在主会话里', 'idle', '未触发'],
+        ['报错：冷却期', '没有失败记录', 'idle', '未触发'],
+        ['报错：读不懂的输入', '还没给外援写任务单', 'idle', '未触发']
+      ],
+      strip: [
+        ['当前阶段', '理解与查码'],
+        ['文件修改', '全部未动'],
+        ['派发写法', '不写路线行']
+      ]
+    },
+    {
+      note: '跨模块又要派 GPT，先请你拍板',
+      chat: [
+        {
+          who: 'cc', tag: 'Claude 主代理',
+          text: '<p>查清楚了。这活跨前后端，还要派 GPT 帮手，属于方案类任务。分工如下：</p>' +
+                '<ul style="margin:6px 0 6px 18px;padding:0;font-size:13.5px"><li><strong>偏好设置接口</strong> → GPT 干活帮手，主力档 <code>gpt-6.3-astra[medium]</code>（独立后端模块）</li><li><strong>偏好设置页面</strong> → 主代理自己做（页面耦合界面）</li></ul>' +
+                '<p>请在选择题里选一项：</p>' +
+                '<ul style="margin:6px 0 0 18px;padding:0;font-size:13.5px"><li>按这个分工开工</li><li>调整分工</li><li>先不做</li></ul>'
+        }
+      ],
+      guards: [
+        ['开场判断卡', '规则持续生效', 'green', '已注入'],
+        ['帮手开场前言', '暂无新帮手', 'idle', '待命'],
+        ['判断行提醒', '你选中之前不改正式文件', 'idle', '待命'],
+        ['收尾提醒', '正常等你选择', 'idle', '待命'],
+        ['报错：车道里再派发', '还没派外援', 'idle', '未触发'],
+        ['报错：冷却期', '没有失败记录', 'idle', '未触发'],
+        ['报错：读不懂的输入', '还没给外援写任务单', 'idle', '未触发']
+      ],
+      strip: [
+        ['当前阶段', '方案待拍板'],
+        ['批准方式', '宿主选择题'],
+        ['方案格式', '插件不检查']
+      ]
+    },
+    {
+      note: '你选中后分头开工；主代理自己改页面，提醒一次',
+      chat: [
+        { who: 'you', tag: '你', text: '<p>（选中）按这个分工开工</p>' },
+        { who: 'cc', tag: 'Claude 主代理', text: '<p>好。后端接口放到后台交 GPT 帮手：<code>dispatch.mjs --scene work</code>，拨盘由场景文件带上，我不写等待循环。页面我自己改。</p><p><code>Unit: 偏好设置接口 who=worker basis=独立后端模块 tier=mainstay dial=gpt-6.3-astra[medium]</code><br><code>Unit: 偏好设置页面 who=self basis=页面耦合界面</code></p>' },
+        { who: 'fa', tag: '插件提醒（主代理看得到）', text: '<p>写完页面文件后，写入结果旁多了一句：这个单元标着 <code>who=self</code>，主代理在自己改正式文件；如果委派默认或用户声明把它交给某个角色，就派出去；单元归自己就继续，跳过一条适用的默认时用一句话说明原因；同一行判断只提醒这一次。</p>' },
+        { who: 'cc', tag: 'Claude 主代理', text: '<p>这是和页面耦合的界面，委派默认里前端没有默认，留给我自己做，继续改。</p>' }
+      ],
+      guards: [
+        ['开场判断卡', '规则持续生效', 'green', '已注入'],
+        ['帮手开场前言', 'GPT 帮手走独立后台进程，前言由运行器放进提示词', 'idle', '待命'],
+        ['判断行提醒', '自己改正式文件，判断行是 who=self', 'amber', '提醒一次'],
+        ['收尾提醒', 'GPT 帮手还在跑，不提醒', 'blue', '静默'],
+        ['报错：车道里再派发', '派发在主会话里', 'idle', '未触发'],
+        ['报错：冷却期', '没有失败记录', 'idle', '未触发'],
+        ['报错：读不懂的输入', '任务单读懂了', 'idle', '未触发']
+      ],
+      strip: [
+        ['当前阶段', '分头执行'],
+        ['前端页面', '主代理修改中'],
+        ['后端接口', 'GPT 后台运行中']
+      ]
+    },
+    {
+      note: '外援交回三行；同一行判断不再提醒',
+      chat: [
+        { who: 'gpt', tag: 'GPT 干活帮手', text: '<p>后端接口改完。派发入口的结束摘要：</p><p><code>run: complete</code><br><code>verification: 3 passed, 0 failed</code></p><p>这是改代码的任务，摘要里没有审查结论那一行。</p>' },
+        { who: 'cc', tag: 'Claude 主代理', text: '<p>运行完成；3 条检查全部通过。我读了接口文件的限定差异，对照验收标准逐条核过。页面也改完了，第二次写页面文件时没有再收到提醒。</p>' }
+      ],
+      guards: [
+        ['开场判断卡', '规则持续生效', 'green', '已注入'],
+        ['帮手开场前言', '暂无新帮手', 'idle', '待命'],
+        ['判断行提醒', '同一行判断不再提醒', 'idle', '已提醒过'],
+        ['收尾提醒', '回执完成，任务单已自动删除', 'green', '无遗留'],
+        ['报错：车道里再派发', '没有发生', 'idle', '未触发'],
+        ['报错：冷却期', '外援没有失败', 'idle', '未触发'],
+        ['报错：读不懂的输入', '没有发生', 'idle', '未触发']
+      ],
+      strip: [
+        ['当前阶段', '主代理验收'],
+        ['运行', '完成'],
+        ['检查', '3 过 0 失败']
+      ]
+    },
+    {
+      note: '你点名要独立评审，交给没参与的 Gemini',
+      chat: [
+        { who: 'you', tag: '你', text: '<p>接口这块请一位独立读者再看一遍。</p>' },
+        { who: 'cc', tag: 'Claude 主代理', text: '<p>好。评审默认交 Gemini，它没参与编排，也没写这段代码：<code>dispatch.mjs --scene review</code>，拨盘 <code>gemini-4-neon[high]</code> 由场景文件带上。我用 <code>--files</code> 只附接口文件的差异，并告诉它哪条实际操作可能伤到谁。</p>' },
+        { who: 'gem', tag: 'Gemini 质检', text: '<p><code>run: complete</code><br><code>verification: none; report scenes do not run verification commands</code><br><code>verdict: ACCEPT</code></p><p>1 条建议，没有阻断问题。</p>' },
+        { who: 'cc', tag: 'Claude 主代理', text: '<p>分开交代三件事：评审跑完了；检查是上一步的 3 条，全部通过；审查结论 ACCEPT，附 1 条建议，记进任务单，不返工。Gemini 没有运行命令，工作区没变。</p>' }
+      ],
+      guards: [
+        ['开场判断卡', '规则持续生效', 'green', '已注入'],
+        ['帮手开场前言', 'Gemini 走独立后台进程，前言由运行器放进提示词', 'idle', '待命'],
+        ['判断行提醒', '质检只读，不改正式文件', 'idle', '待命'],
+        ['收尾提醒', '评审回执完成，任务单已自动删除', 'green', '无遗留'],
+        ['报错：车道里再派发', '没有发生', 'idle', '未触发'],
+        ['报错：冷却期', '没有失败记录', 'idle', '未触发'],
+        ['报错：读不懂的输入', '没有发生', 'idle', '未触发']
+      ],
+      strip: [
+        ['当前阶段', '独立评审'],
+        ['为什么请读者', '你点名要求'],
+        ['审查结论', 'ACCEPT · 1 条建议']
+      ]
+    },
+    {
+      note: '收尾时提醒一次，别的会话的任务单不动',
+      chat: [
+        { who: 'cc', tag: 'Claude 主代理', text: '<p>两个单元都验收了，准备收尾。</p>' },
+        { who: 'fa', tag: '插件提醒（主代理看得到）', text: '<p>收尾时多出一轮：<code>.fable-advisor/pending/</code> 里有一份任务单没有完整回执，也没有外援在跑，并附上在后台重跑运行器的命令。放弃或改派就删掉它并告诉用户；不是本会话排的就保持原样并告诉用户；同一份任务单本会话只提醒这一次。</p>' },
+        { who: 'cc', tag: 'Claude 主代理', text: '<p>这份任务单不是本会话排的，我没有删，也没有重跑。告诉你一声：这个目录里还留着一份别的会话的待验收任务单。</p>' },
+        { who: 'you', tag: '你', text: '<p>知道了，收工。</p>' }
+      ],
+      guards: [
+        ['开场判断卡', '下次开场清理 30 天前的旧回执和旧提醒记号', 'green', '已注入'],
+        ['帮手开场前言', '无新帮手', 'idle', '待命'],
+        ['判断行提醒', '本轮没有新写入', 'idle', '待命'],
+        ['收尾提醒', '遗留任务单提醒一次，再收尾不再提', 'amber', '提醒一次'],
+        ['报错：车道里再派发', '没有发生', 'idle', '未触发'],
+        ['报错：冷却期', '没有失败记录', 'idle', '未触发'],
+        ['报错：读不懂的输入', '没有发生', 'idle', '未触发']
+      ],
+      strip: [
+        ['当前阶段', '已完成'],
+        ['遗留任务单', '已告诉你，没动它'],
+        ['再次收尾', '不再提醒']
+      ]
+    }
+  ];
+
+  let curStep = 0;
+  const thPills = Array.from(document.querySelectorAll('.step-pill'));
+  const thPrev = document.getElementById('th-prev');
+  const thNext = document.getElementById('th-next');
+  const thChat = document.getElementById('th-chat');
+  const thGuards = document.getElementById('th-guards');
+  const thStrip = document.getElementById('th-strip');
+  const thLabel = document.getElementById('th-step-label');
+  const thNote = document.getElementById('th-guard-note');
+  const avatars = { you: ['you', '你'], gpt: ['gpt', 'GPT'], gem: ['gem', 'GM'], fa: ['gem', 'FA'], cc: ['cc', 'CC'] };
+
+  function renderTheater(idx) {
+    curStep = Math.max(0, Math.min(theaterSteps.length - 1, idx));
+    const s = theaterSteps[curStep];
+    thPills.forEach((p, i) => p.setAttribute('aria-selected', i === curStep ? 'true' : 'false'));
+    thPrev.disabled = curStep === 0;
+    thNext.disabled = curStep === theaterSteps.length - 1;
+    thLabel.textContent = `第 ${curStep + 1} / ${theaterSteps.length} 步`;
+    thNote.textContent = s.note;
+
+    thChat.innerHTML = s.chat.map(m => {
+      const [avClass, avText] = avatars[m.who] || avatars.cc;
+      return `<div class="bubble ${m.who === 'you' ? 'user' : ''}">
+        <span class="avatar ${avClass}">${avText}</span>
+        <div class="msg"><div class="msg-sender">${m.tag}</div>${m.text}</div>
+      </div>`;
+    }).join('');
+
+    thGuards.innerHTML = s.guards.map(([name, desc, color, badge]) => `
+      <div class="guard-row">
+        <div class="guard-info"><b>${name}</b><span>${desc}</span></div>
+        <span class="light-pill ${color}">${badge}</span>
+      </div>`).join('');
+
+    thStrip.innerHTML = s.strip.map(([k, v]) => `
+      <div class="state-item"><small>${k}</small><b>${v}</b></div>`).join('');
+  }
+
+  thPills.forEach(p => p.addEventListener('click', () => renderTheater(Number(p.dataset.step))));
+  thPrev.addEventListener('click', () => renderTheater(curStep - 1));
+  thNext.addEventListener('click', () => renderTheater(curStep + 1));
+  document.getElementById('theater').addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') renderTheater(curStep - 1);
+    if (e.key === 'ArrowRight') renderTheater(curStep + 1);
+  });
+  renderTheater(0);
+
+  // 4. 6 场景模拟器
+  const simData = {
+    tiny: {
+      summary: '单个模块里几十行小改、结果明确：不用出方案，主代理写一句判断就动手。它自己改正式文件时，插件提醒一次。',
+      answers: [
+        ['要不要先看方案？', '不用', '小改写一句判断行就做，不送拍板。'],
+        ['谁来写？', '主代理直接改', '几十行修改和修审查意见默认留给主代理。'],
+        ['谁来审？', '主代理自查', '你要求独立评审，或检查排除不了代价高的错误时，才请 Gemini。'],
+        ['会看到什么？', '一次提醒', '写完第一个正式文件后提醒一次；主代理说一句原因就继续。']
+      ]
+    },
+    feature: {
+      summary: '新功能或接口已定的独立后端：先给你看分工，用选择题请你批准，批准后默认派 GPT 帮手。',
+      answers: [
+        ['要不要先看方案？', '要，选择题批准', '新功能、跨两个模块或要派 GPT 车道都先拍板。'],
+        ['谁来写？', '默认派 GPT 帮手', '前后端混合的需求按层拆开，后端交帮手，页面归主代理。'],
+        ['谁来审？', '主代理读差异', '你点名，或碰到删数据、动账号这类风险时，请 Gemini 审。'],
+        ['会看到什么？', '三行结果', '跑完没有、检查过没过、审查结论分开报。']
+      ]
+    },
+    arch: {
+      summary: '涉及架构、数据迁移、改公共接口或推翻原方案：先出方案交你拍板；要不要先让 Gemini 盲写一份对照方案，由主代理判断或由你点名。',
+      answers: [
+        ['要不要先看方案？', '要，选择题批准', '你打字回复带否定或条件时，主代理先复述理解再等你确认。'],
+        ['要不要 Gemini 方案？', '可选', '值得做或你点名时才做；合并时说明一致、采纳、排除和分歧。'],
+        ['谁来审？', '按风险请读者', '高风险改动用攻坚档；合并过 Gemini 草稿的方案改请 GPT 审。'],
+        ['特别注意什么？', '别塞主代理草稿', '给 Gemini 的任务单只放你的原话、需求、硬约束和查码范围。']
+      ]
+    },
+    parallel: {
+      summary: '两个以上互不打架的部分可以同时派出；没有现成参照稿的新规则或提示词，主代理先写定落盘再派。',
+      answers: [
+        ['要不要先看方案？', '按总方案一次批', '写清每个部分交给谁；范围扩大、分工改变时重新拍板。'],
+        ['怎么同时派？', '一条消息里并排启动', '每个外援单独在后台跑，主代理不写等待循环。'],
+        ['会不会互相踩？', '有冲突就分开目录', '文件相交或抢构建时，用固定名字 wt-1、wt-2 的工作树。'],
+        ['全量检查什么时候跑？', '合并之后跑一次', '覆盖工作树改动的宽检查，在改动合回主目录后再跑。']
+      ]
+    },
+    nongit: {
+      summary: '没有 Git 的目录也能派 GPT 帮手改代码，也能按文件审查；目录里别的未提交改动不会混进结果。',
+      answers: [
+        ['要不要先看方案？', '按任务类型判断', '是不是 Git 仓库不影响要不要拍板。'],
+        ['谁来写？', '照常派干活帮手', '运行前后只对划定文件算指纹来判断改动。'],
+        ['怎么审？', '按文件附全文', '审查时用 --files 列出文件，不在 Git 里的文件附上全文。'],
+        ['特别注意什么？', '留意范围外写入', '回执看不到划定范围外的改动，验收时直接读文件。']
+      ]
+    },
+    notes: {
+      summary: '只写笔记、决策记录、任务单或根目录说明文件时，插件不提醒，主代理直接写。',
+      answers: [
+        ['要不要先看方案？', '不用', '协调文件不是正式交付物。'],
+        ['谁来写？', '主代理直接写', '有没有说“全程编排”，协调文件都归主代理写。'],
+        ['会看到提醒吗？', '不会', '任务单、决策记录目录和根目录三份说明文件都不提醒；切进子目录后仍按启动目录判断。'],
+        ['特别注意什么？', '子目录同名文件照常提醒', '子目录里的同名说明文件按正式文件处理；版本说明书也是正式交付物。']
+      ]
+    }
+  };
+
+  const simTabs = Array.from(document.querySelectorAll('.sim-tab'));
+  const simSummary = document.getElementById('sim-summary');
+  const simAnswers = document.getElementById('sim-answers');
+
+  function escHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function renderSim(key) {
+    const d = simData[key] || simData.tiny;
+    simTabs.forEach(t => t.setAttribute('aria-pressed', t.dataset.sim === key ? 'true' : 'false'));
+    simSummary.textContent = d.summary;
+    simAnswers.innerHTML = d.answers.map(([q, a, note]) => `
+      <div class="ans-card"><small>${escHtml(q)}</small><b>${escHtml(a)}</b><p>${escHtml(note)}</p></div>`).join('');
+  }
+  simTabs.forEach(t => t.addEventListener('click', () => renderSim(t.dataset.sim)));
+  renderSim('tiny');
+
+  // 5. 侧栏目录滚动高亮
+  const navLinks = Array.from(document.querySelectorAll('.nav-list a[href^="#"]'));
+  const sections = navLinks.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+  if ('IntersectionObserver' in window && sections.length) {
+    const obs = new IntersectionObserver((entries) => {
+      const visible = entries.filter(en => en.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      if (!visible.length) return;
+      const id = '#' + visible[0].target.id;
+      navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === id));
+    }, { rootMargin: '-15% 0px -70% 0px', threshold: 0 });
+    sections.forEach(sec => obs.observe(sec));
+  }
+})();
+</script>
+</body>
+</html>

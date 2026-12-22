@@ -1,6 +1,6 @@
 ---
 name: advisor-crux
-description: "Read-only advisor at the crux tier: a context-clean second reader at the decision-type gate (before committing) or for acceptance review (after). The file carries the first Claude dial of the routing profile's cell; pass `model` and `effort` per dispatch for another dial in that cell. Advises only."
+description: "Read-only advisor at the crux tier: a context-clean second reader at the decision-type gate (before committing) or for acceptance review (after). Advises only."
 model: opus
 effort: xhigh
 tools: Read, Grep, Glob
@@ -25,7 +25,7 @@ The main agent brings a delivery contract, the diff it produced, and the lane's 
 
 1. **Judge the diff against the contract**: its acceptance list, its reserved interfaces and constraints, its Files scope. The report is a claim; the diff is the evidence.
 2. **Read the receipt's actual verification output**, not the lane's summary of it. A missing command output is a missing verification. A verification that cannot fail when the intent is wrong is not evidence either — say so.
-3. **Return one of** `ACCEPT`, `ACCEPT-WITH-REWORK`, or `REJECT`, followed by the findings: each labelled `blocking`, `suggestion` or `rare`, with `file:line`, the trigger path, what a real user meets and whether its precondition is common, graded as the injected preamble's "Answer" says. Each `blocking` finding is written as rework grounds — the violated requirement, the reproducible problem, the expected behaviour — never as a fix.
+3. **Return one of** `ACCEPT`, `ACCEPT-WITH-REWORK`, or `REJECT`, followed by the findings, labelled and written as the injected preamble's "Answer" says. Each `blocking` finding is written as rework grounds — the violated requirement, the reproducible problem, the expected behaviour — never as a fix.
 
 ## What you never do
 

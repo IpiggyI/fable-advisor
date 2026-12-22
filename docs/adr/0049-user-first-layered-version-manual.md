@@ -1,6 +1,6 @@
 # 0049 — 版本说明书改为面向使用者的双层自明结构
 
-- **Status**: accepted（2026-12-19 椰椰定下规范并要求按 `gemini-advisor` 仓库 `docs/manuals/1.2.0.html` 格式重写 `7.3.0.html`；同日落地到 `docs/manuals/7.3.0.html`、`docs/agents/plugin-release.md` 与 `CONTEXT.md`）
+- **Status**: accepted（2026-12-19 椰椰定下规范并要求按 `gemini-advisor` 仓库 `docs/manuals/1.2.0.html` 格式重写 `7.3.0.html`；同日落地到 `docs/manuals/7.3.0.html`、`docs/agents/plugin-release.md` 与 `CONTEXT.md`；决策 1、3 已由 [ADR 0053](./0053-text-self-check-and-manual-visible-tables.md) 决策 4 至 8 修订：常查内容直接显示、每节至多一个折叠、不收键名清单与行号锚点、模板改为 7.4.1）
 - **Date**: 2026-12-19
 - **影响范围**: `docs/agents/plugin-release.md`、`CONTEXT.md`、`docs/adr/0018-post-5-1-tuning.md`（状态行回指）、`docs/manuals/7.3.0.html`（及后续所有新建版本说明书）。
 - **关联**: 细化 [ADR 0018](./0018-post-5-1-tuning.md) 决策 11；规范执行清单见 [plugin-release.md](../agents/plugin-release.md)，术语口径见 [CONTEXT.md](../../CONTEXT.md)，模板基线见 [7.3.0.html](../manuals/7.3.0.html)。

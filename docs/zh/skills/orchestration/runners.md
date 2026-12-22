@@ -2,13 +2,9 @@
 
 第一次运行 runner 之前阅读本文。主代理通过确定性 runner 驱动 codex CLI，runner 需要 codex CLI 与 Node。runner 默认服务 `worker` 角色，并在 report mode 下服务 `advisor` 角色（见「报告模式」）。
 
-## 0. 前言
-
-runner 把其 `mode` 所点名的前言（`implement` 用 `lane-preamble.md`，`report` 用 `lane-preamble-report.md`）前置到车道提示，排在五个部分之前；前言缺失会使它在拉起任何东西之前以非零退出。
-
 ## 1. 撰写 spec
 
-在 `implement` 模式下，runner 在车道运行前和核验跑完后，对 `files` 里的每个路径算 SHA-256 摘要，据此检测车道的变更；目录递归展开，跳过 `.git` 与 `.fable-advisor`，不存在的文件记为已删除。`changed_files` 列出摘要有变化的路径，相对 `--cwd`，用正斜杠；`files` 非空而没有任何变化时报 `no_diff`；路径越出 `--cwd` 或读文件失败时报 `git_status_failed`，`reason` 写明原因。implement 模式不调用 `git status`，所以在 Git 之外也能工作，`dirty_baseline` 记为 `null`。车道写到 `files` 之外的文件不会进入 receipt，所以验收对契约的 Files 运行 `git diff` 与 `git status --porcelain`，不在 Git 里时直接读 Files 里的文件（SKILL.md 第 1 层）。新契约的 Files 有未提交的改动时，先提交那些改动，或改用槽位；返工票续做的是车道自己的改动，不受此限。按 SKILL.md「并行」共用的工作目录同样不必干净。
+在 `implement` 模式下，runner 在车道运行前和核验跑完后，对 `files` 里的每个路径算 SHA-256 摘要，据此检测车道的变更；目录递归展开，跳过 `.git` 与 `.fable-advisor`，不存在的文件记为已删除。`changed_files` 列出摘要有变化的路径，相对 `--cwd`，用正斜杠；`files` 非空而没有任何变化时报 `no_diff`；路径越出 `--cwd` 或读文件失败时报 `git_status_failed`，`reason` 写明原因。implement 模式不调用 `git status`，所以在 Git 之外也能工作，`dirty_baseline` 记为 `null`。车道写到 `files` 之外的文件不会进入 receipt；验收读 Files 自身的 diff（SKILL.md 第 1 层）。
 
 把五部 spec 写成 JSON，写入目标仓库的 `.fable-advisor/pending/<slug>.json`：
 
@@ -23,7 +19,7 @@ runner 把其 `mode` 所点名的前言（`implement` 用 `lane-preamble.md`，`
 
 `objective`、`files`、`interfaces` 与 `constraints` 必填。`role`、`tier` 与 `basis` 是 receipt 原样记下的标签，从不对照路由档案核对：省略 `role` 时，implement 模式取 `worker`，report 模式取 `advisor`；省略 `tier` 时取 `mainstay`；`basis` 在任何档位都可以省略，形状是 `kind` 和 `ref` 两个字符串，种类不设固定清单。两种模式下 `verification` 都可以省略或为空；没有它的 implement 运行不记录验证，`dispatch.mjs` 会写明这次改动没有经 runner 验证。
 
-拒绝只剩三种。`dispatch.mjs` 拒绝在活动车道里发起的派发（`FABLE_LANE_ACTIVE`）；它记下一次 codex 失败之后，冷却期内的 codex 派发也被拒绝，传 `--force` 时放行。runner 拒绝读不懂或无事可做的输入，例如未知键、类型错误的值、缺少 objective、读不了的 spec：这样的 spec 在 CLI 启动之前判为 `spec_invalid`，`reason` 写明改法。其余情况照意思执行，每处调整在标准错误里写一行：
+以下三种情况会被拒绝。`dispatch.mjs` 拒绝在活动车道里发起的派发（`FABLE_LANE_ACTIVE`）；它记下一次 codex 失败之后，冷却期内的 codex 派发也被拒绝，传 `--force` 时放行。runner 拒绝读不懂或无事可做的输入，例如未知键、类型错误的值、缺少 objective、读不了的 spec：这样的 spec 在 CLI 启动之前判为 `spec_invalid`，`reason` 写明改法。其余情况照意思执行，每处调整在标准错误里写一行：
 
 - `files` 或 `verification` 写成一个字符串时，当作只有一项的数组；`interfaces` 或 `constraints` 写成字符串数组时，按行拼接。数字、对象和空项仍是 `spec_invalid`。
 - 不在 runner 已知清单里的 `model`、`effort` 或 `service_tier` 原样传给 CLI。清单外的型号没带 `effort` 时不传强度，由 CLI 取自己的默认值；CLI 拒绝某个取值时，receipt 记下车道的失败。
@@ -45,8 +41,6 @@ runner 把其 `mode` 所点名的前言（`implement` 用 `lane-preamble.md`，`
 ```bash
 node "<plugin-root>/scripts/run-codex.mjs" --spec .fable-advisor/pending/<slug>.json --cwd "$(pwd)"
 ```
-
-`run-codex.mjs --help` 打印参数说明，以 0 退出，不运行任何 spec。
 
 ## 3. 等待 runner
 
@@ -81,7 +75,7 @@ CLI 退出之后，runner 自己跑契约的 `verification` 列表；那次输�
 
 CLI 车道验收 = `error_class: complete`、非空 session id、可对照工作树抽查的核验输出，**并且** diff 通过 [SKILL.md](SKILL.md) 中的分层验收。缺失或非 complete 的 receipt 即未完成。
 
-SessionStart 钩子删除 `.fable-advisor/` 下超过 30 天的 receipt、日志和标记，仍在 pending 的 spec 的 receipt 与核验日志除外；要更久保存某份 receipt，把它另存到别处。把 `.fable-advisor/` 加入目标仓库的 `.gitignore`：receipt 内嵌命令输出。不同的 pending 文件名不是隔离（SKILL.md「并行」）。隔离的契约以 `--cwd` 指向一个槽位运行：槽位是名为 `wt-1`、`wt-2`……的 `git worktree add` 目录，槽位数等于同时运行的写入者数，不按工单号或日期起名。同一任务内，槽位里没有待合入的改动后复用它：先另存它的 receipt 与日志，删除遗留的 pending spec，再 `git reset --hard <基线>` 与 `git clean -fd`（不带 `-x`：被忽略的构建缓存保留）；不删除重建。任务结束时，另存后删除槽位。为隔离而建的每个工作树都用槽位名，包括主代理的试合并。
+SessionStart 钩子删除 `.fable-advisor/` 下超过 30 天的 receipt、日志和标记，仍在 pending 的 spec 的 receipt 与核验日志除外；要更久保存某份 receipt，把它另存到别处。把 `.fable-advisor/` 加入目标仓库的 `.gitignore`：receipt 内嵌命令输出。不同的 pending 文件名不是隔离（SKILL.md「并行」）。
 
 ### 收尾提醒
 
@@ -89,9 +83,7 @@ SessionStart 钩子删除 `.fable-advisor/` 下超过 30 天的 receipt、日志
 
 ## 返工票
 
-返工票是一份新的五部 pending spec，其 `resume_session_id` 是被返工那次运行的 `codex_session_id`；排入它时，删除被返工那次运行的 pending spec。runner 续接那个会话，因此车道保留它的上下文，receipt 记录 `resumed_from`。返工票的形态与归因按 SKILL.md「返工票」与「升级」；升档开启新会话，所以接管 spec 省略 `resume_session_id`。返工在原来的工作树里续做；原工作树已删除、又没有其他写入者时，作为短小修补在主工作目录里做。
-
-runner 不检查续用窗口（路由档案的「会话续用窗口」）；按 SKILL.md「会话续用」，这由主代理判断，从该会话各份 receipt 中最晚的 `lane_finished_at` 算起。
+返工票是一份新的五部 pending spec，其 `resume_session_id` 是被返工那次运行的 `codex_session_id`；排入它时，删除被返工那次运行的 pending spec。runner 续接那个会话，因此车道保留它的上下文，receipt 记录 `resumed_from`。返工票的形态与归因按 SKILL.md「返工票」与「升级」；升档开启新会话，所以接管 spec 省略 `resume_session_id`。续用窗口从该会话各份 receipt 中最晚的 `lane_finished_at` 算起。
 
 ## 报告模式
 

@@ -10,9 +10,9 @@
   "plugins": [
     {
       "name": "fable-advisor",
-      "version": "7.4.0",
+      "version": "7.4.1",
       "source": "./plugin",
-      "description": "A role pool: any model can be the main agent and judges each work unit by an injected delegation card (itself, or a role through a lane; three delegation defaults, a judgment line per unit for the user, and three kinds of declaration that override it); explorer, worker, and advisor at mainstay and crux tiers, with one claude-lane agent file per role and tier; codex, claude, and agy (read-only Gemini plans) lanes named by mechanism; a fill table in the bundled routing profile maps (role, tier) to models, with the GPT family through the codex runner (runner default gpt-6.3-astra), and the agent files and scene files carry its defaults; new features and cross-module work wait for a plan the user approves; two hooks remind once and refuse nothing; dispatch.mjs runs a scene template in one command and reports run and verification, plus the verdict for plan and review, on separate lines. The advisor has decision and acceptance shapes, with blocking, suggestion and rare findings; escalation climbs a ladder (rework ticket, then crux, then the user)."
+      "description": "A role pool: any model can be the main agent and judges each work unit by an injected delegation card (itself, or a role through a lane; three delegation defaults, a judgment line per unit for the user, and three kinds of declaration that override it); explorer, worker, and advisor at mainstay and crux tiers, with one claude-lane agent file per role and tier; codex, claude, and agy (read-only Gemini reviews and plans) lanes named by mechanism; a fill table in the bundled routing profile maps (role, tier) to models, with the GPT family through the codex runner (runner default gpt-6.3-astra), and the agent files and scene files carry its defaults; new features and cross-module work wait for a plan the user approves; two hooks remind once and refuse nothing; dispatch.mjs runs a scene template in one command and reports run and verification, plus the verdict for plan and review, on separate lines. The advisor has decision and acceptance shapes, with blocking, suggestion and rare findings; escalation climbs a ladder (rework ticket, then crux, then the user)."
     }
   ]
 }

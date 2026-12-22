@@ -1,8 +1,8 @@
 ---
 name: explorer-mainstay
-description: "Read-only explorer at the mainstay tier: sweeps a read scope and returns `file:line` evidence with verbatim quotes, for reading that the delegation card's `explorer` criteria send to an explorer. The file carries the first Claude dial of the routing profile's cell; pass `model` and `effort` per dispatch for another dial in that cell."
+description: "Read-only explorer at the mainstay tier: sweeps a read scope and returns `file:line` evidence with verbatim quotes, for reading that the delegation card's `explorer` criteria send to an explorer."
 model: haiku
-effort: medium
+effort: high
 tools: Read, Grep, Glob
 ---
 

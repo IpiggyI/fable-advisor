@@ -30,7 +30,6 @@ One line per unit, in the judgment-line form: `Unit: <name> who=<self|explorer|w
 - Relaxing acceptance criteria: the user decides, because the user approved them.
 - The same problem failing twice, an implementation failure such as one check still failing after two fixes: a context-clean plugin `advisor` reviews the diagnosis under a read-only contract that carries the evidence of both failures.
 - One code spot or mechanism with `blocking` findings in two consecutive review rounds is not that item: follow SKILL.md "Review rounds".
-- A context-clean acceptance reader, on SKILL.md Tier 3's triggers: usually `--scene review`, at the dial the routing profile's "Advisor mapping" names.
 - UI copy review and a diagnosis review have no scene of their own; ask for either in a read-only contract.
 
 ## Dispatch command
@@ -40,11 +39,9 @@ node "<plugin root>/scripts/dispatch.mjs" --scene <plan|review|work> --cwd <repo
 ```
 
 - The plugin root holds `scripts/` and `skills/`. Run the command alone in a background Bash call; it writes `.fable-advisor/pending/<slug>.json`, runs the lane's runner and ends with a `[Next]` line to follow.
-- The scene sets the lane, role, mode and two default dials; `--tier crux` takes the `crux` one. `--effort` replaces the effort and `--model` the model; a new model without `--effort` takes the runner's default effort. A basis is optional at any tier and is recorded as a label.
+- The scene sets the lane, role, mode and two default dials; `--tier crux` takes the `crux` one. `--effort` replaces the effort and `--model` the model; a new model without `--effort` takes the runner's default effort, and a `gpt-` or `gemini-` model runs on its own family's lane. A basis is optional at any tier and is recorded as a label.
 - With `--files`, the review diff is per file: a diff for a file tracked at the `--diff` base, else its full text; without it, the whole tree's diff (none outside Git).
-- `--help` prints usage and exits 0, writing nothing.
-- `--resume` continues a lane session. The runner checks neither the reuse window nor the round count; SKILL.md "Session reuse" and "Review rounds" govern both.
+- `--resume` continues a lane session.
 - `plan` and `review` run no `--verification` commands and say so; to show existing results, pass the receipt or output paths with `--files` or in the objective.
 - A `worker` from an approved table: `--scene work` with the unit's files, interfaces, constraints and `--verification` commands. The runner runs the checks into the receipt, which acceptance reads without rerunning them; without checks, the summary says the runner did not verify the change.
-- The summary prints `run:` and `verification:` lines, plus `verdict:` for `plan` and `review`.
 - Writing the pending JSON yourself and running `run-codex.mjs` or `run-agy.mjs` works the same way ([runners.md](runners.md), [agy-lane.md](agy-lane.md)).

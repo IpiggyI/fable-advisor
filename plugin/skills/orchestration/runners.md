@@ -2,13 +2,9 @@
 
 Read this before the first runner run. The main agent drives the codex CLI through a deterministic runner, which needs the codex CLI and Node. The runner serves the worker role by default and the advisor role in report mode (see "Report mode").
 
-## 0. The preamble
-
-The runner prepends the preamble its `mode` names (`lane-preamble.md` for implement, `lane-preamble-report.md` for report) to the lane prompt, ahead of the five parts; a missing preamble makes it exit non-zero before spawning anything.
-
 ## 1. Write the spec
 
-In implement mode, the runner detects the lane's changes from a SHA-256 digest of each path in `files`, taken before the lane runs and after verification; a directory is expanded, skipping `.git` and `.fable-advisor`, and a missing file counts as deleted. `changed_files` lists the paths whose digest changed, relative to `--cwd` with forward slashes; a non-empty `files` with no change is `no_diff`; a path outside `--cwd` or a read failure is `git_status_failed`, with the cause in `reason`. Implement mode runs no `git status`, so it works outside Git and records `dirty_baseline` as `null`. A lane write outside `files` never reaches the receipt, so acceptance runs `git diff` and `git status --porcelain` on the contract's Files, or reads the Files outside Git (SKILL.md Tier 1). If the new contract's Files hold uncommitted changes, commit them or use a slot; a rework ticket's own changes are excepted. A working directory shared under SKILL.md "Parallelism" need not be clean either.
+In implement mode, the runner detects the lane's changes from a SHA-256 digest of each path in `files`, taken before the lane runs and after verification; a directory is expanded, skipping `.git` and `.fable-advisor`, and a missing file counts as deleted. `changed_files` lists the paths whose digest changed, relative to `--cwd` with forward slashes; a non-empty `files` with no change is `no_diff`; a path outside `--cwd` or a read failure is `git_status_failed`, with the cause in `reason`. Implement mode runs no `git status`, so it works outside Git and records `dirty_baseline` as `null`. A lane write outside `files` never reaches the receipt; acceptance reads the Files' own diff (SKILL.md Tier 1).
 
 Write the five-part spec as JSON to `.fable-advisor/pending/<slug>.json` in the target repo:
 
@@ -23,7 +19,7 @@ Write the five-part spec as JSON to `.fable-advisor/pending/<slug>.json` in the 
 
 `objective`, `files`, `interfaces` and `constraints` are required. `role`, `tier` and `basis` are labels the receipt records as written, never checked against the routing profile: an omitted `role` is `worker` in implement mode and `advisor` in report mode, an omitted `tier` is `mainstay`, and `basis` is optional at any tier, a `kind` and a `ref` string with no fixed list of kinds. `verification` may be omitted or empty in either mode; an implement run without it records no verification, and `dispatch.mjs` says the change was not verified by the runner.
 
-Three refusals remain. `dispatch.mjs` refuses a dispatch from inside an active lane (`FABLE_LANE_ACTIVE`) and, after a codex failure it recorded, a codex dispatch during the cooldown unless `--force` is passed. The runner refuses input it cannot read or that leaves nothing to do, such as an unknown key, a value of the wrong type, a missing objective or an unreadable spec: such a spec is `spec_invalid` before the CLI starts, and `reason` states the fix. Anything else runs as meant, with one stderr line per adjustment:
+Three things are refused. `dispatch.mjs` refuses a dispatch from inside an active lane (`FABLE_LANE_ACTIVE`) and, after a codex failure it recorded, a codex dispatch during the cooldown unless `--force` is passed. The runner refuses input it cannot read or that leaves nothing to do, such as an unknown key, a value of the wrong type, a missing objective or an unreadable spec: such a spec is `spec_invalid` before the CLI starts, and `reason` states the fix. Anything else runs as meant, with one stderr line per adjustment:
 
 - `files` or `verification` written as one string becomes a one-item array; `interfaces` or `constraints` written as an array of strings is joined with newlines. Numbers, objects and empty items are still `spec_invalid`.
 - A `model`, `effort` or `service_tier` off the runner's known list passes to the CLI as written. A model off the list with no `effort` gets none, so the CLI uses its own default; the CLI's refusal of a value lands in the receipt as a lane failure.
@@ -45,8 +41,6 @@ This skill's base directory is `<plugin-root>/skills/orchestration`, so the runn
 ```bash
 node "<plugin-root>/scripts/run-codex.mjs" --spec .fable-advisor/pending/<slug>.json --cwd "$(pwd)"
 ```
-
-`run-codex.mjs --help` prints the arguments and exits 0 without running a spec.
 
 ## 3. Wait for the runner
 
@@ -81,7 +75,7 @@ The runner runs the contract's `verification` list itself after the CLI exits; t
 
 CLI-lane acceptance = `error_class: complete`, a non-null session id, verification output you can spot-check against the working tree, **and** the diff passing the tiered acceptance in [SKILL.md](SKILL.md). A missing or non-complete receipt is not done.
 
-The SessionStart hook deletes receipts, logs and markers under `.fable-advisor/` older than 30 days, except the receipt and verification logs of a spec still pending; copy a receipt elsewhere to keep it longer. Add `.fable-advisor/` to the target repo's `.gitignore`: receipts embed command output. Distinct pending file names are not isolation (SKILL.md "Parallelism"). An isolated contract runs with `--cwd` in a slot: a `git worktree add` directory named `wt-1`, `wt-2` …, one per concurrent writer, never named after a ticket or date. Within a task, reuse a slot with nothing left to merge: save its receipts and logs, delete leftover pending specs, then `git reset --hard <base>` and `git clean -fd` (no `-x`: ignored build caches stay); never re-create it. At the task's end, save them and remove the slot. Every isolation worktree takes a slot name, the main agent's trial merge included.
+The SessionStart hook deletes receipts, logs and markers under `.fable-advisor/` older than 30 days, except the receipt and verification logs of a spec still pending; copy a receipt elsewhere to keep it longer. Add `.fable-advisor/` to the target repo's `.gitignore`: receipts embed command output. Distinct pending file names are not isolation (SKILL.md "Parallelism").
 
 ### The receipt reminder
 
@@ -89,9 +83,7 @@ At stop, a plugin hook (the **receipt reminder**) names each spec under `.fable-
 
 ## Rework tickets
 
-A rework ticket is a new five-part pending spec whose `resume_session_id` is the reworked run's `codex_session_id`; delete the reworked run's pending spec when you queue it. The runner resumes that session, so the lane keeps its context, and the receipt records `resumed_from`. Its shape and attribution follow SKILL.md "Rework tickets" and "Escalation"; a raise opens a fresh session, so its takeover spec omits `resume_session_id`. Rework continues in its original worktree, or, if that is gone and no other writer runs, as a short repair in the main directory.
-
-The runner does not check the reuse window (the routing profile's "Session reuse windows"); SKILL.md "Session reuse" leaves that to the main agent, counting from the latest `lane_finished_at` among the session's receipts.
+A rework ticket is a new five-part pending spec whose `resume_session_id` is the reworked run's `codex_session_id`; delete the reworked run's pending spec when you queue it. The runner resumes that session, so the lane keeps its context, and the receipt records `resumed_from`. Its shape and attribution follow SKILL.md "Rework tickets" and "Escalation"; a raise opens a fresh session, so its takeover spec omits `resume_session_id`. The reuse window counts from the latest `lane_finished_at` among the session's receipts.
 
 ## Report mode
 

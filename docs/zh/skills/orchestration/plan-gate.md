@@ -30,7 +30,6 @@
 - 放宽验收标准：由用户决定，因为验收标准是用户批准的。
 - 同一问题已失败两次，指实现失败，例如同一个检查修了两次仍失败：请一位上下文干净的插件 `advisor` 复核诊断，用只读契约写明两次失败的证据。
 - 同一处代码或同一个机制在连续两轮审查中都有 `blocking` 发现，不属于这一项：按 SKILL.md「审查轮次」处理。
-- 满足 SKILL.md 第 3 层的触发条件时请上下文干净的验收读者：通常用 `--scene review`，拨盘取路由档案的「advisor 映射」。
 - 界面文案评审和诊断复核没有专用场景；需要时在只读契约里提出。
 
 ## 派发命令
@@ -40,11 +39,9 @@ node "<plugin root>/scripts/dispatch.mjs" --scene <plan|review|work> --cwd <repo
 ```
 
 - 插件根目录包含 `scripts/` 与 `skills/`。把这条命令单独放在一次后台 Bash 调用里运行；它写出 `.fable-advisor/pending/<slug>.json`，运行该车道的 runner，并以一行要照做的 `[Next]` 结尾。
-- 场景决定车道、角色、模式和两档默认拨盘；`--tier crux` 取 `crux` 档那一个。`--effort` 替换强度，`--model` 替换型号；换成另一个型号而没有传 `--effort` 时，用 runner 给这个型号的默认强度。依据在任何档位都可以省略，写了就作为标签记下。
+- 场景决定车道、角色、模式和两档默认拨盘；`--tier crux` 取 `crux` 档那一个。`--effort` 替换强度，`--model` 替换型号；换成另一个型号而没有传 `--effort` 时，用 runner 给这个型号的默认强度；`gpt-` 或 `gemini-` 开头的型号走各自家族的车道。依据在任何档位都可以省略，写了就作为标签记下。
 - 带 `--files` 时，审查 diff 按文件取：在 `--diff` 基准里被跟踪的文件取 diff，其余附全文；不带时取整树 diff（不在 Git 里时没有 diff）。
-- `--help` 打印用法，以 0 退出，不写任何文件。
-- `--resume` 续接一个车道会话。runner 既不检查续用窗口，也不数轮次；两者由 SKILL.md「会话续用」和「审查轮次」管。
+- `--resume` 续接一个车道会话。
 - `plan` 和 `review` 不执行 `--verification` 命令，并写明没有执行；要让读者看到已有的检查结果，把 receipt 或输出文件的路径放进 `--files` 或写进 objective。
 - 来自已批准分工表的 `worker`：用 `--scene work`，带上该单元的 files、interfaces、constraints 与 `--verification` 命令。runner 运行这些检查并记进 receipt；验收读 receipt，不重跑这些检查；没带检查时照常运行，摘要写明这次改动没有经 runner 验证。
-- 摘要写 `run:` 和 `verification:` 两行；`plan` 和 `review` 另有 `verdict:` 一行。
 - 自己写 pending JSON 再运行 `run-codex.mjs` 或 `run-agy.mjs`，效果相同（[runners.md](runners.md)、[agy-lane.md](agy-lane.md)）。

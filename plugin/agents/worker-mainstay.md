@@ -1,6 +1,6 @@
 ---
 name: worker-mainstay
-description: "The claude lane's writing role at the mainstay tier: takes a deliverable change handed off under a five-part delivery contract, owns the implementation inside its Files, returns a diff plus verification evidence. The file carries the first Claude dial of the routing profile's cell; pass `model` and `effort` per dispatch for another dial in that cell, or the session model for same-model dispatch."
+description: "The claude lane's writing role at the mainstay tier: takes a deliverable change handed off under a five-part delivery contract, owns the implementation inside its Files, returns a diff plus verification evidence."
 model: sonnet
 effort: high
 ---

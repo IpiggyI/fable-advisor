@@ -1,6 +1,6 @@
 ---
 name: worker-crux
-description: "`crux` 档的 `claude lane` 写入角色：接收按五部交付契约移交的一次交付物改动，在其 Files 范围内拥有实现，返回 diff 与核验证据。文件带路由档案该格的第一个 Claude 拨盘；要用格内的其他拨盘，派发时按次传入 `model` 和 `effort`。"
+description: "`crux` 档的 `claude lane` 写入角色：接收按五部交付契约移交的一次交付物改动，在其 Files 范围内拥有实现，返回 diff 与核验证据。"
 model: opus
 effort: medium
 ---

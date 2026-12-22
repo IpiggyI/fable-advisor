@@ -1,8 +1,8 @@
 ---
 name: explorer-crux
-description: "`crux` 档的只读 `explorer`：扫读一个读取范围，返回带逐字引用的 `file:line` 证据；用于判断卡的 `explorer` 判据交给 `explorer` 的阅读。文件带路由档案该格的第一个 Claude 拨盘；要用格内的其他拨盘，派发时按次传入 `model` 和 `effort`。"
+description: "`crux` 档的只读 `explorer`：扫读一个读取范围，返回带逐字引用的 `file:line` 证据；用于判断卡的 `explorer` 判据交给 `explorer` 的阅读。"
 model: sonnet
-effort: medium
+effort: high
 tools: Read, Grep, Glob
 ---
 

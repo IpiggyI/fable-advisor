@@ -19,8 +19,9 @@ GIT = shutil.which("git")
 SCENES = {
     "plan": ("agy", "advisor", "report", "gemini-4-neon[high]"),
     "work": ("codex", "worker", "implement", "gpt-6.3-astra[medium]"),
-    "review": ("codex", "advisor", "report", "gpt-6.3-astra[medium]"),
+    "review": ("agy", "advisor", "report", "gemini-4-neon[high]"),
 }
+GPT = ("--model", "gpt-6.3-astra")
 
 FAKE_CLI = r'''
 import hashlib, json, os, sys, time
@@ -269,7 +270,7 @@ class Dispatch(unittest.TestCase):
                        verification=[dict(exit_code=0), dict(exit_code=1)])
         (scripts / "run-codex.mjs").write_text(
             f"console.log(JSON.stringify({json.dumps(receipt)})); process.exitCode = 1;", encoding="utf-8")
-        result = self.run_dispatch("review")
+        result = self.run_dispatch("review", *GPT)
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertEqual(result.stdout.splitlines()[:4], [
             "run: verification_failed: Check failed.", "verification: 1 passed, 1 failed",
@@ -323,6 +324,7 @@ class Dispatch(unittest.TestCase):
             ("check", (), {}, "plan, review, work"),
             ("ui-copy", (), {}, "plan, review, work"),
             ("plan", (), {"slug": "../escape"}, "Use --slug"),
+            ("work", ("--model", "gemini-4-neon"), {}, "Pass a GPT model"),
         ]
         for name, args, kwargs, message in cases:
             with self.subTest(name=name, args=args, kwargs=kwargs):
@@ -488,7 +490,7 @@ class Dispatch(unittest.TestCase):
         )), encoding="utf-8")
 
     def test_codex_cooldown_failure_and_force(self):
-        result = self.run_dispatch("review", env={"DISPATCH_TEST_MODE": "fail"}, slug="failed")
+        result = self.run_dispatch("review", *GPT, env={"DISPATCH_TEST_MODE": "fail"}, slug="failed")
         _, receipt = self.assert_result(result, "review", "codex_failed")
         self.assertEqual(receipt["exit_status"], 9)
         files = list(self.cooldown.glob("*.json"))
@@ -496,9 +498,9 @@ class Dispatch(unittest.TestCase):
         record = json.loads(files[0].read_text(encoding="utf-8"))
         self.assertEqual((record["lane"], record["error_class"]), ("codex", "codex_failed"))
         end = datetime.fromisoformat(record["failed_at"].replace("Z", "+00:00")) + timedelta(seconds=300)
-        blocked = self.assert_rejected("review", end.isoformat(timespec="milliseconds").replace("+00:00", "Z"))
+        blocked = self.assert_rejected("review", end.isoformat(timespec="milliseconds").replace("+00:00", "Z"), *GPT)
         self.assertIn("--force", blocked.stderr)
-        call, _ = self.assert_result(self.run_dispatch("review", "--force"), "review")
+        call, _ = self.assert_result(self.run_dispatch("review", *GPT, "--force"), "review")
         self.assertNotIn("force", call["spec"])
         self.assertNotIn("lane", call["spec"])
 
@@ -519,13 +521,13 @@ class Dispatch(unittest.TestCase):
         runner.write_text(source.replace(default, "const DEFAULT_IDLE_TIMEOUT_SEC = 0.3;"), encoding="utf-8", newline="\n")
         self.script = scripts / "dispatch.mjs"
 
-        result = self.run_dispatch("review", env={"DISPATCH_TEST_MODE": "wait"})
+        result = self.run_dispatch("review", *GPT, env={"DISPATCH_TEST_MODE": "wait"})
         _, receipt = self.assert_result(result, "review", "idle_timeout")
         self.assertEqual(result.stdout.splitlines()[2], "verdict: (empty report)")
         self.assertEqual(receipt["idle_timeout_sec"], 0.3)
         records = [json.loads(file.read_bytes()) for file in self.cooldown.glob("*.json")]
         self.assertEqual([(entry["lane"], entry["error_class"]) for entry in records], [("codex", "idle_timeout")])
-        self.assert_rejected("review", "after idle_timeout", slug="retry")
+        self.assert_rejected("review", "after idle_timeout", *GPT, slug="retry")
         shutil.copyfile(SCRIPT.parents[1] / "skills/orchestration/lane-preamble.md", orchestration / "lane-preamble.md")
         result = self.run_dispatch("work", "--force", "--verification", "echo skipped", slug="idle-work",
                                    env={"DISPATCH_TEST_MODE": "wait"})
@@ -569,7 +571,7 @@ class Dispatch(unittest.TestCase):
                                                ("interrupted", None), ("interrupted", stopped))):
             record = dict(error_class=error, resumed_from="old-session", lane_finished_at=finished)
             (receipts / f"unrun-{i}.json").write_text(json.dumps(record), encoding="utf-8")
-        call, receipt = self.assert_result(self.run_dispatch("review", "--resume", "old-session"), "review")
+        call, receipt = self.assert_result(self.run_dispatch("review", *GPT, "--resume", "old-session"), "review")
         self.assertTrue(call["spec"]["objective"].startswith("=== Round 3 ===\nUser objective.\n\nInstructions for review."))
         self.assertEqual(call["spec"]["resume_session_id"], "old-session")
         self.assertIn("resume", call["args"])
@@ -578,20 +580,22 @@ class Dispatch(unittest.TestCase):
     def test_tier_defaults_and_overrides(self):
         self.init_git()
         for name, flags, model, effort in (
-            ("review", (), "gpt-6.3-astra", "medium"),
-            ("review", ("--tier", "crux"), "gpt-6.3-astra", "high"),
+            ("review", (), "gemini-4-neon", "high"),
+            ("review", ("--tier", "crux"), "gemini-4-neon", "xhigh"),
             ("plan", ("--tier", "crux"), "gemini-4-neon", "xhigh"),
             ("work", ("--tier", "crux"), "gpt-6.3-astra", "high"),
-            ("review", ("--effort", "low"), "gpt-6.3-astra", "low"),
+            ("review", ("--effort", "low"), "gemini-4-neon", "low"),
+            ("review", ("--tier", "crux", *GPT, "--effort", "high"), "gpt-6.3-astra", "high"),
             ("review", ("--model", "gpt-6.2-sol", "--effort", "low"), "gpt-6.2-sol", "low"),
             ("review", ("--model", "gpt-6.2-sol"), "gpt-6.2-sol", None),
             ("plan", ("--model", "gemini-4-neon-xhigh"), "gemini-4-neon-xhigh", None),
-            ("review", ("--model", "future-model"), "future-model", None),
+            ("work", ("--model", "future-model"), "future-model", None),
         ):
             with self.subTest(name=name, flags=flags):
                 result = self.run_dispatch(name, *flags)
                 call, receipt = self.assert_result(result, name)
                 self.assertEqual(call["spec"]["model"], model)
+                self.assertEqual(call["lane"], "agy" if model.startswith("gemini-") else "codex")
                 self.assertEqual(receipt["verification"], [])
                 if effort is None:
                     self.assertNotIn("effort", call["spec"])
@@ -628,7 +632,7 @@ class Dispatch(unittest.TestCase):
             with self.subTest(signal=stop):
                 ready = self.root / "cli-ready"
                 ready.unlink(missing_ok=True)
-                cmd, env = self.launch_args("review", (), ("--objective", "Interruptible."), stop.name,
+                cmd, env = self.launch_args("review", GPT, ("--objective", "Interruptible."), stop.name,
                                             {"DISPATCH_TEST_MODE": "wait"})
                 with subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                       encoding="utf-8") as child:

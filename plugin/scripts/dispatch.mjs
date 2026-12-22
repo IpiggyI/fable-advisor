@@ -102,6 +102,13 @@ function validateScene(scene, name) {
   if (!scene.after) throw new Error("Set after to non-empty single-line text");
 }
 
+// The lane follows the model's family, so a scene also reaches the other vendor's candidate in its cell.
+function selectLane(scene, model = "") {
+  const lane = model.startsWith("gpt-") ? "codex" : model.startsWith("gemini-") ? "agy" : scene.lane;
+  if (lane === "agy" && scene.mode !== "report") throw new Error(`Pass a GPT model: --scene ${scene.scene} cannot run on the read-only agy lane`);
+  return { ...scene, lane };
+}
+
 async function loadScene(name) {
   const directory = process.env.FABLE_DISPATCH_SCENES_DIR ?? path.join(ORCHESTRATION, "scenes");
   const file = path.join(directory, `${name}.md`);
@@ -325,7 +332,7 @@ Repeat --files and --verification for multiple entries.`);
   if (!(await stat(cwd).catch((error) => {
     throw new Error(`Pass an accessible directory as --cwd: ${errorMessage(error)}`);
   })).isDirectory()) throw new Error("Pass a directory as --cwd");
-  const scene = await loadScene(options["--scene"]);
+  const scene = selectLane(await loadScene(options["--scene"]), options["--model"]);
   const objective = options["--objective"] ?? await readFile(options["--objective-file"], "utf8").catch((error) => {
     throw new Error(`Pass a readable file as --objective-file: ${errorMessage(error)}`);
   });
