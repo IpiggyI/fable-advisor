@@ -1,6 +1,6 @@
 # 0050 — 7.4.0 收缩功能面：插件不拒绝工具调用，拒绝降成提醒，路由默认值由场景文件和代理文件代填，车道结果分三项交回
 
-- **Status**: accepted（2026-12-20 椰椰在功能面自检之后作出八项暂定选择；2026-12-21 椰椰确认八处补定，定版本号 7.4.0，并定下「除了椰椰本人的拍板，插件里的拒绝统一降成提醒」，经选择题确认七处补定；同日工单 01 的探针定下代理文件方案；随 7.4.0 发布；决策 6 中 `review` 场景的拨盘、决策 11 中三个代理文件的强度、决策 23 的取值已由 [ADR 0052](./0052-gemini-first-reviewer.md) 决策 1、2 修订）
+- **Status**: accepted（2026-12-20 椰椰在功能面自检之后作出八项暂定选择；2026-12-21 椰椰确认八处补定，定版本号 7.4.0，并定下「除了椰椰本人的拍板，插件里的拒绝统一降成提醒」，经选择题确认七处补定；同日工单 01 的探针定下代理文件方案；随 7.4.0 发布；决策 6 中 `review` 场景的拨盘、决策 11 中三个代理文件的强度、决策 23 的取值已由 [ADR 0052](./0052-gemini-first-reviewer.md) 决策 1、2 修订；决策 11、16、17、18 已被 [ADR 0054](./0054-widen-worker-default-review-slim-docs.md) 修订，决策 2、15 已被撤回，见「2026-12-26 追记」）
 - **Date**: 2026-12-21
 - **影响范围**:
   - 钩子：删除 `plugin/hooks/route-gate.py`、`plan-gate.py`；`edit-gate.py` 改为 `judgment-reminder.py`，`receipt-gate.py` 改为 `receipt-reminder.py`；`hooks.json`、`session-start.py`、`subagent-start.py`。测试 `tests/test_judgment_reminder.py`、`test_receipt_reminder.py`（随钩子改名）、`test_hook_launcher.py`、`test_session_start.py`、`test_subagent_start.py`；删除 `test_route_gate.py`、`test_plan_gate.py`、`test_routing_profile_parity.py`。
@@ -159,3 +159,7 @@
 ## 决策门核对
 
 本 ADR 推翻 ADR 0048 第二期的既定方案，并改变运行器规格字段、钩子行为和代理文件名这些对外接口，属于决策类型门「推翻既定方案」和「改公共接口」。方案经讨论区话题 `fa-surface-audit`（claude、gemini、gpt 三个窗口，2026-12-20）讨论，由椰椰 2026-12-20 和 2026-12-21 逐项选定，规格与分工表经椰椰批准。
+
+## 2026-12-26 追记：判断行提醒换成输出量提醒，代理文件减为两个
+
+[ADR 0054](./0054-widen-worker-default-review-slim-docs.md) 撤回决策 2 和 15：判断行删除，它的提醒换成按主会话输出量计数的提醒。决策 11 的六个代理文件减为 `worker.md` 和 `advisor.md`。决策 16 去掉「派 GPT 车道」这一触发条件。决策 17 的盲双轨对三类决定改为默认先做，椰椰可以跳过。决策 18 改为产品行为改动默认评审一次。决策 4 的标记目录沿用，也存放输出量的计数。复盘条件 4 中判断行提醒的部分随之失效。其余决策不变，插件仍不拒绝任何工具调用。

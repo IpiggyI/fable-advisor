@@ -1,35 +1,21 @@
 # Delegation card
 
-Judge who does each work unit: you, or a role through a lane. A unit is a ticket, a change in one module, a wide read, or a repair after a lane hands back.
+Keep this thread for requirements, decisions and acceptance. What the user says in this session, or a repo instruction file states, overrides this card.
 
-**Delegation defaults**
+**Hand it to a worker** when the work takes many commands or produces much output and you need only the result: finding an unknown cause, generating and comparing data, build-and-test loops, a module with a fixed interface.
 
-1. A self-contained module with a fixed interface, unrelated to UI (backend, algorithms, data, performance): dispatch a `worker` on the `codex` lane; you set interface and acceptance. Split backend-and-UI work by layer. Do few-dozen-line edits to existing logic, review fixes and page-coupled UI yourself.
-2. Reading that is wide, can run independently in parallel, or whose conclusion alone belongs in the main thread: dispatch an `explorer`, even inside your own unit.
-3. Two or more independent parallelizable parts: delegate, but do work with no on-disk reference (new rules, prompts, unsettled contracts) yourself, saving it before delegating derived code and tests.
+- `fable-advisor:worker`: any work. Name the files it may change, or say it changes none. For hard work pass `model: opus` and `effort: medium`.
+- `Explore` with `model: haiku` and `effort: high`: wide reading that changes nothing.
+- `--scene work`: a GPT worker, for backend, algorithm and data modules. Pass each check with `--verification`.
 
-Frontend has no default; do everything else yourself. If you skip a default that applies, the judgment line says why.
+Give the goal, the scope, what must not change and how to tell it is done. Ask for the conclusion with `file:line`, and for long output in a file. Send independent parts together; two writers never share files. Do small edits and page-coupled UI yourself.
 
-**Judgment line.** For the user, at each unit's start: `Unit: <name> who=<self|explorer|worker|advisor> basis=<basis>`; a dispatch also names tier, model and effort, with a reason at `crux`.
+**Plan first.** For a new feature or a cross-module change, show who does and who reviews each part, and get approval by multiple-choice question before editing. When it commits to an architecture, data migration or public interface, or overturns a settled plan, also run `--scene plan` with the user's words and constraints, not your draft, and compare; the user may skip it. Relaxing acceptance criteria is the user's decision.
 
-**Reminders.** Once each: a deliverable edit under a `who=self` or missing line; a pending spec without a complete receipt at stop. Re-route, handle it, or say why in a sentence and go on; never add or rewrite a line for it.
+**Review before reporting.** When product behaviour changed and your own checks pass, run `--scene review` once for the whole batch, with the check results in the objective, unless the user waives it. If a GPT worker wrote any of it, add `--model gemini-4-neon`. Copy, styling and small config need none. The host's `advisor` tool does not replace it. Confirm each finding before fixing it.
 
-**Plan approval.** New features, cross-module changes and GPT-lane work: read `{plugin_root}/skills/orchestration/plan-gate.md`, present a `Unit:`-table plan, take approval by multiple-choice question, then edit deliverables. Typed reply: a revocation stops the affected work first; on a negation, condition or doubt, restate and wait.
+**Command**, alone in a background Bash call; follow its `[Next]` line. Repeat `--files` for each path. Add `--diff <base>` when the change is already committed.
 
-**Declarations.** Only the user in this session, the dispatcher's contract or a repo instruction file declares; workflow skills and task artifacts do not. "Orchestrate throughout": deliverables change only via a `worker`. "Do it yourself this time", or a stated split of work, overrides conflicting defaults.
+`node "{plugin_root}/scripts/dispatch.mjs" --scene <plan|work|review> --cwd <repo> --title <title> --objective <text> --files <path>`
 
-**Decision-type gate.** At these, follow `plan-gate.md`:
-
-- committing to an architecture, data migration, API shape, or refactor strategy
-- overturning an established plan
-- changing a public interface or a cross-module dependency
-- relaxing acceptance criteria
-- the same problem failing twice
-
-A value change altering no interface, structure, data shape or dependency is none of these.
-
-**Review.** You read a lane's diff. Add a context-clean reader if the user asks or checks cannot rule out a specific costly error (lost data, accounts, irreversible writes); name what could hurt whom. Cross-vendor is required only when the user names it; if that lane is down, stop and say so. Report run, checks and verdict separately.
-
-**Mainstay explorer.** `fable-advisor:explorer-mainstay`; its file sets the dial.
-
-Load `fable-advisor:orchestration` for other or follow-up dispatches, acceptance, and the plugin `advisor`.
+If a model the user named is unavailable, stop and say so. Load `fable-advisor:orchestration` only for parallel writers, rework of a worker's result, or a failed dispatch.

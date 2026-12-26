@@ -518,7 +518,7 @@ def case_legacy_model_on_real_route():
         calls = [json.loads(line) for line in call_log.read_text().splitlines()]
         [args] = [args for args in calls if args != ["--version"]]
         assert args[args.index("--model") + 1] == "gpt-6.2-sol", args
-        assert "model_reasoning_effort=medium" in args, args
+        assert args[args.index("--effort") + 1] == "medium", args
 
 
 def case_schema_defaults_and_validation():
@@ -567,11 +567,11 @@ def case_schema_defaults_and_validation():
             assert args[args.index("--model") + 1] == "future-model", args
             assert "future-model is not on the known list" in result.stderr, result.stderr
             if "effort" in fields:
-                assert "model_reasoning_effort=extreme" in args and "service_tier=slow" in args, args
+                assert args[args.index("--effort") + 1] == "extreme" and "service_tier=slow" in args, args
                 for key, value in fields.items():
                     assert receipt[key] == value and f"{value} is not on the known list" in result.stderr
             else:
-                assert receipt["effort"] is None and not any("model_reasoning_effort" in arg for arg in args), args
+                assert receipt["effort"] is None and "--effort" not in args, args
 
         result, unknown = run_runner(codex, cwd, base_spec(surprise=True), bin_dir)
         assert unknown["error_class"] == "spec_invalid"
@@ -866,7 +866,7 @@ def case_codex_no_model_switch():
         assert receipt["effort"] == "medium"
         assert receipt["fallback_reason"] is None
         assert receipt["error_class"] == "codex_failed"
-        assert "model_reasoning_effort=medium" in attempts[0]
+        assert attempts[0][attempts[0].index("--effort") + 1] == "medium"
         print(
             "ASSERT no fallback: error=codex_failed model_used=gpt-6.3-astra "
             "fallback_reason=null attempts=1"
@@ -910,7 +910,7 @@ def case_codex_no_model_switch_boundaries():
         assert receipt["model_used"] == "gpt-6.2-sol"
         assert receipt["effort"] == "high"
         assert receipt["fallback_reason"] is None
-        assert "model_reasoning_effort=high" in attempts[0]
+        assert attempts[0][attempts[0].index("--effort") + 1] == "high"
 
     with tempfile.TemporaryDirectory() as tmp:
         receipt, attempts = run_codex_mode(
@@ -1265,8 +1265,8 @@ def case_idle_and_wall_deadlines():
     assert receipt["error_class"] == "timeout" and receipt["codex_session_id"] is None, receipt
     assert receipt["next_action"] == (
         "A clock cut the lane before it reported a session id, so it cannot resume. Delete the pending spec, "
-        "tell the user, and re-route the contract unchanged to the next candidate in the cell, in the profile's "
-        'lane order (SKILL.md "Re-routing"); this is not a capability failure.'
+        "tell the user, and dispatch the same contract to `fable-advisor:worker`; if the user named this lane or model, "
+        "stop and ask instead."
     ), receipt
     assert pending_kept
 

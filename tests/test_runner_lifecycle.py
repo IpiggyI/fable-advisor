@@ -1,17 +1,29 @@
 #!/usr/bin/env python3
 """Offline regressions for inherited pipes after a lane process exits."""
+import contextlib
+import io
 import json
 import os
 import signal
 import subprocess
 import tempfile
 import time
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from test_runner_contract import (
     base_spec, copy_runner, fake_git, process_is_running, run_runner,
     write_executable,
 )
+
+
+def skewed_clock(tmp, rate):
+    """Run the system clock at another rate; durations the runner measures must not follow it."""
+    preload = Path(tmp) / "skewed-clock.cjs"
+    preload.write_text(
+        "const now = Date.now, start = now();\n"
+        f"Date.now = () => start + Math.round((now() - start) * {rate});\n", encoding="utf-8")
+    return {"NODE_OPTIONS": "--require=" + str(preload)}
 
 
 def case_inherited_pipes(mode="inherited"):
@@ -51,6 +63,8 @@ raise SystemExit(7 if mode == "nonzero" else 0)
 ''')
         runner = copy_runner(tmp, "run-codex.mjs")
         env_extra = {"PIDS": str(Path(tmp) / "pids.json"), "PIPE_MODE": mode}
+        if mode in ("drain", "timeout"):
+            env_extra.update(skewed_clock(tmp, 0.01))
         if mode == "kill_failed":
             preload = Path(tmp) / "kill-failed.cjs"
             preload.write_text("process.kill = () => true;\n", encoding="utf-8")
@@ -231,7 +245,8 @@ time.sleep(60)
                 ),
                 bin_dir,
                 {"PIDS": str(pids_path), "SIGNAL_LOG": str(signal_log),
-                 "BEHAVIOUR": behaviour, "STOP_PATH": path},
+                 "BEHAVIOUR": behaviour, "STOP_PATH": path,
+                 **(skewed_clock(tmp, 10) if behaviour == "ignore" else {})},
                 pending=True, timeout=15,
             )
             elapsed = time.monotonic() - started
@@ -263,34 +278,34 @@ time.sleep(60)
                         os.kill(pid, signal.SIGKILL)
 
 
+CASES = (
+    *(("pipes", case_inherited_pipes, (mode,)) for mode in (
+        "redirected", "inherited", "nonzero", "drain", "timeout", "idle", "interrupt", "kill_failed")),
+    *(("sigint grace", case_sigint_grace, args) for args in (
+        ("timeout", "trap"), ("idle", "trap"), ("interrupt", "trap"), ("timeout", "ignore"))),
+    *(("auxiliary pipes", case_auxiliary_pipes, (stage,)) for stage in ("preflight", "git", "verify")),
+)
+
+
+def run_case(index):
+    label, case, args = CASES[index]
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        try:
+            case(*args)
+            return False, output.getvalue()
+        except Exception as error:
+            print("FAIL %s: codex %s: %s: %s" % (label, " ".join(args), type(error).__name__, error))
+            return True, output.getvalue()
+
+
 def main():
     failed = 0
-    for mode in ("redirected", "inherited", "nonzero", "drain", "timeout", "idle",
-                 "interrupt", "kill_failed"):
-        try:
-            case_inherited_pipes(mode)
-        except Exception as error:
-            failed += 1
-            print("FAIL pipes: %s %s: %s: %s" % (
-                "codex", mode, type(error).__name__, error,
-            ))
-    for path, behaviour in (("timeout", "trap"), ("idle", "trap"),
-                            ("interrupt", "trap"), ("timeout", "ignore")):
-        try:
-            case_sigint_grace(path, behaviour)
-        except Exception as error:
-            failed += 1
-            print("FAIL sigint grace: %s %s %s: %s: %s" % (
-                "codex", path, behaviour, type(error).__name__, error,
-            ))
-    for stage in ("preflight", "git", "verify"):
-        try:
-            case_auxiliary_pipes(stage)
-        except Exception as error:
-            failed += 1
-            print("FAIL auxiliary pipes: %s %s: %s: %s" % (
-                "codex", stage, type(error).__name__, error,
-            ))
+    # Most of each case is a fixed wait. More workers can starve the 0.3-second time caps on a small machine.
+    with ProcessPoolExecutor(max_workers=4) as pool:
+        for case_failed, output in pool.map(run_case, range(len(CASES))):
+            failed += case_failed
+            print(output, end="")
     return 1 if failed else 0
 
 

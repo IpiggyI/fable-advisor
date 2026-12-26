@@ -62,17 +62,23 @@ class RoutingDefaults(unittest.TestCase):
     def test_agent_files(self):
         table = candidates()
         files = sorted(path.stem for path in (PLUGIN / "agents").glob("*.md"))
-        expected = sorted(f"{role}-{tier}" for role in ("explorer", "worker", "advisor")
-                          for tier in ("mainstay", "crux"))
-        self.assertEqual(files, expected)
-        for name in expected:
-            role, tier = name.split("-")
+        self.assertEqual(files, ["advisor", "worker"])
+        for name in files:
             with self.subTest(agent=name):
                 text = (PLUGIN / f"agents/{name}.md").read_text(encoding="utf-8")
                 front = dict(line.split(": ", 1) for line in text.split("---\n")[1].splitlines())
-                model, effort = next(dial for dial in table[role, tier] if dial[0] in CLAUDE)
+                model, effort = next(dial for dial in table[name, "mainstay"] if dial[0] in CLAUDE)
                 self.assertEqual(front["name"], name)
                 self.assertEqual((front["model"], front["effort"]), (model, effort))
+
+    def test_fallback_dials_are_the_other_vendor(self):
+        source = (PLUGIN / "scripts/dispatch.mjs").read_text(encoding="utf-8")
+        block = source.split("const FALLBACK_DIALS = {", 1)[1].split("};", 1)[0]
+        dials = dict(re.findall(r'(plan|review): \["(.+?)"\]', block))
+        for scene, family in (("plan", "gpt-"), ("review", "gemini-")):
+            for tier in ("mainstay", "crux"):
+                model, effort = next(d for d in candidates()["advisor", tier] if d[0].startswith(family))
+                self.assertEqual(dials[scene].split('", "'), ["--model", model, "--effort", effort])
 
     def test_runner_models(self):
         models = {model for row in candidates().values() for model, _ in row}

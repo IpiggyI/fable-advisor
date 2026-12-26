@@ -22,6 +22,16 @@ const OPTIONS = new Set([
 const REPEATABLE = new Set(["--files", "--verification"]);
 const RESULTS_ADVICE = "To show the reader existing check results, pass the receipt or output file paths with --files, or write them into the objective.";
 const DIFF_LIMIT = 60 * 1024;
+const LAST_ROUND = 3;
+const UNAVAILABLE = {
+  agy: new Set(["agy_unavailable", "agy_failed", "cooldown", "idle_timeout"]),
+  codex: new Set(["codex_unavailable", "preparation_stalled", "codex_failed"]),
+};
+// The other vendor's advisor dials in routing-profile.md, for a plan without Gemini and a review without GPT.
+const FALLBACK_DIALS = {
+  plan: ["--model", "gpt-6.3-astra", "--effort", "high"],
+  review: ["--model", "gemini-4-neon", "--effort", "xhigh"],
+};
 const runtime = { diagnostic, forcedCleanup: false };
 
 function diagnostic(message) {
@@ -166,12 +176,13 @@ async function roundNumber(directory, id) {
   return count + 1;
 }
 
-async function checkCooldown(lane, force) {
-  if (lane !== "codex") return;
-  const cooldown = await readCooldown(lane);
-  if (!cooldown || force) return;
+async function checkCooldown(scene, options) {
+  if (scene.lane !== "codex") return;
+  const cooldown = await readCooldown("codex");
+  if (!cooldown || options["--force"]) return;
   const end = new Date(Date.parse(cooldown.failed_at) + COOLDOWN_MS).toISOString();
-  throw new Error(`codex is in cooldown until ${end} after ${cooldown.error_class}. Wait until then or pass --force to proceed now.`);
+  throw new Error(`codex is in cooldown until ${end} after ${cooldown.error_class}. Wait until then or pass --force to proceed now.${
+    scene.scene === "review" ? ` To review with Gemini instead, run: ${replacementCommand(options)}` : ""}`);
 }
 
 function inlineDiff(diff) {
@@ -221,7 +232,26 @@ function printOutcome(receipt, mode, commandCount) {
   }
 }
 
-async function summarize(result, scene, receipts, raw, commandCount) {
+function replacementCommand(options) {
+  // The failed run's slug still names its pending spec, and its session belongs to the failed lane.
+  const dropped = new Set(["--slug", "--resume", "--model", "--effort", "--force"]);
+  const args = Object.entries(options).filter(([key]) => !dropped.has(key))
+    .flatMap(([key, value]) => [value].flat().flatMap((item) => [key, item]));
+  return ["node", fileURLToPath(import.meta.url), ...args, ...FALLBACK_DIALS[options["--scene"]]]
+    .map((arg) => /^[\w./:=-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", "'\\''")}'`).join(" ");
+}
+
+function printReplacement(scene, options, pending) {
+  const start = `replacement: If the user named this model, stop and tell the user. Otherwise delete ${pending}, tell the user, and`;
+  if (scene.scene === "review" && scene.lane === "agy") {
+    console.log(`${start} dispatch \`fable-advisor:advisor\` with the diff.`);
+  } else if ((scene.scene === "review") === (scene.lane === "codex")) {
+    console.log(`${start} run the replacement_command.`);
+    console.log(`replacement_command: ${replacementCommand(options)}`);
+  }
+}
+
+async function summarize(result, scene, receipts, raw, { commandCount, round, options, pending }) {
   try {
     if (result.spawnError) throw result.spawnError;
     const receipt = JSON.parse(result.stdout);
@@ -240,13 +270,16 @@ async function summarize(result, scene, receipts, raw, commandCount) {
       next_action: receipt.next_action,
       session_id: session, receipt_path: written ? file : null,
     })) console.log(`${key}: ${value ?? "(none)"}`);
+    if (scene.scene !== "work" && UNAVAILABLE[scene.lane].has(receipt.error_class)) printReplacement(scene, options, pending);
     if (scene.lane === "codex" && ["codex_failed", "idle_timeout"].includes(receipt.error_class)) {
       await recordCooldown("codex", receipt.error_class);
     }
   } catch (error) {
     diagnostic(`Cannot summarize the ${scene.lane} run: ${errorMessage(error)}`);
   }
-  console.log(`[Next] ${scene.after}`);
+  const stop = round >= LAST_ROUND
+    ? ` This was round ${round}: if a problem remains, start no further round; give the user the open problems and the options.` : "";
+  console.log(`[Next] ${scene.after}${stop}`);
   return result.code ?? (result.signal ? 128 + constants.signals[result.signal] : 1);
 }
 
@@ -271,14 +304,15 @@ async function dispatch(options, scene, cwd, spec) {
   }
   const control = path.join(cwd, ".fable-advisor");
   const receipts = path.join(control, "receipts");
+  let round = 1;
   if (spec.resume_session_id) {
-    const round = await roundNumber(receipts, spec.resume_session_id);
+    round = await roundNumber(receipts, spec.resume_session_id);
     spec.objective = `=== Round ${round} ===\n${spec.objective}`;
   }
   const slug = options["--slug"] ?? `${scene.scene}-${Date.now()}`;
   if (options["--title"] !== undefined) spec.title = validateTitle(options["--title"], slug, diagnostic);
   const pending = path.join(control, "pending", `${slug}.json`);
-  await checkCooldown(scene.lane, options["--force"]);
+  await checkCooldown(scene, options);
   await requireFreePendingPath(pending);
   let scratch;
   try {
@@ -291,6 +325,10 @@ async function dispatch(options, scene, cwd, spec) {
         const file = path.join(scratch, "review.diff");
         await writeFile(file, diff, { mode: 0o600 });
         spec.objective += `\n\nRead the review diff at ${JSON.stringify(file)}.`;
+      } else {
+        const note = `The review diff against ${options["--diff"] ?? "HEAD"} is empty.`;
+        diagnostic(`${note} If the change is already committed, pass --diff <base> with the commit before it.`);
+        spec.objective += `\n\n${note}`;
       }
     }
     const raw = `${JSON.stringify(spec, null, 2)}\n`;
@@ -302,7 +340,7 @@ async function dispatch(options, scene, cwd, spec) {
       throw error;
     }
     const result = await runLane(scene.lane, pending, cwd, options["--force"]);
-    return await summarize(result, scene, receipts, raw, commandCount);
+    return await summarize(result, scene, receipts, raw, { commandCount, round, options, pending });
   } finally {
     if (scratch) {
       try {
@@ -318,10 +356,25 @@ async function main() {
   if (process.argv[2] === "--help") {
     console.log(`Usage: node dispatch.mjs --scene <scene> --cwd <directory> (--objective <text> | --objective-file <path>)
 Scenes: ${SCENES.join(", ")}
-Options: --slug <name> --title <text> --files <path> --interfaces <text> --constraints <text>
-         --verification <command> --diff <base> --resume <id> --tier <tier> --model <model>
-         --effort <effort> --basis-kind <kind> --basis-ref <ref> --force --help
-Repeat --files and --verification for multiple entries.`);
+  plan    an independent plan by Gemini, read-only
+  review  a review by GPT, read-only, with the diff attached; with --model gemini-4-neon, by Gemini
+  work    an implementation by a GPT worker
+Options:
+  --files <path>            work: the files it may change; plan, review: the files to read. A review with
+                            --files attaches a diff per file, without it the whole working tree's diff. Repeatable.
+  --diff <base>             diff against this revision instead of HEAD
+  --verification <command>  work only: a check the runner runs after the worker and records. Repeatable.
+  --interfaces <text>       contracts the result must match
+  --constraints <text>      what must not change
+  --title <text>            the session name the user sees
+  --resume <id>             continue the session of an earlier run
+  --tier <mainstay|crux>    crux takes the scene's stronger dial
+  --model <model>           another model; a gpt- or gemini- model runs on its own lane
+  --effort <effort>         another reasoning effort
+  --slug <name>             the pending spec's file name
+  --basis-kind <kind> --basis-ref <ref>  labels recorded in the receipt
+  --force                   run during a cooldown
+  --help`);
     return 0;
   }
   if (process.env.FABLE_LANE_ACTIVE === "1") {

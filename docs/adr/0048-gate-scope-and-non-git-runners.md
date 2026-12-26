@@ -1,6 +1,6 @@
 # 0048 — 门禁以启动目录定根并一直拒绝无判断行的写入，运行器按 Files 摘要判断改动，标题不再拦派发，GPT `worker` 的改动交 claude 车道验收
 
-- **Status**: accepted（2026-12-19 椰椰在讨论区话题 `fable-gate-port` 定下决定单，同日批准第一期方案；随 7.3.0 发布；决策 4 已被 [ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 撤回并改为提醒一次，决策 5 随判断范围的规则删除而失效，决策 12 已被 ADR 0050 修订，第二期决策 14 至 20 已被 ADR 0050 撤回，见「2026-12-21 追记」；决策 12 已由 [ADR 0052](./0052-gemini-first-reviewer.md) 决策 2、4 修订：默认读者是 Gemini，claude 车道在 agy 车道不可用时接替）
+- **Status**: accepted（2026-12-19 椰椰在讨论区话题 `fable-gate-port` 定下决定单，同日批准第一期方案；随 7.3.0 发布；决策 4 已被 [ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 撤回并改为提醒一次，决策 5 随判断范围的规则删除而失效，决策 12 已被 ADR 0050 修订，第二期决策 14 至 20 已被 ADR 0050 撤回，见「2026-12-21 追记」；决策 12 已由 [ADR 0052](./0052-gemini-first-reviewer.md) 决策 2、4 修订：默认读者是 Gemini，claude 车道在 agy 车道不可用时接替；决策 1、2、3 随判断行提醒被 [ADR 0054](./0054-widen-worker-default-review-slim-docs.md) 决策 5、8 撤回而失效，决策 12 的默认读者由其决策 11 改为：GPT 写过的改动由 Gemini 评审，其余由 GPT 评审）
 - **Date**: 2026-12-19
 - **影响范围**:
   - 钩子：`plugin/hooks/edit-gate.py`、`receipt-gate.py`、`hooks.json`；测试 `tests/test_edit_gate.py`、`test_receipt_gate.py`、`test_hook_launcher.py`（新建）。

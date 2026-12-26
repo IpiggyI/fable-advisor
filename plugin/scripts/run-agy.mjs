@@ -6,6 +6,7 @@ import { constants } from "node:fs";
 import { access, lstat, mkdtemp, readFile, realpath, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { performance } from "node:perf_hooks";
 import { createInterface } from "node:readline";
 import {
   acquireRunningMarker, COOLDOWN_MS, createDeadlineTimer, emitReceiptWithStatus, errorMessage,
@@ -15,7 +16,7 @@ import {
 
 const WINDOWS = process.platform === "win32";
 const DEFAULT_IDLE_SEC = 600;
-const DEFAULT_EFFORTS = new Map([["gemini-4-neon", "high"]]);
+const DEFAULT_EFFORTS = new Map([["gemini-4-neon", "xhigh"]]);
 const VALID_EFFORTS = new Set(["low", "medium", "high", "xhigh", "max"]);
 const PREAMBLE = new URL("../skills/orchestration/lane-preamble-report.md", import.meta.url);
 const SPEC_KEYS = new Set([
@@ -234,7 +235,7 @@ async function executeAgy(child, spec, receipt, progress) {
     : createDeadlineTimer(spec.timeout_sec * 1_000, () => stop("total"));
   const onActivity = () => {
     progress.events += 1;
-    progress.lastEventAt = Date.now();
+    progress.lastEventAt = performance.now();
     cancelIdle();
     cancelIdle = createDeadlineTimer(spec.idle_timeout_sec * 1_000, onIdle);
   };

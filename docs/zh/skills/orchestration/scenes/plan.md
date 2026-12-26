@@ -3,10 +3,10 @@ scene: plan
 lane: agy
 role: advisor
 mode: report
-mainstay_dial: gemini-4-neon[high]
+mainstay_dial: gemini-4-neon[xhigh]
 crux_dial: gemini-4-neon[xhigh]
 auto_diff: false
-after: 对照代码核验每一条 [inferred]，再并入你的方案；说明哪些一致、采纳了哪些、排除了哪些、还有哪些分歧。
+after: 对照代码核验每一条 [inferred] 和每一项关键主张，再把这份方案与你自己的草稿合并。告诉用户哪些地方一致、采纳了哪些以及原因、代码排除了哪些、还有什么待决定。Gemini 可以运行命令，所以要检查 git status。
 ---
 <!-- Prompt structure adapted from agent-cast (MIT License). -->
 为上面的目标独立起草一份方案。阅读列出的文件，以及它们引向的代码；不要改动任何内容。

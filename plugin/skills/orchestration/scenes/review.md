@@ -1,12 +1,12 @@
 ---
 scene: review
-lane: agy
+lane: codex
 role: advisor
 mode: report
-mainstay_dial: gemini-4-neon[high]
-crux_dial: gemini-4-neon[xhigh]
+mainstay_dial: gpt-6.3-astra[high]
+crux_dial: gpt-6.3-astra[high]
 auto_diff: true
-after: Grade every finding yourself; only findings you grade blocking go back as rework. If round 2 still has blocking findings, or one spot has blocking findings in two consecutive rounds, follow the Review rounds rule in SKILL.md.
+after: Check every finding against the code and grade it yourself; only findings you grade blocking are fixed or sent back. If round 2 still has blocking findings, stop and give the user them and the options (accept, continue, change the plan). Gemini can run commands, so check git status after a Gemini review.
 ---
 <!-- Prompt structure adapted from agent-cast (MIT License). -->
 Review the change above against its contract. Read the diff and the code around it; the receipt's check results are evidence, so do not rerun them.

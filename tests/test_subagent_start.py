@@ -64,14 +64,14 @@ def case_role_pool():
         re.search(r"^name: (\S+)$", file.read_text(encoding="utf-8"), re.MULTILINE)[1]
         for file in sorted((PLUGIN / "agents").glob("*.md"))
     ]
-    assert len(names) == 6, names
+    assert names == ["advisor", "worker"], names
     for name in names:
-        filename = "lane-preamble.md" if name.startswith("worker-") else "lane-preamble-report.md"
+        filename = "lane-preamble.md" if name == "worker" else "lane-preamble-report.md"
         assert_injected(run_hook(payload("fable-advisor:" + name)), filename)
 
 
 def case_unrelated():
-    for name in ("general-purpose", "Explore", "saprobe:scout", "other:fable-advisor:worker-mainstay"):
+    for name in ("general-purpose", "Explore", "saprobe:scout", "other:fable-advisor:worker", "fable-advisor:worker-mainstay"):
         result = run_hook(payload(name))
         assert result.returncode == 0 and not result.stderr and json.loads(result.stdout) == {}, result
 
@@ -81,7 +81,7 @@ def case_fail_open():
         hooks = Path(tmp) / "hooks"
         hooks.mkdir()
         copied = Path(shutil.copy2(HOOK, hooks))
-        for result in (run_hook(payload("fable-advisor:worker-mainstay"), copied), run_hook("{invalid")):
+        for result in (run_hook(payload("fable-advisor:worker"), copied), run_hook("{invalid")):
             assert result.returncode == 0 and json.loads(result.stdout) == {}, result
             lines = result.stderr.splitlines()
             assert len(lines) == 1 and lines[0].startswith("fable-advisor SubagentStart skipped:"), result
@@ -89,13 +89,13 @@ def case_fail_open():
 
 def case_wiring():
     entry, = hook_entries("SubagentStart")
-    assert_injected(run_shell_hook(entry, payload("fable-advisor:worker-mainstay")), "lane-preamble.md")
+    assert_injected(run_shell_hook(entry, payload("fable-advisor:worker")), "lane-preamble.md")
     result = run_shell_hook(entry, payload("Explore"), expect_no_python=True)
     assert result.returncode == 0 and not result.stderr and json.loads(result.stdout) == {}, result
 
 
 CASES = [
-    ("all six role-pool names receive their exact preamble", case_role_pool),
+    ("both plugin agents receive their exact preamble", case_role_pool),
     ("unrelated agent types are ignored", case_unrelated),
     ("invalid input and missing preambles fail open", case_fail_open),
     ("SubagentStart hook command under sh", case_wiring),

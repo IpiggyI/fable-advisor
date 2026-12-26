@@ -295,7 +295,7 @@ class AgyRunner(unittest.TestCase):
             args = self.calls()[-1]["args"]
             self.assertEqual(args[:2], ["--model", model])
             if model == MODEL:
-                self.assertEqual(args[2:4], ["--effort", "high"])
+                self.assertEqual(args[2:4], ["--effort", "xhigh"])
             else:
                 self.assertIn("future-model is not on the known list", self.stderr)
                 self.assertNotIn("--effort", args)

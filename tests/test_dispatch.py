@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import signal
 import subprocess
@@ -17,11 +18,12 @@ SCRIPT = Path(__file__).resolve().parents[1] / "plugin/scripts/dispatch.mjs"
 NODE = shutil.which("node")
 GIT = shutil.which("git")
 SCENES = {
-    "plan": ("agy", "advisor", "report", "gemini-4-neon[high]"),
+    "plan": ("agy", "advisor", "report", "gemini-4-neon[xhigh]"),
     "work": ("codex", "worker", "implement", "gpt-6.3-astra[medium]"),
-    "review": ("agy", "advisor", "report", "gemini-4-neon[high]"),
+    "review": ("codex", "advisor", "report", "gpt-6.3-astra[high]"),
 }
 GPT = ("--model", "gpt-6.3-astra")
+GEMINI = ("--model", "gemini-4-neon")
 
 FAKE_CLI = r'''
 import hashlib, json, os, sys, time
@@ -204,7 +206,7 @@ class Dispatch(unittest.TestCase):
         self.assertIn(f"session_id: {receipt.get('codex_session_id') or receipt.get('agy_conversation_id') or '(none)'}\n",
                       result.stdout)
         self.assertIn(f"receipt_path: {file}\n", result.stdout)
-        self.assertEqual(result.stdout.splitlines()[-1], f"[Next] Inspect the {name} receipt.")
+        self.assertTrue(result.stdout.splitlines()[-1].startswith(f"[Next] Inspect the {name} receipt."), result.stdout)
         return call, receipt
 
     def assert_rejected(self, name, message, *args, allow_git=False, **kwargs):
@@ -243,7 +245,7 @@ class Dispatch(unittest.TestCase):
                 self.assertRegex(call["slug"], rf"^{name}-\d+$")
                 pending = self.control / "pending" / f"{call['slug']}.json"
                 self.assertIn(["writeFile", str(pending), "wx"], self.read_log(self.activity_path))
-                self.assertEqual(spec["objective"], f"User objective.\n\nInstructions for {name}.")
+                self.assertTrue(spec["objective"].startswith(f"User objective.\n\nInstructions for {name}."))
                 self.assertIn(spec["objective"], call["prompt"])
                 self.assertEqual((spec["role"], spec["mode"], spec["tier"]), (role, mode, "mainstay"))
                 self.assertEqual(f"{spec['model']}[{spec['effort']}]", dial)
@@ -471,6 +473,106 @@ class Dispatch(unittest.TestCase):
         self.assertIn("--files", call["spec"]["objective"])
         self.assertNotIn("diff_file", call)
 
+    def test_empty_git_review_says_so_to_both_sides(self):
+        self.init_git()
+        for args, base in (((), "HEAD"), (("--files", "tracked.txt"), "HEAD"), (("--diff", "HEAD"), "HEAD")):
+            with self.subTest(args=args):
+                result = self.run_dispatch("review", *args)
+                call, _ = self.assert_result(result, "review")
+                self.assertIn(f"The review diff against {base} is empty.", call["spec"]["objective"])
+                self.assertIn(f"The review diff against {base} is empty.", result.stderr)
+                self.assertIn("--diff <base>", result.stderr)
+        self.tracked.write_bytes(b"Edited.\n")
+        result = self.run_dispatch("review")
+        self.assert_result(result, "review")
+        self.assertNotIn("is empty", result.stderr)
+
+    def replacement(self, result):
+        start = result.stdout.index("replacement: ")
+        return result.stdout[start:result.stdout.index("\n[Next]")]
+
+    def test_unavailable_lane_names_a_runnable_replacement(self):
+        self.init_git()
+        objective = "Check the user's $HOME \"quote\".\nSecond line."
+        for scene, lane, args in (
+            ("review", "codex", ["--model", "gemini-4-neon", "--effort", "xhigh"]),
+            ("plan", "agy", ["--model", "gpt-6.3-astra", "--effort", "high"]),
+        ):
+            with self.subTest(scene=scene):
+                self.install_cli(lane)
+                name = lane + (".cmd" if os.name == "nt" else "")
+                (self.bin / name).unlink()
+                result = self.run_dispatch(scene, "--tier", "crux", "--files", "tracked.txt", "--resume", "old",
+                                           objective=("--objective", objective))
+                self.assertEqual(result.returncode, 1)
+                self.assertTrue(result.stdout.startswith(f"run: {lane}_unavailable"), result.stdout)
+                pending = self.control / "pending/job.json"
+                text = self.replacement(result)
+                self.assertIn(str(pending), text)
+                command = shlex.split(text.split("replacement_command: ", 1)[1])
+                self.assertEqual(command[2:], ["--scene", scene, "--cwd", str(self.cwd), "--objective", objective,
+                                               "--tier", "crux", "--files", "tracked.txt", *args])
+                pending.unlink()
+                rerun = subprocess.run([NODE, *command[1:]], env={**self.env, "DISPATCH_TEST_SLUG": ""},
+                                       capture_output=True, encoding="utf-8", timeout=12)
+                call, _ = self.assert_result(rerun, scene)
+                self.assertEqual((call["lane"], call["spec"]["effort"]),
+                                 ("agy" if lane == "codex" else "codex", args[-1]))
+                self.install_cli(lane)
+
+    def test_unavailable_gemini_review_goes_to_the_claude_advisor(self):
+        (self.bin / ("agy.cmd" if os.name == "nt" else "agy")).unlink()
+        text = self.replacement(self.run_dispatch("review", *GEMINI))
+        self.assertIn("dispatch `fable-advisor:advisor` with the diff", text)
+        self.assertNotIn("replacement_command", text)
+
+    def test_unavailable_gpt_plan_names_no_third_planner(self):
+        (self.bin / ("codex.cmd" if os.name == "nt" else "codex")).unlink()
+        result = self.run_dispatch("plan", *GPT)
+        self.assertTrue(result.stdout.startswith("run: codex_unavailable"), result.stdout)
+        self.assertNotIn("replacement: ", result.stdout)
+        next_action = next(line for line in result.stdout.splitlines() if line.startswith("next_action: "))
+        self.assertIn("if there is none, give the user the problem", next_action)
+        for other in ("gemini", "advisor"):
+            self.assertNotIn(other, next_action.lower())
+
+    def test_cooldown_names_the_gemini_review(self):
+        self.seed_cooldown("codex")
+        blocked = self.assert_rejected("review", "To review with Gemini instead, run: node ")
+        self.assertIn("--model gemini-4-neon --effort xhigh", blocked.stderr)
+        blocked = self.assert_rejected("work", "--force")
+        self.assertNotIn("gemini", blocked.stderr)
+
+    def test_only_an_unavailable_lane_gets_a_replacement(self):
+        scripts = self.root / "scripts"
+        scripts.mkdir()
+        for name in ("dispatch.mjs", "runner-common.mjs"):
+            shutil.copyfile(SCRIPT.with_name(name), scripts / name)
+        self.script = scripts / "dispatch.mjs"
+        for scene, lane, model, error, expected in (
+            *(("plan", "agy", (), error, True) for error in ("agy_unavailable", "agy_failed", "cooldown", "idle_timeout")),
+            *(("review", "agy", GEMINI, error, False) for error in ("account_blocked", "not_logged_in", "complete", "spec_invalid")),
+            *(("review", "codex", (), error, True) for error in ("codex_unavailable", "preparation_stalled", "codex_failed")),
+            *(("review", "codex", (), error, False) for error in ("complete", "idle_timeout", "interrupted")),
+            ("plan", "codex", GPT, "codex_failed", False),
+            ("work", "codex", (), "codex_failed", False),
+        ):
+            with self.subTest(scene=scene, lane=lane, error=error):
+                shutil.rmtree(self.cooldown, ignore_errors=True)
+                receipt = dict(error_class=error, reason="Reason.", report="", verification=[])
+                (scripts / f"run-{lane}.mjs").write_text(f"console.log(JSON.stringify({json.dumps(receipt)}));",
+                                                         encoding="utf-8")
+                result = self.run_dispatch(scene, *model, slug=f"{scene}-{lane}-{error}")
+                self.assertEqual("replacement: " in result.stdout, expected, result.stdout)
+
+    def test_third_round_stops_for_the_user(self):
+        for number in (1, 2, 3):
+            args = () if number == 1 else ("--resume", "codex-session")
+            result = self.run_dispatch("review", *args, slug=f"round-{number}")
+            last = result.stdout.splitlines()[-1]
+            self.assertTrue(last.startswith("[Next] Inspect the review receipt."), last)
+            self.assertEqual("This was round 3" in last and "user" in last, number == 3, last)
+
     def test_new_git_work_tree_attaches_staged_and_untracked_files(self):
         self.git("init", "-q")
         self.git("config", "core.autocrlf", "false")
@@ -580,11 +682,13 @@ class Dispatch(unittest.TestCase):
     def test_tier_defaults_and_overrides(self):
         self.init_git()
         for name, flags, model, effort in (
-            ("review", (), "gemini-4-neon", "high"),
-            ("review", ("--tier", "crux"), "gemini-4-neon", "xhigh"),
+            ("review", (), "gpt-6.3-astra", "high"),
+            ("review", ("--tier", "crux"), "gpt-6.3-astra", "high"),
+            ("review", GEMINI, "gemini-4-neon", None),
+            ("plan", (), "gemini-4-neon", "xhigh"),
             ("plan", ("--tier", "crux"), "gemini-4-neon", "xhigh"),
             ("work", ("--tier", "crux"), "gpt-6.3-astra", "high"),
-            ("review", ("--effort", "low"), "gemini-4-neon", "low"),
+            ("review", ("--effort", "low"), "gpt-6.3-astra", "low"),
             ("review", ("--tier", "crux", *GPT, "--effort", "high"), "gpt-6.3-astra", "high"),
             ("review", ("--model", "gpt-6.2-sol", "--effort", "low"), "gpt-6.2-sol", "low"),
             ("review", ("--model", "gpt-6.2-sol"), "gpt-6.2-sol", None),
@@ -597,15 +701,17 @@ class Dispatch(unittest.TestCase):
                 self.assertEqual(call["spec"]["model"], model)
                 self.assertEqual(call["lane"], "agy" if model.startswith("gemini-") else "codex")
                 self.assertEqual(receipt["verification"], [])
+                if flags == GEMINI:
+                    self.assertEqual(receipt["effort"], "xhigh")
                 if effort is None:
                     self.assertNotIn("effort", call["spec"])
                 else:
                     self.assertEqual(call["spec"]["effort"], effort)
                 if model == "future-model":
                     self.assertIn("future-model is not on the known list", result.stderr)
-                    self.assertFalse(any("model_reasoning_effort" in arg for arg in call["args"]))
+                    self.assertNotIn("--effort", call["args"])
                 if model == "gpt-6.2-sol" and effort is None:
-                    self.assertIn("model_reasoning_effort=high", call["args"])
+                    self.assertEqual(call["args"][call["args"].index("--effort") + 1], "high")
 
     def test_pending_slug_collision_preserves_original(self):
         file = self.control / "pending/job.json"

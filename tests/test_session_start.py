@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -168,22 +169,22 @@ def case_prunes_reminders():
     now = time.time()
     with tempfile.TemporaryDirectory() as home:
         root = Path(home) / ".fable-advisor/reminded"
-        old = write_file(root / "session-judgment-old", now - 31 * 86400)
+        old = write_file(root / "session-output.json", now - 31 * 86400)
         fresh = write_file(root / "session-receipt-fresh", now - 29 * 86400)
         assert_injected(run_hook(home=home))
         assert not old.exists() and fresh.exists()
 
 
-def case_card_length():
-    length = len((PLUGIN_ROOT / CARD_PATH).read_text(encoding="utf-8"))
-    assert length <= 3000, "delegation card has %d characters (limit: 3000)" % length
-
-
-def case_card_names_mainstay_explorer():
-    card = (PLUGIN_ROOT / CARD_PATH).read_text(encoding="utf-8")
-    assert "`fable-advisor:explorer-mainstay`" in card, "card does not name the mainstay explorer agent"
-    assert (PLUGIN_ROOT / "agents/explorer-mainstay.md").is_file(), "missing agents/explorer-mainstay.md"
-    assert "Route:" not in card, "card still carries a route line"
+def case_card_names_what_exists():
+    context = assert_injected(run_hook())
+    agents = set(re.findall(r"`fable-advisor:([\w-]+)`", context)) - {"orchestration"}
+    assert agents == {"worker"}, agents
+    assert (PLUGIN_ROOT / "agents/worker.md").is_file(), "missing agents/worker.md"
+    command, = re.findall(r'^`node "([^"]+)" (--scene .+)`$', context, re.M)
+    assert Path(command[0]).is_file(), command
+    usage = subprocess.run(["node", command[0], "--help"], capture_output=True, text=True, timeout=10).stdout
+    for option in set(re.findall(r"--[a-z-]+", context)):
+        assert option in usage, "%s is not in dispatch.mjs --help" % option
 
 
 CASES = [
@@ -196,8 +197,7 @@ CASES = [
     ("pruning uses payload cwd and honors age, pending specs, and directory scope", case_prunes_payload_cwd),
     ("SDK entrypoints prune using the process cwd when cwd is absent", case_prunes_sdk_with_process_cwd),
     ("a prune failure emits one ASCII diagnostic and keeps the card", case_prune_failure_keeps_card),
-    ("card stays within 3000 characters", case_card_length),
-    ("card names the mainstay explorer agent and carries no route line", case_card_names_mainstay_explorer),
+    ("the card's agent, command and options exist", case_card_names_what_exists),
 ]
 # Creating symlinks can require privileges on Windows.
 if os.name != "nt":

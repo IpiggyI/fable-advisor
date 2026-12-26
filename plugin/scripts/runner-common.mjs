@@ -5,6 +5,7 @@ import { createWriteStream } from "node:fs";
 import { lstat, mkdir, open, readFile, readdir, realpath, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+import { performance } from "node:perf_hooks";
 
 const OUTPUT_TAIL_LENGTH = 2_000;
 const LOG_QUEUE_LIMIT = 16 * 1024 * 1024;
@@ -90,12 +91,13 @@ export function hashSpec(raw) {
   return createHash("sha256").update(raw).digest("hex");
 }
 
+// Durations use performance.now(): a system clock step must not stretch or cut a wait.
 export function createDeadlineTimer(delayMs, callback) {
-  const deadline = Date.now() + delayMs;
+  const deadline = performance.now() + delayMs;
   let handle;
 
   const schedule = () => {
-    const remaining = deadline - Date.now();
+    const remaining = deadline - performance.now();
     if (remaining <= 0) {
       callback();
       return;
@@ -130,7 +132,7 @@ export function monitorProcess(runtime, child, onExit = () => {}) {
   const stop = (delayMs = PROCESS_GRACE_MS) => {
     // A descendant can retain pipes after exit, or survive a tree-kill attempt.
     // A later call only brings the deadline forward.
-    const deadline = Date.now() + delayMs;
+    const deadline = performance.now() + delayMs;
     if (settled || deadline >= drainDeadline) return;
     clearTimeout(drainTimer);
     drainDeadline = deadline;
@@ -154,7 +156,7 @@ export function monitorProcess(runtime, child, onExit = () => {}) {
   child.once("close", (code, signal) => {
     result.code = code;
     result.signal = signal;
-    finish(Date.now());
+    finish(performance.now());
   });
   return { done, stop };
 }
@@ -224,14 +226,14 @@ export function signalProcessGroup({ diagnostic }, child, signal) {
 }
 
 export async function processGroupExits(pid, waitMs) {
-  const deadline = Date.now() + waitMs;
+  const deadline = performance.now() + waitMs;
   for (;;) {
     try {
       process.kill(-pid, 0);
     } catch (error) {
       if (error?.code === "ESRCH") return true;
     }
-    if (Date.now() >= deadline) return false;
+    if (performance.now() >= deadline) return false;
     await new Promise((resolve) => { setTimeout(resolve, 100); });
   }
 }
@@ -477,7 +479,7 @@ export async function acquireRunningMarker(runtime, state, specPath, progress) {
   const { runner, diagnostic, heartbeatMs } = runtime;
   const markerDirectory = path.join(state.cwd, ".fable-advisor", "running");
   const markerPath = path.join(markerDirectory, `${state.specHash}.json`);
-  const startedMs = Date.now();
+  const startedMs = performance.now();
   const render = () => `${JSON.stringify({
     runner,
     pid: process.pid,
@@ -515,8 +517,8 @@ export async function acquireRunningMarker(runtime, state, specPath, progress) {
   const heartbeat = setInterval(() => {
     const lastEvent = progress.lastEventAt === null
       ? "none yet"
-      : `${formatDuration(Date.now() - progress.lastEventAt)} ago`;
-    diagnostic(`running ${formatDuration(Date.now() - startedMs)}; phase ${progress.phase}; ${progress.events} events; last event ${lastEvent}`);
+      : `${formatDuration(performance.now() - progress.lastEventAt)} ago`;
+    diagnostic(`running ${formatDuration(performance.now() - startedMs)}; phase ${progress.phase}; ${progress.events} events; last event ${lastEvent}`);
     refresh();
   }, heartbeatMs);
   heartbeat.unref();

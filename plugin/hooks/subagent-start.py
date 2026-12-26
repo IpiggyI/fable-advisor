@@ -1,4 +1,4 @@
-"""Inject the lane preamble into a role-pool subagent."""
+"""Inject the lane preamble into the plugin's worker and advisor."""
 import json
 from pathlib import Path
 import sys
@@ -10,11 +10,9 @@ def main():
         if not isinstance(payload, dict):
             raise ValueError("stdin is not a JSON object")
         agent_type = payload.get("agent_type")
-        if isinstance(agent_type, str) and agent_type.startswith("fable-advisor:worker-"):
+        if agent_type == "fable-advisor:worker":
             filename = "lane-preamble.md"
-        elif isinstance(agent_type, str) and agent_type.startswith(
-            ("fable-advisor:explorer-", "fable-advisor:advisor-")
-        ):
+        elif agent_type == "fable-advisor:advisor":
             filename = "lane-preamble-report.md"
         else:
             print("{}")

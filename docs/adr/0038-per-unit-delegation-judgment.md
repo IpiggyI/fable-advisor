@@ -1,6 +1,6 @@
 # 0038 — 逐单元委派判断取代会话姿态选择器：判断卡开场注入、三条委派默认、轻量直派与批次调度器
 
-- **Status**: accepted（2026-12-05 椰椰确认方向与各项选择；未发布，见决策 17；决策 2 已被 [ADR 0040](./0040-prose-delegation-by-on-disk-reference.md) 决策 1、2 加上「没有磁盘参照源的工作自己做」的例外；复盘条件 1–8 的数据来源与判定规则见 [ADR 0041](./0041-telemetry-and-audit.md)「复盘口径表」，台账与复盘脚本已由 [ADR 0047](./0047-remove-telemetry-on-demand-review.md) 删除，改为当场复盘；决策 7 的用语已被 [ADR 0043](./0043-posture-retirement-and-code-over-prose.md) 决策 2 修订，「姿态」退役，行为不变；决策 14 的 `run-grok.mjs` 已随 [ADR 0042](./0042-drop-grok-cursor-prune-codex-window.md) 决策 1 移除，批次清单的 `runner` 只接受 `codex`，见 ADR 0042 决策 4；决策 16 的编辑前提醒由 [ADR 0045](./0045-swimlane-workflow-agy-lane-and-edit-gate.md) 决策 6 升级为首次写入关口 `edit-gate.py`，决策 2 的自做出口由其决策 7 收窄，决策 20 由其决策 13 取代（插件规则与宿主自带 `advisor` 解绑）；决策 13 的共享工作目录规则由 [ADR 0046](./0046-two-tiers-review-triage-worktree-slots.md) 决策 12、13 补充不建工作树的情形与槽位复用；决策 3、4、7、8、19 已被 [ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 修订，决策 14 已被 ADR 0050 撤回，见「2026-12-21 追记」）
+- **Status**: accepted（2026-12-05 椰椰确认方向与各项选择；未发布，见决策 17；决策 2 已被 [ADR 0040](./0040-prose-delegation-by-on-disk-reference.md) 决策 1、2 加上「没有磁盘参照源的工作自己做」的例外；复盘条件 1–8 的数据来源与判定规则见 [ADR 0041](./0041-telemetry-and-audit.md)「复盘口径表」，台账与复盘脚本已由 [ADR 0047](./0047-remove-telemetry-on-demand-review.md) 删除，改为当场复盘；决策 7 的用语已被 [ADR 0043](./0043-posture-retirement-and-code-over-prose.md) 决策 2 修订，「姿态」退役，行为不变；决策 14 的 `run-grok.mjs` 已随 [ADR 0042](./0042-drop-grok-cursor-prune-codex-window.md) 决策 1 移除，批次清单的 `runner` 只接受 `codex`，见 ADR 0042 决策 4；决策 16 的编辑前提醒由 [ADR 0045](./0045-swimlane-workflow-agy-lane-and-edit-gate.md) 决策 6 升级为首次写入关口 `edit-gate.py`，决策 2 的自做出口由其决策 7 收窄，决策 20 由其决策 13 取代（插件规则与宿主自带 `advisor` 解绑）；决策 13 的共享工作目录规则由 [ADR 0046](./0046-two-tiers-review-triage-worktree-slots.md) 决策 12、13 补充不建工作树的情形与槽位复用；决策 3、4、7、8、19 已被 [ADR 0050](./0050-shrink-function-surface-reminders-not-refusals.md) 修订，决策 14 已被 ADR 0050 撤回，见「2026-12-21 追记」；决策 2、5、6、8、19 已被 [ADR 0054](./0054-widen-worker-default-review-slim-docs.md) 修订，决策 3、4 已被撤回，见「2026-12-26 追记」）
 - **Date**: 2026-12-05
 - **影响范围**:
   - 新增 `plugin/skills/orchestration/delegation-card.md`（判断卡正文）与 `plugin/hooks/session-start.py`（注入脚本）；`plugin/hooks/hooks.json` 加 `SessionStart`。
@@ -127,3 +127,7 @@
 - 决策 8：自写改动不再一律按正确性关键送第 3 层；椰椰要求独立评审，或现有检查排除不了一个具体且代价高的错误时，另请一位上下文干净的读者（ADR 0050 决策 18）。
 - 决策 14 撤回：批次调度器删除（ADR 0050 决策 10）。
 - 决策 19：`mainstay` 档 `explorer` 派 `explorer-mainstay`，不写路由行，型号和强度由代理文件带上（ADR 0050 决策 11、12）。
+
+## 2026-12-26 追记：判断行删除，委派判据与评审默认修订
+
+[ADR 0054](./0054-widen-worker-default-review-slim-docs.md) 撤回决策 3、4 的判断行与重判时点；决策 2 的判据改为「命令多或输出多、只需要结果」；决策 5、6 的判断卡加入派发命令，技能只在并行写入、返工和派发失败时加载；决策 8 改为产品行为改动默认评审一次；决策 19 的宽读改派内置 `Explore`。复盘条件 1、2 数的是判断行，随之失效。

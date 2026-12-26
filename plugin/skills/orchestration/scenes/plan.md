@@ -3,10 +3,10 @@ scene: plan
 lane: agy
 role: advisor
 mode: report
-mainstay_dial: gemini-4-neon[high]
+mainstay_dial: gemini-4-neon[xhigh]
 crux_dial: gemini-4-neon[xhigh]
 auto_diff: false
-after: Check every [inferred] item against the code before you merge it into your plan; say which points agree, which you adopted, which you ruled out and which remain open.
+after: Check every [inferred] item and key claim against the code, then merge the plan with your own draft. Tell the user which points agree, which you adopted and why, which the code ruled out and what is left to decide. Gemini can run commands, so check git status.
 ---
 <!-- Prompt structure adapted from agent-cast (MIT License). -->
 Draft an independent plan for the objective above. Read the listed files and any code they lead to; do not change anything.

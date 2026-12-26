@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Character caps for runtime docs and README.md (ADR 0044 decision 8, ADR 0053).
+"""Character caps for runtime docs and README.md (ADR 0044 decision 8, ADR 0054).
 
 The caps are set before trimming. Never raise a cap from a measurement.
-The delegation card's 3,000-character cap lives in tests/test_session_start.py.
 """
 import os
 import sys
@@ -11,12 +10,11 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ORCHESTRATION = os.path.join(REPO_ROOT, "plugin", "skills", "orchestration")
 
 CAPS = {
-    "SKILL.md": 25000,
-    "runners.md": 12500,
-    "lanes-claude-code.md": 3000,
-    "routing-profile.md": 4600,
-    "plan-gate.md": 4700,
-    "agy-lane.md": 4500,
+    "delegation-card.md": 2300,
+    "SKILL.md": 8000,
+    "routing-profile.md": 1600,
+    "lane-preamble.md": 1500,
+    "lane-preamble-report.md": 2700,
     "README.md": 34000,
 }
 

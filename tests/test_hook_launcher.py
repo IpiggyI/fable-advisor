@@ -16,9 +16,8 @@ class Manifest(unittest.TestCase):
     def test_reminders(self):
         hooks = json.loads(HOOKS.read_text(encoding="utf-8"))["hooks"]
         self.assertNotIn("PreToolUse", hooks)
-        write, = hooks["PostToolUse"]
-        self.assertEqual(write["matcher"], "Edit|Write|MultiEdit|NotebookEdit")
-        self.assertIn("/hooks/judgment-reminder.py", write["hooks"][0]["command"])
+        self.assertNotIn("PostToolUse", hooks)
+        self.assertIn("/hooks/output-reminder.py", hooks["PostToolBatch"][0]["hooks"][0]["command"])
         self.assertIn("/hooks/receipt-reminder.py", hooks["Stop"][0]["hooks"][0]["command"])
 
 

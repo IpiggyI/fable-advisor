@@ -1,6 +1,6 @@
 # 0053 — 随包文字去掉复述并下调上限，README 设上限，说明书把常查内容直接显示
 
-- **Status**: accepted（2026-12-21 椰椰提出文字自检与说明书两项问题，经选择题选定「删复述并下调上限」和「常查内容全部直接显示」；随 7.4.1 发布）
+- **Status**: accepted（2026-12-21 椰椰提出文字自检与说明书两项问题，经选择题选定「删复述并下调上限」和「常查内容全部直接显示」；随 7.4.1 发布；决策 1 的「规则本身不删」已被 [ADR 0054](./0054-widen-worker-default-review-slim-docs.md) 决策 7 撤回，决策 2 的上限由其更新，`README.md` 的上限不变）
 - **Date**: 2026-12-21
 - **影响范围**:
   - `plugin/skills/orchestration/` 下的 `SKILL.md`、`runners.md`、`lanes-claude-code.md`、`routing-profile.md`、`plan-gate.md`、`agy-lane.md`、`scenes/review.md`，`plugin/agents/` 六个文件，以及它们的 `docs/zh/` 孪生；`README.md`。

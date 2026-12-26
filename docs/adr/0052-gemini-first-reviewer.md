@@ -1,6 +1,6 @@
 # 0052 — 评审默认交给 Gemini，explorer 与 Claude 一侧的强度上调，换型号时派发入口自己换车道
 
-- **Status**: accepted（2026-12-21 椰椰定下各格取值和版本号 7.4.1；随 7.4.1 发布）
+- **Status**: accepted（2026-12-21 椰椰定下各格取值和版本号 7.4.1；随 7.4.1 发布；决策 1 的 `explorer` 行已被 [ADR 0054](./0054-widen-worker-default-review-slim-docs.md) 决策 4 删除，`advisor` 两格的顺序和 Gemini 的强度也已修订；决策 2、3、4 已被其决策 2、11 修订：评审默认改回 GPT，GPT 写过的改动由 Gemini 评审，不再按风险分两档）
 - **Date**: 2026-12-21
 - **影响范围**:
   - 路由档案 `plugin/skills/orchestration/routing-profile.md`；`scenes/review.md`、`plan-gate.md`、`agy-lane.md`、`SKILL.md`；代理文件 `explorer-mainstay`、`explorer-crux`、`advisor-mainstay`；以上各文件的 `docs/zh/` 孪生；`README.md`。

@@ -1,6 +1,6 @@
 # 0040 — 文字类改动的委派边界：按磁盘上有无独立参照源划分，先立源再委派衍生，有源长文不落 `mainstay`，本仓同模派发范围扩大
 
-- **Status**: accepted（2026-12-06 椰椰确认；未发布，并入 7.0.0）
+- **Status**: accepted（2026-12-06 椰椰确认；未发布，并入 7.0.0；决策 2、4、5 自 [ADR 0054](./0054-widen-worker-default-review-slim-docs.md) 起只在本仓库生效，写在 `AGENTS.md`，不随插件发布；决策 5 的 `worker-mainstay` 改为 `worker`）
 - **Date**: 2026-12-06
 - **影响范围**:
   - `plugin/skills/orchestration/delegation-card.md`：委派默认第 3 条加例外。

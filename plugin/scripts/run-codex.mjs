@@ -238,7 +238,7 @@ function observeCodexEvents(child, state, onEvent) {
     state.lastEventAt = observedAt;
     state.eventObserved = true;
     progress.events += 1;
-    progress.lastEventAt = Date.now();
+    progress.lastEventAt = observedAt;
     onEvent();
 
     if (state.codexSessionId === null) {
@@ -254,7 +254,7 @@ function observeCodexEvents(child, state, onEvent) {
       }
     }
     if (event.type === "turn.completed") {
-      state.terminalEventAt = Date.now();
+      state.terminalEventAt = performance.now();
     }
   });
   return lines;
@@ -295,7 +295,7 @@ async function executeCodex(spec, cwd, promptContents) {
       "--model", spec.model,
       "--skip-git-repo-check",
     ];
-  if (spec.effort !== null) args.push("-c", `model_reasoning_effort=${spec.effort}`);
+  if (spec.effort !== null) args.push("--effort", spec.effort);
   if (spec.service_tier !== null) {
     args.push("-c", `service_tier=${spec.service_tier}`);
   }
@@ -378,7 +378,7 @@ async function executeCodex(spec, cwd, promptContents) {
   clearSessionTimer();
   const endToCloseMs = state.terminalEventAt === null || result.closedAt === null
     ? null
-    : Math.max(0, result.closedAt - state.terminalEventAt);
+    : Math.round(result.closedAt - state.terminalEventAt);
   await termination;
 
   if (failure === null && (result.spawnError || result.code !== 0)) {
@@ -439,7 +439,8 @@ function initialState(startedAt) {
 
 function receiptGuidance(state) {
   const resume = state.codexSessionId ? ` with resume_session_id=${state.codexSessionId}` : "";
-  const reroute = "Delete the pending spec, tell the user, and re-route the contract unchanged to the next candidate in the cell, in the profile's lane order (SKILL.md \"Re-routing\"); this is not a capability failure.";
+  const otherReader = "follow the replacement line that dispatch.mjs prints; if there is none, give the user the problem";
+  const reroute = `Delete the pending spec, tell the user, and ${state.mode === "report" ? otherReader : "dispatch the same contract to `fable-advisor:worker`"}; if the user named this lane or model, stop and ask instead.`;
   // A rework ticket is a new pending file; the old one stays without a complete receipt, and the receipt reminder names it.
   const clock = !resume
     ? `A clock cut the lane before it reported a session id, so it cannot resume. ${reroute}`
@@ -459,7 +460,7 @@ function receiptGuidance(state) {
       return [
         state.reason ?? "The Codex CLI ended without an exit code.",
         resume
-          ? `Read the CLI failure in the runner's stderr; for an environment cause, fix it, delete the old pending spec and resume${resume} within the reuse window; otherwise count it as a failed attempt (SKILL.md "Escalation").`
+          ? `Read the CLI failure in the runner's stderr; for an environment cause, fix it, delete the old pending spec and resume${resume} within the reuse window; otherwise ${state.mode === "report" ? otherReader : "start a fresh session with --tier crux, or give the user the problem when this run was already crux"}.`
           : reroute,
       ];
     case "idle_timeout": {
@@ -489,10 +490,10 @@ function receiptGuidance(state) {
     case "unexpected_diff":
       return [
         `The read-only lane left changes in: ${state.changedFiles.join(", ")}.`,
-        "A read-only lane changed the working tree, which is a failure: inspect and revert its changes, then run this pending spec again, or delete it, tell the user and re-route.",
+        `A read-only lane changed the working tree, which is a failure: inspect and revert its changes, then run this pending spec again, or delete it, tell the user and ${otherReader}.`,
       ];
     case "empty_report":
-      return ["The Codex CLI returned an empty report.", "The read-only lane returned no answer: run this pending spec again, or delete it, tell the user and re-route."];
+      return ["The Codex CLI returned an empty report.", `The read-only lane returned no answer: run this pending spec again, or delete it, tell the user and ${otherReader}.`];
     case "git_status_failed":
       return [state.reason, "Check that the spec paths stay inside --cwd and are readable, then run the runner again."];
   }

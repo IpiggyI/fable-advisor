@@ -1,6 +1,6 @@
 # fable-advisor
 
-A Claude Code plugin that ships a role pool (explorer / worker / advisor at `mainstay` / `crux` tiers) reached through the codex, claude and agy lanes; any model can run the main agent, which judges for each work unit who does it, itself or a role through a lane, by the delegation card the plugin injects at session start; a declaration ("orchestrate throughout" or "do it yourself this time") overrides that judgment — see [ADR 0038](docs/adr/0038-per-unit-delegation-judgment.md). This is a fork of [`DannyMac180/fable-advisor`](https://github.com/DannyMac180/fable-advisor) carrying local hardening commits — see [ADR 0001](docs/adr/0001-upstream-sync-fork.md) before syncing upstream.
+A Claude Code plugin with two aims: keep long output out of the main thread by handing work to a `worker` or the built-in `Explore`, and have another vendor's model plan and review. Work goes out through the codex, claude and agy lanes; any model can run the main agent, which follows the delegation card the plugin injects at session start; what the user or a repo instruction file states overrides the card — see [ADR 0054](docs/adr/0054-widen-worker-default-review-slim-docs.md). This is a fork of [`DannyMac180/fable-advisor`](https://github.com/DannyMac180/fable-advisor) carrying local hardening commits — see [ADR 0001](docs/adr/0001-upstream-sync-fork.md) before syncing upstream.
 
 ## Agent skills
 
@@ -22,22 +22,31 @@ Write the version manual (`docs/manuals/<version>.html`) → version bump (two f
 
 ### Delegation card
 
-The card the SessionStart hook injects lives at `plugin/skills/orchestration/delegation-card.md` (at most 3,000 characters, checked by `tests/test_session_start.py`), with its Chinese twin `docs/zh/skills/orchestration/delegation-card.md` under "Chinese mirror of runtime docs". It is the one rule source for the delegation defaults, the `explorer` criteria and the decision-type gate list; `tests/test_gate_list_parity.py` keeps the gate trigger copy in `SKILL.md`'s description in step with it.
+The card the SessionStart hook injects lives at `plugin/skills/orchestration/delegation-card.md`, with its Chinese twin under "Chinese mirror of runtime docs". It is the one rule source for what to hand out, when to plan first and when to review, and a plain dispatch reads nothing else. `tests/test_session_start.py` checks that the agent, command and options it names exist.
+
+The character caps of the runtime docs live in `tests/test_context_budget.py`: set a cap before trimming, and never raise one from a measurement ([ADR 0044](docs/adr/0044-code-over-prose-round-two.md) decision 8).
 
 ### User routing profile
 
-The profile ships inside the plugin: `plugin/skills/orchestration/routing-profile.md`, with its Chinese translation as the mirror twin `docs/zh/skills/orchestration/routing-profile.md`. The skill reads it directly; there is no live copy, and no instruction outside the plugin names it. See [ADR 0023](docs/adr/0023-routing-profile-in-plugin.md).
+The profile ships inside the plugin: `plugin/skills/orchestration/routing-profile.md`, with its Chinese translation as the mirror twin `docs/zh/skills/orchestration/routing-profile.md`. There is no live copy, and no instruction outside the plugin names it. See [ADR 0023](docs/adr/0023-routing-profile-in-plugin.md).
 
 Edit that file (a deliverable under `plugin/**`), then release and update both sides (see "Plugin release & local update"). A changed cell is a minor version, and the declaration date in the profile's first paragraph changes with it. The profile's columns are the two tiers (`CONTEXT.md`, "档位").
 
 ### Delegation boundary by artifact class
 
-This repo's instruction files make no declaration, so the main agent judges each work unit by the delegation card ([ADR 0038](docs/adr/0038-per-unit-delegation-judgment.md)) and names in each judgment line who changes the deliverable. The boundary below binds only when the user declares "orchestrate throughout" for a session or task: then the main agent never edits deliverables, whatever the size — they go through a `worker` ([ADR 0013](docs/adr/0013-delivery-contract-not-build-instructions.md)). Coordination artifacts the main agent writes directly, with or without a declaration. In this repo:
+This repo's instruction files make no declaration, so the delegation card applies. The boundary below binds only when the user declares "orchestrate throughout" for a session or task: then the main agent never edits deliverables, whatever the size — they go through a `worker` ([ADR 0013](docs/adr/0013-delivery-contract-not-build-instructions.md)). Coordination artifacts the main agent writes directly, with or without a declaration. In this repo:
 
 - Deliverables (only through a `worker` under a declared "orchestrate throughout"): `plugin/**`, `tests/**`, `scripts/**`, `README.md`, `docs/zh/**`, `docs/manuals/**`.
 - Coordination artifacts (main agent may write): `.scratch/**`, `docs/adr/**`, `CONTEXT.md`, `AGENTS.md`, `CLAUDE.md`, `docs/agents/**`, `docs/upstream-sync/**`, `.agent-discuss/**`, `.fable-advisor/**`, and the two version fields named in `docs/agents/plugin-release.md`.
 
-Whenever the doctrine prose under `plugin/skills/**` (except `routing-profile.md`) and `plugin/agents/**`, `README.md`, `docs/manuals/**` or `docs/zh/**` (except the `routing-profile.md` twin) is delegated, it goes through same-model dispatch. The artifact class triggers it, not how central the text feels, and in this repo it overrides the usual tier [ADR 0040](docs/adr/0040-prose-delegation-by-on-disk-reference.md) decision 4 gives a one-to-one sourced sync. The routing profile records the user's declared values, so a profile edit and its twin go through an ordinary `worker`. Prose with no on-disk reference stays with the main agent unless "orchestrate throughout" is declared (ADR 0040 decision 2).
+### Delegating prose
+
+A `worker` reads only its contract and the disk ([ADR 0040](docs/adr/0040-prose-delegation-by-on-disk-reference.md)):
+
+- Prose with no on-disk reference (new rules, prompts, agent definitions, unsettled contracts, decision records, the glossary, behaviour descriptions without a source) stays with the main agent, unless "orchestrate throughout" is declared; then the deliverables among it go through same-model dispatch.
+- Write and save the source first, then delegate what derives from it: the Chinese twins, a manual, code and tests.
+- Same-model dispatch is `fable-advisor:worker` with `model` set to the session model. Whenever the doctrine prose under `plugin/skills/**` (except `routing-profile.md`) and `plugin/agents/**`, `README.md`, `docs/manuals/**` or `docs/zh/**` (except the `routing-profile.md` twin) is delegated, it goes this way. The artifact class triggers it, not how central the text feels. The routing profile records the user's declared values, so a profile edit and its twin go through an ordinary `worker`.
+- Other long prose synthesised from several sources goes to a `crux` dial. Its contract, like a version manual's, requires a source anchor on every behavioural statement, and the main agent checks each one on return.
 
 ### Usage review
 

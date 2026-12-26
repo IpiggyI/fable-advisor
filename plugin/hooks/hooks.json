@@ -1,5 +1,5 @@
 {
-  "description": "Session start, subagent start, judgment reminder and receipt reminder. None of these hooks refuses a tool call or blocks finishing. The SessionStart hook injects the delegation card on startup, clear, and compaction, skips sessions whose CLAUDE_CODE_ENTRYPOINT starts with sdk-, deletes receipts and running markers under .fable-advisor/ older than 30 days while keeping receipts for pending specs, and deletes reminder markers under ~/.fable-advisor/reminded/ older than 30 days. The SubagentStart hook injects lane preambles into role-pool subagents. The judgment reminder is a PostToolUse hook on deliverable writes: when the session's latest judgment line says who=self, or the session has none, it adds one reminder next to the tool result, once per judgment line. The receipt reminder is a Stop hook: when a spec under .fable-advisor/pending/ lacks a complete receipt and no runner is in flight for it, it adds one reminder, once per spec and state. Every hook fails open without python.",
+  "description": "Session start, subagent start, output reminder and receipt reminder. None of these hooks refuses a tool call or blocks finishing. The SessionStart hook injects the delegation card on startup, clear, and compaction, skips sessions whose CLAUDE_CODE_ENTRYPOINT starts with sdk-, deletes receipts and running markers under .fable-advisor/ older than 30 days while keeping receipts for pending specs, and deletes reminder files under ~/.fable-advisor/reminded/ older than 30 days. The SubagentStart hook injects lane preambles into the plugin's worker and advisor. The output reminder is a PostToolBatch hook: when the main thread has received more than 100,000 characters of Bash, Read, Grep and Glob output since the user's last message, it adds one reminder to hand the remaining work out, once per user message. The receipt reminder is a Stop hook: when a spec under .fable-advisor/pending/ lacks a complete receipt and no runner is in flight for it, it adds one reminder, once per spec and state. Every hook fails open without python.",
   "hooks": {
     "SessionStart": [
       {
@@ -25,15 +25,13 @@
         ]
       }
     ],
-    "PostToolUse": [
+    "PostToolBatch": [
       {
-        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
         "hooks": [
           {
             "type": "command",
-            "command": "payload=$(cat); R=; for name in py python3 python; do candidate=$(command -v \"$name\") || continue; case \"$candidate\" in */WindowsApps/*) \"$candidate\" -c 'pass' >/dev/null 2>&1 || continue ;; esac; R=$candidate; break; done; if [ -n \"$R\" ]; then printf '%s' \"$payload\" | \"$R\" \"${CLAUDE_PLUGIN_ROOT}/hooks/judgment-reminder.py\"; else echo 'fable-advisor judgment reminder skipped: python runtime missing (fail open)' >&2; printf '%s\\n' '{}'; fi",
-            "timeout": 10,
-            "statusMessage": "Checking the judgment line"
+            "command": "payload=$(cat); R=; for name in py python3 python; do candidate=$(command -v \"$name\") || continue; case \"$candidate\" in */WindowsApps/*) \"$candidate\" -c 'pass' >/dev/null 2>&1 || continue ;; esac; R=$candidate; break; done; if [ -n \"$R\" ]; then printf '%s' \"$payload\" | \"$R\" \"${CLAUDE_PLUGIN_ROOT}/hooks/output-reminder.py\"; else echo 'fable-advisor output reminder skipped: python runtime missing (fail open)' >&2; printf '%s\\n' '{}'; fi",
+            "timeout": 10
           }
         ]
       }
