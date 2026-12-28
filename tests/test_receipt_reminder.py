@@ -113,12 +113,12 @@ def case_bad_input_and_marker_failure():
 
 def case_no_receipt_command():
     with tempfile.TemporaryDirectory(prefix="receipt reminder ") as tmp:
-        write_pending_spec(tmp, "orphan.json", b'{"task":"orphan"}')
+        spec, _ = write_pending_spec(tmp, "orphan.json", b'{"task":"orphan"}')
         message = run_hook(REPO_ROOT, {"cwd": tmp}, {"CLAUDE_PLUGIN_ROOT": "wrong root"})
         runner = os.path.join(REPO_ROOT, "plugin", "scripts", "run-codex.mjs").replace("\\", "\\\\")
         cwd = tmp.replace("\\", "\\\\")
         assert message.split("`")[1::2] == [
-            'node "%s" --spec .fable-advisor/pending/orphan.json --cwd "%s"' % (runner, cwd)
+            'node "%s" --spec "%s" --cwd "%s"' % (runner, spec.replace("\\", "\\\\"), cwd)
         ], message
 
 
@@ -179,38 +179,31 @@ def case_agy_pending_command():
             assert "run-codex.mjs" not in message, message
 
 
-def assert_agy_failure(error_class, *expected, runner=False):
+def assert_receipt_guidance(error_class, *expected, spec='{"lane":"agy"}'):
     with tempfile.TemporaryDirectory() as tmp:
-        pending, spec_bytes = write_pending_spec(tmp, "agy.json", '{"lane":"agy"}')
-        write_receipt(tmp, spec_bytes, {"error_class": error_class})
+        pending, spec_bytes = write_pending_spec(tmp, "job.json", spec)
+        receipt = write_receipt(tmp, spec_bytes, {"error_class": error_class})
         message = run_hook(tmp, {"cwd": tmp})
         assert os.path.isfile(pending), message
-        assert ("run-agy.mjs" in message) == runner, message
-        assert "run-codex.mjs" not in message, message
-        for text in expected:
+        assert "job.json (receipt: %s)" % error_class in message, message
+        assert "run-agy.mjs" not in message and "run-codex.mjs" not in message, message
+        for text in ("ended with %s. Do not run the pending spec %s again as it is; follow next_action in its receipt %s."
+                     % (error_class, pending, receipt), *expected):
             assert text in message, message
 
 
-def case_model_unresolved():
-    with tempfile.TemporaryDirectory() as tmp:
-        pending, spec_bytes = write_pending_spec(tmp, "series.json", '{"model":"astra"}')
-        write_receipt(tmp, spec_bytes, {"error_class": "model_unresolved"})
-        message = run_hook(tmp, {"cwd": tmp})
-        assert os.path.isfile(pending)
-        assert "series.json (receipt: model_unresolved)" in message, message
-        assert "next_action" in message and "run-codex.mjs" not in message, message
+def case_receipt_gives_no_command():
+    for error_class in ("cooldown", "model_unresolved", "verification_failed", "codex_failed", "unexpected_diff", None):
+        for spec in ('{"lane":"agy"}', '{"model":"astra"}'):
+            assert_receipt_guidance(error_class, spec=spec)
 
 
 def case_agy_account_blocked():
-    assert_agy_failure("account_blocked", "Do not retry or switch candidates", "Tell the user immediately", "delete the pending spec")
+    assert_receipt_guidance("account_blocked", "Do not retry or switch candidates", "Tell the user immediately", "delete the pending spec")
 
 
 def case_agy_not_logged_in():
-    assert_agy_failure("not_logged_in", "The user must sign in", "Do not retry", "delete the pending spec")
-
-
-def case_agy_cooldown():
-    assert_agy_failure("cooldown", "Wait for cooldown to end", "--force", runner=True)
+    assert_receipt_guidance("not_logged_in", "The user must sign in", "Do not retry", "Tell the user immediately", "delete the pending spec")
 
 
 def case_deeply_nested_spec_falls_back_to_codex():
@@ -285,8 +278,7 @@ CASES = [
     ("agy spec selects the agy runner", case_agy_pending_command),
     ("account blocked requires user notification", case_agy_account_blocked),
     ("not logged in requires user sign-in", case_agy_not_logged_in),
-    ("cooldown requires waiting or explicit force", case_agy_cooldown),
-    ("an unresolved model keeps its reminder", case_model_unresolved),
+    ("a spec with a receipt gets its paths and no command", case_receipt_gives_no_command),
     ("deeply nested pending spec falls back to Codex", case_deeply_nested_spec_falls_back_to_codex),
 ]
 

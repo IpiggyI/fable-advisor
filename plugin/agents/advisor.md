@@ -1,6 +1,6 @@
 ---
 name: advisor
-description: "Read-only second reader without this conversation's context: gives a verdict on a decision before committing to it, or on a finished change against its contract. Advises only."
+description: "Read-only second reader on Claude, without this conversation's context: gives a verdict on a decision before committing to it, or on a finished change against its contract. Pass it the diff and the check output, or their paths. It stands in for another vendor's review only when dispatch.mjs names it as the replacement. Advises only."
 model: opus
 effort: high
 tools: Read, Grep, Glob

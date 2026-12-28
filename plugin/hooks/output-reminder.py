@@ -12,9 +12,9 @@ BLOCK_SIZE = 64 * 1024
 REMINDER = (
     "fable-advisor output reminder: since the user's last message this thread has received "
     "more than 100,000 characters of command, file and search output. Hand the remaining work "
-    "that takes many commands or much reading to `fable-advisor:worker` or `Explore`, and ask "
-    "for the conclusion only. If little is left, or it needs what is already in this thread, "
-    "carry on. This reminder appears once for each user message."
+    "that takes many commands to `fable-advisor:worker`, and wide reading to `Explore` with "
+    "`model: haiku` and `effort: high`; ask for the conclusion only. If little is left, or it "
+    "needs what is already in this thread, carry on. This reminder appears once for each user message."
 )
 
 

@@ -5,7 +5,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shlex
 import sys
 import time
 
@@ -100,23 +99,23 @@ def runner_command(cwd, name):
     except Exception:
         script = "run-codex.mjs"
     runner = os.path.join(root, "scripts", script)
-    spec = shlex.quote(".fable-advisor/pending/" + name)
     quoted = ['"' + path.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("`", "\\`") + '"'
-              for path in (runner, cwd)]
-    return "node %s --spec %s --cwd %s" % (quoted[0], spec, quoted[1])
+              for path in (runner, spec, cwd)]
+    return "node %s --spec %s --cwd %s" % tuple(quoted)
 
 
-def pending_guidance(cwd, name, error_class):
+def pending_guidance(cwd, name, error_class, receipt_path):
+    if receipt_path is None:
+        return ("%s has no receipt. Run the runner `%s` as a background Bash call, then end the turn; "
+                "the harness wakes the session when it exits." % (name, runner_command(cwd, name)))
+    spec_path = os.path.join(cwd, ".fable-advisor", "pending", name)
+    guidance = "%s ended with %s. Do not run the pending spec %s again as it is; follow next_action in its receipt %s." % (
+        name, error_class, spec_path, receipt_path)
     if error_class in ("account_blocked", "not_logged_in"):
         problem = ("The agy account is blocked. Do not retry or switch candidates."
                    if error_class == "account_blocked" else "The user must sign in to agy. Do not retry.")
-        return "%s %s Tell the user immediately and delete the pending spec." % (name, problem)
-    if error_class == "model_unresolved":
-        return "%s names a model Codex could not resolve; the same command would fail again. Follow next_action in its receipt." % name
-    command = runner_command(cwd, name)
-    if error_class == "cooldown":
-        return "%s is cooling down. Wait for cooldown to end or explicitly pass `%s --force`." % (name, command)
-    return "Run the runner `%s` as a background Bash call, then end the turn; the harness wakes the session when it exits." % command
+        guidance += " %s Tell the user immediately and delete the pending spec." % problem
+    return guidance
 
 
 def pending_specs(cwd):
@@ -128,7 +127,7 @@ def pending_specs(cwd):
             with open(spec_path, "rb") as f:
                 digest = hashlib.sha256(f.read()).hexdigest()
         except OSError:
-            yield name, name, None, (spec_path, None)
+            yield name, name, None, None, (spec_path, None)
             continue
         if runner_in_flight(cwd, digest):
             continue
@@ -139,11 +138,11 @@ def pending_specs(cwd):
             if not isinstance(receipt, dict):
                 raise ValueError("receipt must be an object")
         except (OSError, ValueError):
-            yield name, name + " (no receipt)", None, (digest, None)
+            yield name, name + " (no receipt)", None, None, (digest, None)
             continue
         error_class = receipt.get("error_class")
         if error_class != "complete":
-            yield name, "%s (receipt: %s)" % (name, error_class), error_class, (digest, error_class)
+            yield name, "%s (receipt: %s)" % (name, error_class), error_class, receipt_path, (digest, error_class)
 
 
 def claim_marker(session, subject):
@@ -164,13 +163,13 @@ def evaluate(data, session):
     labels = []
     actions = []
     for root in roots:
-        for name, label, error_class, subject in pending_specs(root):
+        for name, label, error_class, receipt_path, subject in pending_specs(root):
             if subject not in claimed:
                 if not claim_marker(session, subject):
                     continue
                 claimed.add(subject)
             labels.append(label)
-            actions.append(pending_guidance(root, name, error_class))
+            actions.append(pending_guidance(root, name, error_class, receipt_path))
     if not labels:
         return {}
     reminder = (

@@ -432,9 +432,11 @@ def case_verification_output_log():
         assert receipt["error_class"] == "verification_failed", (receipt, result.stderr)
         assert receipt["reason"] == "Verification failed: command 1 exited with code 3.", receipt
         assert receipt["next_action"] == (
-            "Read each failing command's output_log and re-run only its failing cases; "
-            "then delete the old pending spec and queue a rework ticket whose Objective is the defect, "
-            "or a corrected contract for a contract gap."
+            "Read the failing command's output_log, a path under `--cwd` that verification in the receipt gives. "
+            "Then delete the pending spec and dispatch a rework contract whose objective is the defect, "
+            f"with `--resume {receipt['codex_session_id']}` if that session has been idle for under an hour, "
+            "or in a fresh session without it. "
+            "For a contract gap, dispatch a corrected contract instead."
         ), receipt
         first, second = receipt["verification"]
         assert first["exit_code"] == 3, first
@@ -578,7 +580,8 @@ def case_schema_defaults_and_validation():
         assert "Remove unknown top-level key(s): surprise; allowed keys: role, tier" in unknown["reason"]
         assert "resume_session_id, title" in unknown["reason"]
         assert "[run-codex] invalid spec: " + unknown["reason"] in result.stderr
-        assert unknown["next_action"] == "Fix the spec as reason says and run the runner again; the pending spec stays."
+        assert unknown["next_action"] == (
+            "Correct the dispatch option that the reason names, delete the pending spec, then dispatch again.")
 
         for key in ("effort", "model", "service_tier"):
             _, invalid = run_runner(codex, cwd, base_spec(**{key: 7}), bin_dir)
@@ -721,7 +724,7 @@ def case_scoped_changes(scenario):
             assert receipt["changed_files"] == []
             assert receipt["reason"] == "No file listed in the spec changed."
             assert receipt["next_action"] == (
-                "Read GAPS in the report first. If the run stopped on a wrong fact, delete the pending spec and dispatch a corrected contract. If the defect did not reproduce, delete the pending spec and tell the user. Otherwise check that the scope names the right files, then retry."
+                "Read GAPS in the report first. If the run stopped on a wrong fact, delete the pending spec and dispatch a corrected contract. If the defect did not reproduce, delete the pending spec and tell the user. Otherwise check that `--files` names the right files, delete the pending spec, then dispatch again."
             ), receipt
             assert (cwd / ".fable-advisor/pending/job.json").is_file()
         elif scenario == "escape":
@@ -1210,10 +1213,12 @@ def case_idle_and_wall_deadlines():
         f"The Codex CLI emitted no events for 0.5 seconds. Measured max_idle_ms: {receipt['max_idle_ms']}."
     ), receipt
     assert receipt["codex_session_id"], receipt
+    cooldown = " This failure started a 300-second cooldown: wait until it ends, or add `--force`."
     assert receipt["next_action"] == (
-        "A clock cut the lane and verification did not run. Within the reuse window, delete the old pending spec "
-        f"and queue a rework ticket with resume_session_id={receipt['codex_session_id']} so the lane finishes "
-        "its own verification; do not hand-verify the working tree."
+        "A clock cut the lane and verification did not run. Delete the pending spec, then dispatch the same contract "
+        f"again with `--resume {receipt['codex_session_id']}` if that session has been idle for under an hour, or in a "
+        "fresh session without it, so that the lane finishes its own verification; do not hand-verify the working tree."
+        + cooldown
     ), receipt
 
     _, receipt, _, pending_kept, _ = run_deadline(
@@ -1222,8 +1227,9 @@ def case_idle_and_wall_deadlines():
     )
     assert receipt["error_class"] == "idle_timeout" and receipt["mode"] == "report", receipt
     assert receipt["next_action"] == (
-        "A clock cut the read-only lane before it answered. Within the reuse window, delete the old pending spec "
-        f"and queue the same question with resume_session_id={receipt['codex_session_id']}."
+        "A clock cut the read-only lane before it answered. Delete the pending spec, then dispatch the same question "
+        f"again with `--resume {receipt['codex_session_id']}` if that session has been idle for under an hour, or in a "
+        "fresh session without it." + cooldown
     ), receipt
     assert pending_kept
     assert receipt["verification"] == []
@@ -1502,7 +1508,7 @@ console.log(JSON.stringify([undefined, true, false].map(
 """, encoding="utf-8")
         result = subprocess.run([NODE, str(runner)], check=True, capture_output=True, text=True)
         unknown, stopped, unobserved = json.loads(result.stdout)
-        usual = ("To correct the contract, delete the old pending spec and queue the corrected one; "
+        usual = ("To correct the contract, delete the pending spec, then dispatch the corrected one; "
                  "to abandon it, delete the pending spec and tell the user.")
         assert unknown == stopped == usual
         assert unobserved == (

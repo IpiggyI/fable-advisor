@@ -9,7 +9,7 @@ This user routing profile was declared on 2026-12-28, anchored to `astra`, `haik
 | worker | sonnet[high*, xhigh] › astra[medium] | opus[medium*, high, xhigh] › astra[high*, xhigh] |
 | advisor | astra[high] › gemini-4-neon[xhigh] › opus[high] › fable[medium] | astra[high] › gemini-4-neon[xhigh] › opus[xhigh] › fable[high*, xhigh] |
 
-`›` orders by preference; `*` is the default effort. `crux` is for the hard parts; if it fails, the task is mine.
+`›` orders by preference; `*` is the default effort. `crux` is for the hard parts; if it fails, the task goes back to the user.
 
 ## Family specialties
 
@@ -22,5 +22,4 @@ This user routing profile was declared on 2026-12-28, anchored to `astra`, `haik
 ## Reviews
 
 - GPT reviews by default. When a GPT worker wrote any part, Gemini reviews.
-- A plan that merged a Gemini draft goes to `astra[high]`.
-- GPT unavailable: Gemini reviews a Claude change. Gemini unavailable: `opus[high]` reviews a GPT change. An account block or a missing login stops for me.
+- GPT unavailable: Gemini reviews a Claude change. Gemini unavailable: `opus[high]` reviews a GPT change. An account block or a missing login stops the work until the user decides.

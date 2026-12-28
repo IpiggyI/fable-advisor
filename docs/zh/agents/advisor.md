@@ -1,6 +1,6 @@
 ---
 name: advisor
-description: "只读的第二读者，不带本次对话的上下文：在一项决定定下之前对它给出裁决，或者对照契约对一项已完成的改动给出裁决。只提供意见。"
+description: "用 Claude 运行的只读第二读者，不带本次对话的上下文：在一项决定定下之前对它给出裁决，或者对照契约对一项已完成的改动给出裁决。把差异和检查输出交给它，或给出它们的路径。只有 dispatch.mjs 指明由它替补时，它才代替另一家厂商的评审。只提供意见。"
 model: opus
 effort: high
 tools: Read, Grep, Glob

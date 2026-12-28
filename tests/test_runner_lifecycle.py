@@ -104,7 +104,8 @@ raise SystemExit(7 if mode == "nonzero" else 0)
             if mode == "nonzero":
                 assert receipt["exit_status"] == 7, receipt
                 assert receipt["reason"] == "The Codex CLI exited with code 7.", receipt
-                assert "resume with resume_session_id=pipe-session within the reuse window" in receipt["next_action"], receipt
+                assert ("dispatch the same contract again with `--resume pipe-session` if that session has been idle "
+                        "for under an hour" in receipt["next_action"]), receipt
             elif expected == "complete":
                 assert receipt["exit_status"] == 0, receipt
             if mode == "timeout":

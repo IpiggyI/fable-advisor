@@ -12,7 +12,8 @@ import {
 } from "./runner-common.mjs";
 
 const SCRIPTS = path.dirname(fileURLToPath(import.meta.url));
-const ORCHESTRATION = path.resolve(SCRIPTS, "../skills/orchestration");
+const PLUGIN_ROOT = path.resolve(SCRIPTS, "..");
+const ORCHESTRATION = path.join(PLUGIN_ROOT, "skills/orchestration");
 const SCENES = ["plan", "review", "work"];
 const SCENE_KEYS = new Set(["scene", "lane", "role", "mode", "mainstay_dial", "crux_dial", "auto_diff", "after"]);
 const OPTIONS = new Set([
@@ -181,10 +182,11 @@ async function sessionReceipts(directory, id) {
   return receipts;
 }
 
+// Runs whose lane gave an answer. A failed run is not a round: nobody has reviewed or finished the change yet.
+const ANSWERED = new Set(["complete", "verification_failed", "no_diff"]);
+
 function roundNumber(receipts) {
-  // A run the lane never finished is not a round: no lane_finished_at (cooldown, spec_invalid, a failed start) or interrupted.
-  return 1 + receipts.filter((receipt) =>
-    typeof receipt.lane_finished_at === "string" && receipt.error_class !== "interrupted").length;
+  return 1 + receipts.filter((receipt) => ANSWERED.has(receipt.error_class)).length;
 }
 
 // A continued session keeps the lane, full model id and effort of its latest receipt unless the options change them.
@@ -219,7 +221,7 @@ async function checkCooldown(scene, options) {
   if (!cooldown || options["--force"]) return;
   const end = new Date(Date.parse(cooldown.failed_at) + COOLDOWN_MS).toISOString();
   throw new Error(`codex is in cooldown until ${end} after ${cooldown.error_class}. Wait until then or pass --force to proceed now.${
-    scene.scene === "review" ? ` To review with Gemini instead, run: ${replacementCommand(options)}` : ""}`);
+    scene.scene === "review" ? ` If the user named this model, stop and tell the user. Otherwise, to review with Gemini instead, run: ${replacementCommand(options)}` : ""}`);
 }
 
 function inlineDiff(diff) {
@@ -296,13 +298,21 @@ function verificationSummary(results, mode, count) {
     : "none; this change was not verified by the runner";
 }
 
-function printOutcome(receipt, { scene, mode }, commandCount) {
+function answerLine(answer, saved) {
+  if (!answer) return "report: empty; the run returned no answer.";
+  return saved
+    ? "report: the full answer is in the `report` field of the receipt."
+    : `report: the receipt was not saved, so the full answer follows.\n${answer}`;
+}
+
+function printOutcome(receipt, { scene, mode }, commandCount, saved) {
   const status = receipt.error_class;
   console.log(status === "complete" ? "run: complete" : `run: ${status}: ${receipt.reason}`);
   console.log(`verification: ${verificationSummary(receipt.verification, mode, commandCount)}`);
   if (mode === "report") {
-    const verdict = receipt.report?.trim().split(/[\r\n]/, 1)[0].trim();
-    console.log(`verdict: ${verdict || "(empty report)"}`);
+    const answer = receipt.report?.trim();
+    if (scene === "review") console.log(`verdict: ${answer?.split(/[\r\n]/, 1)[0].trim() || "(empty report)"}`);
+    console.log(answerLine(answer, saved));
   }
   if (scene === "work") console.log(reportBlock(receipt.codex_final_message));
 }
@@ -316,50 +326,75 @@ function replacementCommand(options) {
     .map((arg) => /^[\w./:=-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", "'\\''")}'`).join(" ");
 }
 
-function printReplacement(scene, options, pending) {
+function replacementLines(scene, options, pending, errorClass) {
+  if (scene.scene === "work" || !UNAVAILABLE[scene.lane].has(errorClass)) return null;
   const start = `replacement: If the user named this model, stop and tell the user. Otherwise delete ${pending}, tell the user, and`;
   if (scene.scene === "review" && scene.lane === "agy") {
-    console.log(`${start} dispatch \`fable-advisor:advisor\` with the diff.`);
-  } else if ((scene.scene === "review") === (scene.lane === "codex")) {
-    console.log(`${start} run the replacement_command.`);
-    console.log(`replacement_command: ${replacementCommand(options)}`);
+    return [`${start} dispatch \`fable-advisor:advisor\`; pass it the contract, the diff and the check output, or their paths.`];
+  }
+  if ((scene.scene === "review") === (scene.lane === "codex")) {
+    return [`${start} run the replacement_command.`, `replacement_command: ${replacementCommand(options)}`];
+  }
+  return null;
+}
+
+function completeGuidance(scene, round, session) {
+  const after = scene.after.replaceAll("{plugin_root}", () => PLUGIN_ROOT.split(path.sep).join("/"));
+  if (scene.scene !== "review") return after;
+  if (round >= LAST_ROUND) {
+    return `${after} This was review round ${round}: start no further round. If a blocking problem is still open, stop and give the user the open problems and the options: accept them, change the plan, or start a fresh worker session at \`crux\`.`;
+  }
+  if (!session) return after;
+  return `${after} This was review round ${round} of this session; a change gets three at most, earlier sessions included. For another review round, once blocking findings are fixed, add \`--resume ${session}\` and state in the objective what changed and which findings were left, with the reasons; start a fresh session when this one has been idle for over an hour.`;
+}
+
+async function receiptSaved(file, stdout) {
+  try {
+    return (await readFile(file, "utf8")) === stdout;
+  } catch (error) {
+    diagnostic(`Cannot read receipt file ${file}: ${errorMessage(error)}`);
+    return false;
   }
 }
 
 async function summarize(result, scene, receipts, raw, { commandCount, round, options, pending }) {
-  let again = "";
+  const exitCode = result.code ?? (result.signal ? 128 + constants.signals[result.signal] : 1);
+  let receipt;
   try {
     if (result.spawnError) throw result.spawnError;
-    const receipt = JSON.parse(result.stdout);
-    const session = receipt.codex_session_id ?? receipt.agy_conversation_id ?? receipt.resumed_from;
-    const file = receipt.spec_hash === hashSpec(raw) ? path.join(receipts, `${receipt.spec_hash}.json`) : null;
-    let written = false;
-    if (file) {
-      try {
-        written = (await readFile(file, "utf8")) === result.stdout;
-      } catch (error) {
-        diagnostic(`Cannot read receipt file ${file}: ${errorMessage(error)}`);
-      }
-    }
-    printOutcome(receipt, scene, commandCount);
-    for (const [key, value] of Object.entries({
-      next_action: receipt.next_action,
-      session_id: session, receipt_path: written ? file : null,
-    })) console.log(`${key}: ${value ?? "(none)"}`);
-    if (scene.scene !== "work" && UNAVAILABLE[scene.lane].has(receipt.error_class)) printReplacement(scene, options, pending);
-    if (scene.scene === "review" && receipt.error_class === "complete" && session) {
-      again = ` For another review round of this change, add \`--resume ${session}\`; start a fresh session when this one has been idle for over an hour.`;
-    }
-    if (scene.lane === "codex" && ["codex_failed", "idle_timeout"].includes(receipt.error_class)) {
-      await recordCooldown("codex", receipt.error_class);
-    }
+    receipt = JSON.parse(result.stdout);
+    if (typeof receipt?.error_class !== "string") throw new Error("the runner printed no receipt");
   } catch (error) {
-    diagnostic(`Cannot summarize the ${scene.lane} run: ${errorMessage(error)}`);
+    diagnostic(`Cannot read the result of the ${scene.lane} run: ${errorMessage(error)}`);
+    console.log(`pending_spec: ${pending}`);
+    console.log("[Next] The result of this run cannot be read, so what it did is unknown. Read the runner's stderr and the pending spec, and check the working tree for changes. Then fix the cause, delete the pending spec and dispatch again, or give the user the problem.");
+    return exitCode;
   }
-  const stop = round >= LAST_ROUND
-    ? ` This was round ${round}: if a problem remains, start no further round; give the user the open problems and the options.` : again;
-  console.log(`[Next] ${scene.after}${stop}`);
-  return result.code ?? (result.signal ? 128 + constants.signals[result.signal] : 1);
+  const complete = receipt.error_class === "complete";
+  const session = receipt.codex_session_id ?? receipt.agy_conversation_id ?? receipt.resumed_from;
+  const file = receipt.spec_hash === hashSpec(raw) ? path.join(receipts, `${receipt.spec_hash}.json`) : null;
+  const saved = file !== null && await receiptSaved(file, result.stdout);
+  printOutcome(receipt, scene, commandCount, saved);
+  console.log(`session_id: ${session ?? "(none)"}`);
+  console.log(`receipt_path: ${saved ? file : "(none)"}`);
+  let next;
+  if (complete) {
+    next = completeGuidance(scene, round, session);
+  } else {
+    console.log(`pending_spec: ${pending}`);
+    const replacement = replacementLines(scene, options, pending, receipt.error_class);
+    for (const line of replacement ?? [`next_action: ${receipt.next_action}`]) console.log(line);
+    next = `The run did not complete. Follow the ${replacement ? "replacement" : "next_action"} line above.`;
+  }
+  if (scene.lane === "codex" && ["codex_failed", "idle_timeout"].includes(receipt.error_class)) {
+    try {
+      await recordCooldown("codex", receipt.error_class);
+    } catch (error) {
+      diagnostic(`Cannot record the codex cooldown: ${errorMessage(error)}`);
+    }
+  }
+  console.log(`[Next] ${next}`);
+  return exitCode;
 }
 
 function pendingCollision(pending) {
@@ -380,6 +415,18 @@ function receiptDirectory(cwd) {
   return path.join(cwd, ".fable-advisor", "receipts");
 }
 
+// Receipts hold command output, so they stay out of the repository's status and of a review's untracked files.
+async function ignoreControlDirectory(control) {
+  const file = path.join(control, ".gitignore");
+  try {
+    await mkdir(control, { recursive: true });
+    await writeFile(file, "*\n", { flag: "wx" });
+  } catch (error) {
+    if (error.code === "EEXIST") return;
+    diagnostic(`Cannot write ${file}: ${errorMessage(error)}. If the repository does not ignore .fable-advisor/, a review without --files attaches its receipts.`);
+  }
+}
+
 async function dispatch(options, scene, cwd, spec, history) {
   const commandCount = options["--verification"]?.length ?? 0;
   if (scene.mode === "report" && commandCount) {
@@ -397,6 +444,7 @@ async function dispatch(options, scene, cwd, spec, history) {
   const pending = path.join(control, "pending", `${slug}.json`);
   await checkCooldown(scene, options);
   await requireFreePendingPath(pending);
+  await ignoreControlDirectory(control);
   let scratch;
   try {
     if (scene.auto_diff === "true" || options["--diff"]) {
@@ -443,8 +491,9 @@ Scenes: ${SCENES.join(", ")}
   review  a review by GPT, read-only, with the diff attached; with --model gemini-4-neon, by Gemini
   work    an implementation by a GPT worker
 Options:
-  --files <path>            work: the files it may change; plan, review: the files to read. A review with
-                            --files attaches a diff per file, without it the whole working tree's diff. Repeatable.
+  --files <path>            work: the files it may change; plan: the files to read. For a review it limits the
+                            attached diff to these files; without it, the whole working tree's diff is attached.
+                            Repeatable.
   --diff <base>             diff against this revision instead of HEAD
   --verification <command>  work only: a check the runner runs after the worker and records. Repeatable.
   --interfaces <text>       contracts the result must match
@@ -452,7 +501,7 @@ Options:
   --title <text>            the session name the user sees
   --resume <id>             continue the session of an earlier run, on the lane, model and effort of its latest
                             receipt; --effort or a full id in --model changes them
-  --tier <mainstay|crux>    crux takes the scene's stronger dial
+  --tier <mainstay|crux>    crux gives work a stronger dial; plan and review use one dial at both tiers
   --model <model>           another model. luna, sol or astra takes the newest model Codex lists in that GPT series;
                             a full id runs as given. A GPT or Gemini model runs on its own lane.
   --effort <effort>         another reasoning effort

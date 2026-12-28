@@ -62,7 +62,11 @@ def emit(**event):
 
 if lane == "agy":
     emit(event="init", conversation_id="agy-session")
-    emit(event="result", result=dict(status="SUCCESS", response="Fixture report."))
+    failure = os.environ.get("DISPATCH_TEST_MODE")
+    if failure == "blocked":
+        emit(event="error", message="PERMISSION_DENIED")
+        raise SystemExit(1)
+    emit(event="result", result=dict(status="FAILED" if failure == "fail" else "SUCCESS", response="Fixture report."))
 else:
     emit(type="thread.started", thread_id="codex-session")
     mode = os.environ.get("DISPATCH_TEST_MODE")
@@ -217,17 +221,33 @@ class Dispatch(unittest.TestCase):
         lines = result.stdout.splitlines()
         self.assertEqual(lines[0], "run: complete" if error == "complete" else f"run: {error}: {receipt['reason']}")
         self.assertTrue(lines[1].startswith("verification: "), lines)
+        self.assertEqual([line for line in lines if line.startswith("verdict: ")], lines[2:3] if name == "review" else [])
+        self.assertTrue(lines[3 if name == "review" else 2].startswith("report:"), lines)
         if call["spec"]["mode"] == "report":
-            self.assertTrue(lines[2].startswith("verdict: "), lines)
-        else:
-            self.assertTrue(lines[2].startswith("report:"), lines)
-            self.assertNotIn("verdict:", result.stdout)
-        self.assertIn(f"next_action: {receipt['next_action'] or '(none)'}\n", result.stdout)
+            self.assertIn("report: the full answer is in the `report` field of the receipt." if receipt["report"].strip()
+                          else "report: empty; the run returned no answer.", lines)
         self.assertIn(f"session_id: {receipt.get('codex_session_id') or receipt.get('agy_conversation_id') or '(none)'}\n",
                       result.stdout)
         self.assertIn(f"receipt_path: {file}\n", result.stdout)
-        self.assertTrue(result.stdout.splitlines()[-1].startswith(f"[Next] Inspect the {name} receipt."), result.stdout)
+        self.assert_one_instruction(result, name, receipt)
         return call, receipt
+
+    def assert_one_instruction(self, result, name, receipt):
+        lines = result.stdout.splitlines()
+        self.assertEqual(sum(line.startswith("[Next]") for line in lines), 1, lines)
+        pending = [line for line in lines if line.startswith("pending_spec: ")]
+        action = [line for line in lines if line.startswith("next_action: ")]
+        if receipt["error_class"] == "complete":
+            self.assertTrue(lines[-1].startswith(f"[Next] Inspect the {name} receipt."), lines)
+            self.assertEqual((pending, action), ([], []))
+            self.assertNotIn("replacement: ", result.stdout)
+            return
+        self.assertEqual(len(pending), 1, lines)
+        self.assertTrue(Path(pending[0].removeprefix("pending_spec: ")).is_file(), lines)
+        replaced = any(line.startswith("replacement: ") for line in lines)
+        self.assertEqual(action, [] if replaced else [f"next_action: {receipt['next_action']}"])
+        self.assertEqual(lines[-1], "[Next] The run did not complete. Follow the "
+                         f"{'replacement' if replaced else 'next_action'} line above.")
 
     def assert_rejected(self, name, message, *args, allow_git=False, **kwargs):
         directories = [self.control / name for name in ("pending", "receipts")]
@@ -240,7 +260,10 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(self.calls(), before_calls)
         self.assertEqual([sorted(directory.rglob("*")) for directory in directories], before_entries)
         self.assertEqual(list(self.tmp.glob("fable-dispatch-*")), [])
-        events = self.read_log(self.activity_path)[before_activity:]
+        # A rejected --diff base comes after the ignore file, which stays useful for the next dispatch.
+        ignore = (["mkdir", str(self.control), None], ["writeFile", str(self.control / ".gitignore"), "wx"])
+        events = [event for event in self.read_log(self.activity_path)[before_activity:]
+                  if not (allow_git and event in ignore)]
         self.assertEqual([event for event in events if not (allow_git and event[0] == "git")], [])
         return result
 
@@ -296,23 +319,26 @@ class Dispatch(unittest.TestCase):
             f"console.log(JSON.stringify({json.dumps(receipt)})); process.exitCode = 1;", encoding="utf-8")
         result = self.run_dispatch("review", *GPT)
         self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertEqual(result.stdout.splitlines()[:4], [
-            "run: verification_failed: Check failed.", "verification: 1 passed, 1 failed",
-            "verdict: ACCEPT", "next_action: (none)",
+        self.assertEqual(result.stdout.splitlines()[:3], [
+            "run: verification_failed: Check failed.", "verification: 1 passed, 1 failed", "verdict: ACCEPT",
         ])
 
     def test_summary_for_work_and_report(self):
         result = self.run_dispatch("work", "--verification", "echo passed", "--verification", "exit 1",
                                    "--verification", "exit 2", slug="failed")
-        self.assert_result(result, "work", "verification_failed")
+        _, receipt = self.assert_result(result, "work", "verification_failed")
+        self.assertIn("Read the failing command's output_log", receipt["next_action"])
+        self.assertIn("dispatch a rework contract whose objective is the defect, with `--resume codex-session` if that "
+                      "session has been idle for under an hour", receipt["next_action"])
         self.assertEqual(result.stdout.splitlines()[1], "verification: 1 passed, 2 failed")
         result = self.run_dispatch("work")
         self.assert_result(result, "work")
         self.assertEqual(result.stdout.splitlines()[1], "verification: none; this change was not verified by the runner")
         result = self.run_dispatch("review")
         self.assert_result(result, "review")
-        self.assertEqual(result.stdout.splitlines()[1:3], [
+        self.assertEqual(result.stdout.splitlines()[1:4], [
             "verification: none; report scenes do not run verification commands", "verdict: Fixture report.",
+            "report: the full answer is in the `report` field of the receipt.",
         ])
 
     def test_scene_validation_rejects_bad_metadata_before_writing(self):
@@ -390,6 +416,16 @@ class Dispatch(unittest.TestCase):
                     self.assertIn(word, result.stdout)
                 self.assertFalse(self.control.exists())
                 self.assertFalse(self.read_log(self.activity_path))
+                if script == "dispatch.mjs":
+                    text = " ".join(result.stdout.split())
+                    self.assertIn("For a review it limits the attached diff to these files; without it, the whole working "
+                                  "tree's diff is attached.", text)
+                    self.assertIn("crux gives work a stronger dial; plan and review use one dial at both tiers", text)
+        for scene in SCENES:
+            body = (SCRIPT.parents[1] / f"skills/orchestration/scenes/{scene}.md").read_text(encoding="utf-8")
+            dials = [next(line for line in body.splitlines() if line.startswith(f"{tier}_dial: ")).split(": ")[1]
+                     for tier in ("mainstay", "crux")]
+            self.assertEqual(dials[0] == dials[1], scene != "work", scene)
 
     def test_title_adjustments(self):
         for title, expected, notices in [
@@ -549,7 +585,8 @@ class Dispatch(unittest.TestCase):
     def test_unavailable_gemini_review_goes_to_the_claude_advisor(self):
         (self.bin / ("agy.cmd" if os.name == "nt" else "agy")).unlink()
         text = self.replacement(self.run_dispatch("review", *GEMINI))
-        self.assertIn("dispatch `fable-advisor:advisor` with the diff", text)
+        self.assertIn("dispatch `fable-advisor:advisor`; pass it the contract, the diff and the check output, or their paths",
+                      text)
         self.assertNotIn("replacement_command", text)
 
     def test_unavailable_gpt_plan_names_no_third_planner(self):
@@ -564,7 +601,8 @@ class Dispatch(unittest.TestCase):
 
     def test_cooldown_names_the_gemini_review(self):
         self.seed_cooldown("codex")
-        blocked = self.assert_rejected("review", "To review with Gemini instead, run: node ")
+        blocked = self.assert_rejected("review", "If the user named this model, stop and tell the user. Otherwise, "
+                                       "to review with Gemini instead, run: node ")
         self.assertIn("--model gemini-4-neon --effort xhigh", blocked.stderr)
         blocked = self.assert_rejected("work", "--force")
         self.assertNotIn("gemini", blocked.stderr)
@@ -585,19 +623,99 @@ class Dispatch(unittest.TestCase):
         ):
             with self.subTest(scene=scene, lane=lane, error=error):
                 shutil.rmtree(self.cooldown, ignore_errors=True)
-                receipt = dict(error_class=error, reason="Reason.", report="", verification=[])
+                receipt = dict(error_class=error, reason="Reason.", next_action="Act.", report="", verification=[])
                 (scripts / f"run-{lane}.mjs").write_text(f"console.log(JSON.stringify({json.dumps(receipt)}));",
                                                          encoding="utf-8")
                 result = self.run_dispatch(scene, *model, slug=f"{scene}-{lane}-{error}")
                 self.assertEqual("replacement: " in result.stdout, expected, result.stdout)
+                self.assertEqual("next_action: Act.\n" in result.stdout, not expected and error != "complete", result.stdout)
+
+    def test_failed_run_gives_one_instruction(self):
+        for name, args, mode, error, replacement in (
+            ("plan", (), "blocked", "account_blocked", None),
+            ("plan", (), "fail", "agy_failed", "run the replacement_command."),
+            ("review", GEMINI, "fail", "agy_failed", "dispatch `fable-advisor:advisor`"),
+            ("review", GPT, "fail", "codex_failed", "run the replacement_command."),
+            ("work", (), "fail", "codex_failed", None),
+            ("plan", GPT, "fail", "codex_failed", None),
+        ):
+            with self.subTest(name=name, args=args, error=error):
+                shutil.rmtree(self.cooldown, ignore_errors=True)
+                result = self.run_dispatch(name, *args, slug=f"{name}-{len(self.calls())}", env={"DISPATCH_TEST_MODE": mode})
+                _, receipt = self.assert_result(result, name, error)
+                if replacement:
+                    self.assertIn(replacement, self.replacement(result))
+                else:
+                    self.assertNotIn("replacement: ", result.stdout)
+                    self.assertNotIn("resume_session_id=", receipt["next_action"])
+                if error == "account_blocked":
+                    self.assertIn("Do not retry or switch candidates. Tell the user immediately", receipt["next_action"])
+                elif error == "codex_failed":
+                    self.assertIn("300-second cooldown: wait until it ends, or add `--force`", receipt["next_action"])
+
+    def test_unreadable_result_points_to_stderr_and_the_pending_spec(self):
+        scripts = self.root / "scripts"
+        scripts.mkdir()
+        for name in SCRIPTS:
+            shutil.copyfile(SCRIPT.with_name(name), scripts / name)
+        self.script = scripts / "dispatch.mjs"
+        for number, output in enumerate(("", "{broken", "null", "{}")):
+            with self.subTest(output=output):
+                (scripts / "run-codex.mjs").write_text(
+                    f"console.error('RUNNER ERROR'); process.stdout.write({json.dumps(output)}); process.exitCode = 3;",
+                    encoding="utf-8")
+                result = self.run_dispatch("review", slug=f"unreadable-{number}")
+                self.assertEqual(result.returncode, 3)
+                self.assertIn("RUNNER ERROR", result.stderr)
+                pending = self.control / f"pending/unreadable-{number}.json"
+                self.assertTrue(pending.is_file())
+                first, last = result.stdout.splitlines()
+                self.assertEqual(first, f"pending_spec: {pending}")
+                self.assertTrue(last.startswith("[Next] The result of this run cannot be read"), last)
+                self.assertIn("Read the runner's stderr and the pending spec", last)
+                self.assertNotIn("Inspect the review receipt", last)
+
+    @unittest.skipIf(os.name == "nt" or os.geteuid() == 0, "POSIX permissions of a normal user")
+    def test_cooldown_write_failure_keeps_the_result(self):
+        self.cooldown.mkdir(parents=True, mode=0o500)
+        self.addCleanup(self.cooldown.chmod, 0o700)
+        result = self.run_dispatch("work", "--force", env={"DISPATCH_TEST_MODE": "fail"})
+        self.assertIn("Cannot record the codex cooldown", result.stderr)
+        self.assert_result(result, "work", "codex_failed")
+
+    def test_unsaved_receipt_prints_the_answer(self):
+        self.control.mkdir()
+        (self.control / "receipts").write_text("")
+        result = self.run_dispatch("review", env={"DISPATCH_TEST_REPORT": "ACCEPT\nSecond line."})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("report: the receipt was not saved, so the full answer follows.\nACCEPT\nSecond line.\n", result.stdout)
+        self.assertIn("receipt_path: (none)\n", result.stdout)
+
+    def test_after_names_a_file_in_the_plugin(self):
+        self.write_scene("review", after="Inspect the review receipt. Read {plugin_root}/one and {plugin_root}/two.")
+        root = SCRIPT.parents[1].as_posix()
+        self.assertIn(f"Read {root}/one and {root}/two.", self.run_dispatch("review").stdout.splitlines()[-1])
 
     def test_third_round_stops_for_the_user(self):
         for number in (1, 2, 3):
             args = () if number == 1 else ("--resume", "codex-session")
             result = self.run_dispatch("review", *args, slug=f"round-{number}")
+            self.assert_result(result, "review")
             last = result.stdout.splitlines()[-1]
-            self.assertTrue(last.startswith("[Next] Inspect the review receipt."), last)
-            self.assertEqual("This was round 3" in last and "user" in last, number == 3, last)
+            self.assertEqual("This was review round 3: start no further round." in last, number == 3, last)
+            for word in ("give the user the open problems", "accept them, change the plan", "fresh worker session at `crux`"):
+                self.assertEqual(word in last, number == 3, last)
+            self.assertEqual("what changed and which findings were left, with the reasons" in last, number < 3, last)
+            self.assertEqual(f"This was review round {number} of this session; a change gets three at most, earlier sessions included." in last, number < 3, last)
+        result = self.run_dispatch("review", "--resume", "codex-session", slug="failed", env={"DISPATCH_TEST_MODE": "fail"})
+        self.assert_result(result, "review", "codex_failed")
+        self.assertNotIn("review round", result.stdout)
+
+    def test_only_a_review_has_a_last_round(self):
+        for number in (1, 2, 3):
+            result = self.run_dispatch("work", *(() if number == 1 else ("--resume", "codex-session")))
+            self.assert_result(result, "work")
+            self.assertEqual(result.stdout.splitlines()[-1], "[Next] Inspect the work receipt.")
 
     def test_finished_review_names_its_session_for_the_next_round(self):
         for number, args, session in (
@@ -615,6 +733,38 @@ class Dispatch(unittest.TestCase):
         self.assertNotIn("--resume", self.run_dispatch("work", "--files", "tracked.txt").stdout)
         self.env["DISPATCH_TEST_MODE"] = "fail"
         self.assertNotIn("--resume", self.run_dispatch("review", *GPT).stdout.strip().splitlines()[-1])
+
+    def test_ignore_file_keeps_receipts_out_of_a_whole_tree_review(self):
+        self.init_git()
+        self.git("rm", "-q", ".gitignore")
+        self.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false",
+                 "commit", "-qm", "no ignore file")
+        self.seed_receipt("old", report="PRIVATE RECEIPT")
+        (self.cwd / "new.txt").write_bytes(b"New file.\n")
+        call, _ = self.assert_result(self.run_dispatch("review"), "review")
+        self.assertIn("+New file.", call["spec"]["objective"])
+        self.assertNotIn("PRIVATE RECEIPT", call["spec"]["objective"])
+        self.assertNotIn(".fable-advisor", call["spec"]["objective"])
+        self.assertEqual((self.control / ".gitignore").read_bytes(), b"*\n")
+        self.assertNotIn(b".fable-advisor", self.git("status", "--porcelain").stdout)
+
+    def test_ignore_file_is_never_overwritten(self):
+        self.control.mkdir()
+        (self.control / ".gitignore").write_bytes(b"mine\n")
+        result = self.run_dispatch("work")
+        self.assert_result(result, "work")
+        self.assertNotIn(".gitignore", result.stderr)
+        self.assertEqual((self.control / ".gitignore").read_bytes(), b"mine\n")
+
+    @unittest.skipIf(os.name == "nt" or os.geteuid() == 0, "POSIX permissions of a normal user")
+    def test_ignore_file_failure_is_reported_and_the_run_goes_on(self):
+        for name in ("pending", "receipts", "running"):
+            (self.control / name).mkdir(parents=True)
+        self.control.chmod(0o500)
+        self.addCleanup(self.control.chmod, 0o700)
+        result = self.run_dispatch("work")
+        self.assert_result(result, "work")
+        self.assertIn(f"[dispatch] Cannot write {self.control / '.gitignore'}", result.stderr)
 
     def test_new_git_work_tree_attaches_staged_and_untracked_files(self):
         self.git("init", "-q")
@@ -637,6 +787,8 @@ class Dispatch(unittest.TestCase):
     def test_codex_cooldown_failure_and_force(self):
         result = self.run_dispatch("review", *GPT, env={"DISPATCH_TEST_MODE": "fail"}, slug="failed")
         _, receipt = self.assert_result(result, "review", "codex_failed")
+        self.assertTrue(receipt["codex_session_id"])
+        self.assertTrue(receipt["next_action"].startswith("Follow the replacement line that dispatch.mjs prints. If there is none, "), receipt)
         self.assertEqual(receipt["exit_status"], 9)
         files = list(self.cooldown.glob("*.json"))
         self.assertEqual(len(files), 1)
@@ -703,18 +855,18 @@ class Dispatch(unittest.TestCase):
         self.init_git()
         receipts = self.control / "receipts"
         receipts.mkdir(parents=True)
-        self.seed_receipt("unfinished", codex_session_id="old-session", effort="low")
+        self.seed_receipt("unfinished", codex_session_id="old-session", effort="low", error_class="codex_unavailable")
         for i, keys in enumerate((
             dict(codex_session_id="old-session", resumed_from="old-session"),
             dict(resumed_from="old-session"),
             dict(codex_session_id="unrelated"),
         )):
-            record = dict(lane_finished_at=datetime.now(timezone.utc).isoformat(), **keys)
+            record = dict(error_class="complete", lane_finished_at=datetime.now(timezone.utc).isoformat(), **keys)
             (receipts / f"fixture-{i}.json").write_text(json.dumps(record), encoding="utf-8")
-        # Receipts of runs whose lane never ran are not rounds.
+        # Runs that gave no answer are not rounds.
         stopped = datetime.now(timezone.utc).isoformat()
-        for i, (error, finished) in enumerate((("cooldown", None), ("agy_unavailable", None),
-                                               ("interrupted", None), ("interrupted", stopped))):
+        for i, (error, finished) in enumerate((("cooldown", None), ("interrupted", stopped), ("codex_failed", stopped),
+                                               ("idle_timeout", stopped), ("timeout", stopped), ("empty_report", stopped))):
             record = dict(error_class=error, resumed_from="old-session", lane_finished_at=finished)
             (receipts / f"unrun-{i}.json").write_text(json.dumps(record), encoding="utf-8")
         call, receipt = self.assert_result(self.run_dispatch("review", *GPT, "--resume", "old-session"), "review")
@@ -858,7 +1010,12 @@ class Dispatch(unittest.TestCase):
         for scene, args, lane in (("review", (), "codex"), ("review", GEMINI, "agy"),
                                   ("plan", (), "agy"), ("plan", ("--model", "astra"), "codex")):
             with self.subTest(scene=scene, lane=lane):
-                self.assertEqual(self.run_dispatch(scene, *args).returncode, 0)
+                result = self.run_dispatch(scene, *args)
+                self.assertEqual(result.returncode, 0)
+                last = result.stdout.splitlines()[-1]
+                self.assertNotIn("{plugin_root}", last)
+                self.assertEqual((SCRIPT.parents[1] / "skills/orchestration/scenes/review.md").as_posix() in last,
+                                 scene == "review", last)
                 call = self.calls()[-1]
                 self.assertEqual(call["lane"], lane)
                 body = (SCRIPT.parents[1] / f"skills/orchestration/scenes/{scene}.md").read_text(encoding="utf-8")
@@ -871,9 +1028,10 @@ class Dispatch(unittest.TestCase):
                                    env={"DISPATCH_TEST_REPORT": report, **env})
         (self.control / "pending/report.json").unlink(missing_ok=True)
         (self.cwd / "tracked.txt").unlink(missing_ok=True)
-        start, end = result.stdout.index("\nreport:") + 1, result.stdout.index("\nnext_action: ")
+        failed = "\npending_spec: " in result.stdout
+        start, end = result.stdout.index("\nreport:") + 1, result.stdout.index("\nsession_id: ")
         self.assertLess(result.stdout.index("\nverification: "), start)
-        self.assertTrue(result.stdout.splitlines()[-1].startswith("[Next] Inspect the work receipt."))
+        self.assertEqual(result.stdout.splitlines()[-1].startswith("[Next] Inspect the work receipt."), not failed)
         return result, result.stdout[start:end]
 
     def test_work_prints_the_whole_short_report(self):

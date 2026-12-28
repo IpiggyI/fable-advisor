@@ -2,7 +2,7 @@
 
 把这个线程留给需求、决策和验收。用户在这里说的话和仓库指令文件压过本卡。
 
-**交给 `worker`。** 工作要运行很多命令或产生大量输出，而你只需要结果时，就交给它，例如查找未知原因、生成并比较数据、构建测试循环、接口已经固定的模块。
+**交给 `worker`。** 工作要运行很多命令或产生大量输出，而你只需要结果时，就交给它，例如原因未知的问题、比较数据、构建测试循环、接口已经固定的模块。
 
 - `fable-advisor:worker`：任何工作。写明它可以改哪些文件，或说明它不改文件。困难的工作传入 `model: opus` 和 `effort: medium`。
 - `Explore`，传入 `model: haiku` 和 `effort: high`：大范围读取，不做改动。
@@ -12,10 +12,10 @@
 
 **先出方案。** 遇到新功能或跨模块改动时，先列出每个部分由谁做、由谁评审，并用选择题取得批准，然后才编辑。如果这项改动要定下一种架构、数据迁移或公共接口，或者推翻既定方案，还要运行 `--scene plan`，给它用户的原话和约束，不给你的草稿，然后比较两份方案；用户可以跳过这一步。放宽验收标准由用户决定。
 
-**先评审，再报告。** 产品行为有改动，并且你自己的检查已经通过时，除非用户豁免，否则对整批改动运行一次 `--scene review`，并把检查结果写进目标。GPT 的 `worker` 写过其中任何一部分时，加上 `--model gemini-4-neon`。文案、样式和小的配置改动不需要评审。宿主的 `advisor` 工具不能代替它。每条发现先确认，再修复。
+**先评审，再报告。** 产品行为有改动，并且你自己的检查已经通过时，除非用户豁免，否则对整批改动运行一次 `--scene review`，并把检查结果写进目标。GPT 写过其中任何一部分时，加上 `--model gemini-4-neon`。文案、样式和小的配置改动不需要评审。宿主的 `advisor` 工具不能代替它。每条发现先确认，再修复。
 
-**命令**单独放在一次后台 Bash 调用里；按它的 `[Next]` 行继续。每个路径各写一次 `--files`。改动已经提交时，加上 `--diff <base>`。
+**命令**单独放在一次后台 Bash 调用里；按它的 `[Next]` 行继续。每个路径各写一次 `--files`；评审只覆盖这些文件，不写时覆盖全部改动。改动已经提交时，加上 `--diff <base>`。其余选项见 `--help`。
 
-`node "{plugin_root}/scripts/dispatch.mjs" --scene <plan|work|review> --cwd <repo> --title <title> --objective <text> --files <path>`
+`node "{plugin_root}/scripts/dispatch.mjs" --scene <plan|work|review> --cwd <repo> --title <title> --objective <text> [--files <path>]`
 
-用户点名的型号不可用时，停下来告诉用户。只在有并行写入者、`worker` 的结果需要返工或派发失败时，才加载 `fable-advisor:orchestration`。
+用户点名的型号不可用时，停下来告诉用户。只在有并行写入者、需要返工，或派发失败、卡住时，才加载 `fable-advisor:orchestration`。

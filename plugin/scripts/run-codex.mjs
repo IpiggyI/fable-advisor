@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { defaultEffort, isSeries, resolveSeries } from "./codex-models.mjs";
 import {
   acquireRunningMarker, captureProcess, checkLaneValue, collectChangedFiles, createDeadlineTimer, emitReceipt,
-  compareFileDigests, digestFiles, errorMessage, hashSpec, INTERRUPT_GRACE_MS, killProcessTree, monitorProcess, normalizeContract,
+  compareFileDigests, COOLDOWN_MS, digestFiles, errorMessage, hashSpec, INTERRUPT_GRACE_MS, killProcessTree, monitorProcess, normalizeContract,
   PROCESS_GRACE_MS, requirePositiveNumber, requireString, runVerification, validateTitle,
 } from "./runner-common.mjs";
 
@@ -459,26 +459,32 @@ function initialState(startedAt) {
 }
 
 function receiptGuidance(state) {
-  const resume = state.codexSessionId ? ` with resume_session_id=${state.codexSessionId}` : "";
-  const otherReader = "follow the replacement line that dispatch.mjs prints; if there is none, give the user the problem";
-  const reroute = `Delete the pending spec, tell the user, and ${state.mode === "report" ? otherReader : "dispatch the same contract to `fable-advisor:worker`"}; if the user named this lane or model, stop and ask instead.`;
-  // A rework ticket is a new pending file; the old one stays without a complete receipt, and the receipt reminder names it.
+  const report = state.mode === "report";
+  const resume = state.codexSessionId
+    ? ` with \`--resume ${state.codexSessionId}\` if that session has been idle for under an hour, or in a fresh session without it`
+    : "";
+  const giveUser = "give the user the problem";
+  const otherReader = `follow the replacement line that dispatch.mjs prints; if there is none, ${giveUser}`;
+  const named = "if the user named this lane or model, stop and ask instead";
+  const reroute = `Delete the pending spec, tell the user, and ${report ? otherReader : "dispatch the same contract to `fable-advisor:worker`"}; ${named}.`;
+  // dispatch.mjs records the cooldown for codex_failed and idle_timeout.
+  const cooldown = ` This failure started a ${COOLDOWN_MS / 1_000}-second cooldown: wait until it ends, or add \`--force\`.`;
   const clock = !resume
-    ? `A clock cut the lane before it reported a session id, so it cannot resume. ${reroute}`
-    : state.mode === "report"
-      ? `A clock cut the read-only lane before it answered. Within the reuse window, delete the old pending spec and queue the same question${resume}.`
-      : `A clock cut the lane and verification did not run. Within the reuse window, delete the old pending spec and queue a rework ticket${resume} so the lane finishes its own verification; do not hand-verify the working tree.`;
+    ? `A clock cut the lane before it reported a session id, so it cannot resume. ${report ? `Delete the pending spec and ${giveUser}; ${named}.` : reroute}`
+    : report
+      ? `A clock cut the read-only lane before it answered. Delete the pending spec, then dispatch the same question again${resume}.`
+      : `A clock cut the lane and verification did not run. Delete the pending spec, then dispatch the same contract again${resume}, so that the lane finishes its own verification; do not hand-verify the working tree.`;
   switch (state.errorClass) {
     case "complete":
       return [null, null];
     case "spec_invalid":
-      return [state.reason, "Fix the spec as reason says and run the runner again; the pending spec stays."];
+      return [state.reason, "Correct the dispatch option that the reason names, delete the pending spec, then dispatch again."];
     case "codex_unavailable":
       return ["The Codex CLI is unavailable on PATH.", reroute];
     case "model_unresolved":
       return [
         state.reason,
-        `Delete the pending spec, tell the user, and dispatch the same contract again with a full model id and effort ${state.effort}, or with an effort the model supports; if the user named this lane or model, stop and ask instead.`,
+        `Delete the pending spec, tell the user, and dispatch the same contract again with a full model id in \`--model\` and effort ${state.effort} in \`--effort\`, or with an effort the model supports; ${named}.`,
       ];
     case "preparation_stalled":
       return [`The Codex CLI emitted no event before it exited or reached the ${SESSION_TIMEOUT_MS / 1_000}-second preparation cap.`, reroute];
@@ -486,42 +492,42 @@ function receiptGuidance(state) {
       return [
         state.reason ?? "The Codex CLI ended without an exit code.",
         resume
-          ? `Read the CLI failure in the runner's stderr; for an environment cause, fix it, delete the old pending spec and resume${resume} within the reuse window; otherwise ${state.mode === "report" ? otherReader : "start a fresh session with --tier crux, or give the user the problem when this run was already crux"}.`
+          ? `${report ? "Follow the replacement line that dispatch.mjs prints. If there is none, read" : "Read"} the CLI failure in the runner's stderr. For an environment cause, fix it, delete the pending spec, then dispatch the same contract again${resume}. For any other cause, delete the pending spec${report ? "" : ", tell the user,"} and ${report ? giveUser : `dispatch the same contract in a fresh session with \`--tier crux\`, or ${giveUser} when this run was already crux`}.${cooldown}`
           : reroute,
       ];
     case "idle_timeout": {
       const measured = state.maxIdleMs === null ? "" : ` Measured max_idle_ms: ${state.maxIdleMs}.`;
-      return [`The Codex CLI emitted no events for ${state.idleTimeoutSec} seconds.${measured}`, clock];
+      return [`The Codex CLI emitted no events for ${state.idleTimeoutSec} seconds.${measured}`, resume ? clock + cooldown : clock];
     }
     case "timeout":
       return [`The Codex CLI reached the ${state.timeoutSec}-second time cap.`, clock];
     case "interrupted":
       return [
         "The runner received an interrupt.",
-        `To correct the contract, delete the old pending spec and queue the corrected one${resume}; to abandon it, delete the pending spec and tell the user.`,
+        `To correct the contract, delete the pending spec, then dispatch the corrected one${resume}; to abandon it, delete the pending spec and tell the user.`,
       ];
     case "verification_failed": {
       const failures = state.verification.flatMap(({ exit_code }, index) =>
         exit_code === 0 ? [] : [`command ${index + 1} exited with code ${exit_code}`]);
       return [
         `Verification failed: ${failures.join("; ")}.`,
-        "Read each failing command's output_log and re-run only its failing cases; then delete the old pending spec and queue a rework ticket whose Objective is the defect, or a corrected contract for a contract gap.",
+        `Read the failing command's output_log, a path under \`--cwd\` that verification in the receipt gives. Then delete the pending spec and dispatch a rework contract whose objective is the defect${resume && `,${resume}`}. For a contract gap, dispatch a corrected contract instead.`,
       ];
     }
     case "no_diff":
       return [
         "No file listed in the spec changed.",
-        "Read GAPS in the report first. If the run stopped on a wrong fact, delete the pending spec and dispatch a corrected contract. If the defect did not reproduce, delete the pending spec and tell the user. Otherwise check that the scope names the right files, then retry.",
+        "Read GAPS in the report first. If the run stopped on a wrong fact, delete the pending spec and dispatch a corrected contract. If the defect did not reproduce, delete the pending spec and tell the user. Otherwise check that `--files` names the right files, delete the pending spec, then dispatch again.",
       ];
     case "unexpected_diff":
       return [
         `The read-only lane left changes in: ${state.changedFiles.join(", ")}.`,
-        `A read-only lane changed the working tree, which is a failure: inspect and revert its changes, then run this pending spec again, or delete it, tell the user and ${otherReader}.`,
+        `A read-only lane changed the working tree, which is a failure: inspect and revert its changes and delete the pending spec. Then dispatch the same contract again, or ${giveUser}.`,
       ];
     case "empty_report":
-      return ["The Codex CLI returned an empty report.", `The read-only lane returned no answer: run this pending spec again, or delete it, tell the user and ${otherReader}.`];
+      return ["The Codex CLI returned an empty report.", `The read-only lane returned no answer: delete the pending spec, then dispatch the same contract again, or ${giveUser}.`];
     case "git_status_failed":
-      return [state.reason, "Check that the spec paths stay inside --cwd and are readable, then run the runner again."];
+      return [state.reason, "Check that every `--files` path stays inside `--cwd` and is readable, delete the pending spec, then dispatch again."];
   }
 }
 

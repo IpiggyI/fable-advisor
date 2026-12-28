@@ -9,7 +9,7 @@
 | worker | sonnet[high*, xhigh] › astra[medium] | opus[medium*, high, xhigh] › astra[high*, xhigh] |
 | advisor | astra[high] › gemini-4-neon[xhigh] › opus[high] › fable[medium] | astra[high] › gemini-4-neon[xhigh] › opus[xhigh] › fable[high*, xhigh] |
 
-`›` 按偏好排列候选；`*` 标出默认强度。`crux` 用于难点；它失败时，任务交给我。
+`›` 按偏好排列候选；`*` 标出默认强度。`crux` 用于难点；它失败时，任务交回用户。
 
 ## 家族擅长点
 
@@ -22,5 +22,4 @@
 ## 评审
 
 - 默认由 GPT 评审。GPT 的 `worker` 写过其中任何一部分时，由 Gemini 评审。
-- 合并过 Gemini 草案的方案交给 `astra[high]`。
-- GPT 不可用时，Gemini 评审 Claude 的改动。Gemini 不可用时，`opus[high]` 评审 GPT 的改动。账号被封锁或没有登录时，停下来交给我处理。
+- GPT 不可用时，Gemini 评审 Claude 的改动。Gemini 不可用时，`opus[high]` 评审 GPT 的改动。账号被封锁或没有登录时，停下来，等用户决定。

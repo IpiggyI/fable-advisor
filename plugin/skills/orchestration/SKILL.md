@@ -1,6 +1,6 @@
 ---
 name: orchestration
-description: "Rules for delegated work beyond one plain dispatch. Use when two or more writers run in parallel, when a worker's result needs rework, or when a dispatch or runner failed or looks stuck."
+description: "Rules for delegated work beyond one plain dispatch. Use when two or more writers run in parallel, when a worker's result or a reviewed change needs rework, or when a dispatch or runner failed or looks stuck."
 ---
 
 # Orchestration
@@ -34,9 +34,9 @@ Two writers, you included, never share files. They may share one working directo
 - neither one's checks overwrite files the other is changing;
 - no read-only runner runs there meanwhile.
 
-Otherwise give each writer a worktree: `git worktree add` a directory named `wt-1`, `wt-2` and so on, and point Files, checks and `--cwd` into it. Reuse it within the task: save its receipts, delete leftover pending specs, then `git reset --hard <base>` and `git clean -fd`, once nothing in it is left to merge. Remove it at the end. A single writer or a review needs no worktree.
+Otherwise give each writer a worktree: `git worktree add` a directory outside the repo, named `wt-1`, `wt-2` and so on, and point Files, checks and `--cwd` into it. Reuse it within the task: save its receipts, delete leftover pending specs, then `git reset --hard <base>` and `git clean -fd`, once nothing in it is left to merge. Remove it at the end. A single writer or a review needs no worktree.
 
-While a directory is shared, do not commit, stage or switch branches in it, and accept from the diff of the contract's Files, not from the receipt's `changed_files`. Run a full suite or build once, after every writer has exited and its change is merged.
+While a directory is shared, do not commit, stage or switch branches in it, and accept from the diff of the contract's Files. Run a full suite or build once, after every writer has exited and its change is merged.
 
 ## Accepting a result
 
@@ -45,19 +45,18 @@ A report is a claim. Check each acceptance criterion against the check output an
 ## Rework
 
 - Only findings you grade `blocking`, by "Findings" in [scenes/review.md](scenes/review.md), go back. Write each as the violated requirement, how to reproduce it and the expected behaviour, not as a fix. A small defect whose context you already hold, fix yourself.
-- Continue the same session while its last activity is under one hour old: `SendMessage` to a subagent's `agentId`, or `--resume <session id>`. After that, start a fresh session with the contract, the last report and the defect. Keep the model and effort when you continue.
-- Two rounds of rework at most, and two rounds of review. Then, if the cause is capability, start a fresh session at `crux`; if `crux` fails, or approved behaviour would have to change, give the user the problem and the options.
+- Continue the same session while its last activity is under one hour old: `SendMessage` to a subagent's `agentId`, or `--resume <session id>`. After that, start a fresh session with the contract, the last report and the defect.
+- Two rounds of rework at most, so three rounds of review: the first and one after each rework, counted across sessions. If a `blocking` problem is still open then, or approved behaviour would have to change, stop and give the user the problem and the options. A fresh worker session at `crux` is one of them.
 - When one spot has `blocking` findings in two rounds running, stop patching: revert it, simplify it once, or ask the user.
-- When the same problem fails twice, have a context-clean reader check the diagnosis before a third try: `fable-advisor:advisor`, or `--scene review` with both failures in the objective.
+- When the same problem fails twice, have `fable-advisor:advisor` check the diagnosis before a third try. Give it both failures, the contract and the check output, or their paths.
 - A worker that stopped because a stated fact or decision was wrong is not done, whatever its checks say: check its evidence, decide that point, then send a new contract to a fresh session.
 - An environment problem or a gap in the contract is no failure of the worker: fix it and send the contract again.
 
 ## Failed or stuck dispatch
 
-- Follow the receipt's `next_action`. Do not swap a model or vendor the user named; stop and say so.
+- Follow the `[Next]` line of the output; without that output, `next_action` in the receipt. Do not swap a model or vendor the user named; stop and say so.
 - Run a runner as its own background Bash call, then end the turn or do other work; the harness wakes you when it exits. Do not poll with `sleep`, `while`, `until` or `pgrep`. A subagent runs it in the foreground instead, because ending its turn returns its report.
 - Never SIGKILL a runner, and do not use `TaskStop` on it: its CLI keeps editing with no receipt. To stop or correct one, `kill <pid>` with the pid in `.fable-advisor/running/<spec_hash>.json`, wait for its receipt, then queue the corrected contract with `--resume`.
 - A quiet stretch is not a stuck run: the runner cuts 600 seconds of silence itself. Stop it earlier only when its output repeats without progress.
 - Delete the pending spec of work you drop or send elsewhere, and tell the user.
 - A running subagent takes a correction through `SendMessage` at its next tool call.
-- Receipts hold command output, so keep `.fable-advisor/` in the target repo's `.gitignore`.

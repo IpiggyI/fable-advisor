@@ -276,24 +276,30 @@ function classifyResult(result, observed, stopReason, report) {
   return report.trim() ? { kind: "complete" } : { kind: "empty_report", reason: observed.malformed ? "agy produced no report in its stream-json output." : undefined };
 }
 
+const REPLACEMENT = "Follow the replacement line that dispatch.mjs prints. If there is none,";
+const AGAIN = "delete the pending spec, then dispatch the same contract again";
+const COOLDOWN = `This failure started a ${COOLDOWN_MS / 1_000}-second cooldown: wait until it ends, or add \`--force\`.`;
+// {resume} becomes the --resume argument when the run has a conversation id.
 const GUIDANCE = {
   complete: ["The agy report is complete.", null],
-  spec_invalid: ["The agy spec is invalid.", "Correct the spec or CLI arguments and run the corrected contract."],
-  unexpected_diff: ["The read-only run detected a write.", "Run git status and git diff to inspect the workspace. Tell the user about the detected write."],
-  empty_report: ["agy returned no report.", "Check that agy emits a result with a report before running again."],
-  idle_timeout: ["agy exceeded idle_timeout_sec without a stream event.", "Check for a stalled agy run or adjust the relevant timeout before running again."],
-  interrupted: ["The agy run was interrupted.", "Check the last report and workspace before explicitly resuming or starting a new run."],
-  git_status_failed: ["The runner could not prepare the workspace or task prompt.", "Fix the reported path or file access error before running again."],
-  agy_unavailable: ["The runner could not start agy.", "Install or repair the agy executable on PATH and check that it can start."],
-  agy_failed: ["agy did not finish successfully.", "Check the agy exit status and local diagnostics before running again."],
+  spec_invalid: ["The agy spec is invalid.", "Correct the dispatch option that the reason names, delete the pending spec, then dispatch again."],
+  unexpected_diff: ["The read-only run detected a write.", "Run git status and git diff to inspect the workspace. Tell the user about the detected write and delete the pending spec."],
+  empty_report: ["agy returned no report.", `To try once more, ${AGAIN}. ${COOLDOWN} If agy returns no report again, delete the pending spec and tell the user.`],
+  idle_timeout: ["agy exceeded idle_timeout_sec without a stream event.", `${REPLACEMENT} ${AGAIN}{resume}. ${COOLDOWN}`],
+  interrupted: ["The agy run was interrupted.", `Check the workspace for changes. To continue, ${AGAIN}{resume}; to abandon it, delete the pending spec and tell the user.`],
+  git_status_failed: ["The runner could not prepare the workspace or task prompt.", "Fix the path or file access error that the reason names, delete the pending spec, then dispatch again."],
+  agy_unavailable: ["The runner could not start agy.", `${REPLACEMENT} install or repair the agy executable on PATH, ${AGAIN}.`],
+  agy_failed: ["agy did not finish successfully.", `${REPLACEMENT} check the agy failure that the reason names, ${AGAIN}. ${COOLDOWN}`],
   account_blocked: ["agy reported an account restriction.", "Do not retry or switch candidates. Tell the user immediately and delete the pending spec."],
   not_logged_in: ["agy requires the user to sign in.", "Do not retry. Tell the user to sign in to agy and delete the pending spec."],
-  cooldown: ["The agy lane is in its failure cooldown.", "Wait for cooldown to end or explicitly pass --force or set force to true in the spec."],
+  cooldown: ["The agy lane is in its failure cooldown.", `${REPLACEMENT} ${AGAIN} when the cooldown ends, or now with \`--force\`.`],
 };
 
 async function finish(receipt, kind, detail, options) {
   const [reason, nextAction] = GUIDANCE[kind];
-  Object.assign(receipt, { error_class: kind, reason: detail ?? reason, next_action: nextAction, finished_at: new Date().toISOString() });
+  const session = receipt.agy_conversation_id ?? receipt.resumed_from;
+  const resume = session ? ` with \`--resume ${session}\` if that session has been idle for under an hour, or in a fresh session without it` : "";
+  Object.assign(receipt, { error_class: kind, reason: detail ?? reason, next_action: nextAction?.replace("{resume}", () => resume) ?? null, finished_at: new Date().toISOString() });
   const { exitCode, written } = await emitReceiptWithStatus(runtime, receipt);
   if (kind !== "complete") return exitCode;
   if (!written) {

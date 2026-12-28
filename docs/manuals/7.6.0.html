@@ -1309,7 +1309,7 @@ table.num td:last-child { color: var(--accent) !important; font-weight: 700; }
 </tbody></table></div>
 <details class="tech-drawer">
 <summary>主代理什么时候还要多读一份文件</summary>
-<div class="drawer-body"><ul><li>两个以上帮手同时改文件、帮手的结果要返工，或派发失败时，才加载技能正文 <code>SKILL.md</code>。</li><li>派发命令的全部参数看 <code>dispatch.mjs --help</code>，不用读文档。</li><li>“只适合本仓库”的写作规则在本仓库的 <code>AGENTS.md</code>，不随插件发到别的项目。</li></ul></div>
+<div class="drawer-body"><ul><li>两个以上帮手同时改文件、需要返工，或派发失败、卡住时，才加载技能正文 <code>SKILL.md</code>。</li><li>派发命令的全部参数看 <code>dispatch.mjs --help</code>，不用读文档。</li><li>“只适合本仓库”的写作规则在本仓库的 <code>AGENTS.md</code>，不随插件发到别的项目。</li></ul></div>
 </details>
 </section>
 
@@ -1389,7 +1389,7 @@ table.num td:last-child { color: var(--accent) !important; font-weight: 700; }
 <thead><tr><th>你看到</th><th>原因</th><th>怎么办</th></tr></thead>
 <tbody>
 <tr><td>干到一半多了一句英文提醒，说输出超过 10 万字符</td><td>从你上一句话算起，主线程收到的命令、读文件和搜索输出太多了</td><td>你不用管。主代理把剩下的活派出去；快做完了就继续。你再说话后重新计</td></tr>
-<tr><td>想收尾时又多跑了一轮</td><td>有一份外援任务单没有完成，也没有外援在跑</td><td>本会话排的，主代理补跑或删掉并告诉你；别的会话排的，只告诉你，不动它</td></tr>
+<tr><td>想收尾时又多跑了一轮</td><td>有一份外援任务单没有完成，也没有外援在跑</td><td>本会话排的：没有回执就用提醒里的命令补跑；已经失败的，按回执里的 <code>next_action</code> 处理，不原样重跑；不做了就删掉并告诉你。别的会话排的，只告诉你，不动它</td></tr>
 <tr><td>派发报“冷却中”（<code>cooldown</code>）</td><td>外援刚失败过，这条车道停 5 分钟</td><td>等到提示的时间，或查清原因后加 <code>--force</code>。GPT 评审冷却时，报错里直接附上改用 Gemini 的命令</td></tr>
 <tr><td>派发当场报错，外援没有开工（有时带 <code>spec_invalid</code>）</td><td>参数写错、缺任务目标、文件读不了，或把改代码的活交给了只读的 Gemini</td><td>报错写明了改法，改好再派</td></tr>
 <tr><td>接着原会话派发时被拒绝</td><td>项目里找不到这个会话的回执；会话是另一家的；或者要换到另一个 GPT 系列</td><td>新开会话最省事。找不到回执时，写明完整型号和强度也能续；换系列时要写完整型号</td></tr>
@@ -1397,7 +1397,7 @@ table.num td:last-child { color: var(--accent) !important; font-weight: 700; }
 <tr><td>干活的外援跑完了，划定的文件一个都没变（<code>no_diff</code>）</td><td>前提错了所以停下，问题没有重现，或者文件范围划错了</td><td>主代理先看报告里的缺口（<code>GAPS</code>）。前提错了就改正任务单再派；没有重现就告诉你；都不是就核对文件范围再试</td></tr>
 <tr><td>帮手说某个前提错了，自己停了下来</td><td>任务单里定好的事实或决定必须推翻，活才做得下去</td><td>就算检查都通过，也不算做完。主代理核对证据、定下这一点，再新开会话重派</td></tr>
 <tr><td>提示评审差异是空的（<code>The review diff … is empty</code>）</td><td>改动已经提交，或没有改动</td><td>改动已提交时加 <code>--diff &lt;提交前的版本&gt;</code> 重跑</td></tr>
-<tr><td>第 3 轮结束后提示停下</td><td>同一个会话已经跑了三轮。只有接着原会话派发才累计轮次</td><td>主代理停下来，把剩下的问题和选项交给你</td></tr>
+<tr><td>第 3 轮结束后提示停下</td><td>同一个会话已经审完三轮。只有接着原会话派发才累计轮次，没跑成的那次不算</td><td>主代理停下来，把剩下的问题和选项交给你，其中包括用攻坚档新派一个帮手重做</td></tr>
 <tr><td>主代理派完就安静了</td><td>外援在后台跑，跑完会叫醒它</td><td>等着就行。要中止，温和结束运行器进程；强杀会让外援脱管继续改文件</td></tr>
 </tbody></table></div>
 <h4 class="sub-label">默认的型号用不了时</h4>
@@ -1417,15 +1417,15 @@ table.num td:last-child { color: var(--accent) !important; font-weight: 700; }
 <tbody>
 <tr><td><code>run:</code></td><td>跑完没有，失败时带原因</td><td>跑完了不等于检查通过</td></tr>
 <tr><td><code>verification:</code></td><td>检查命令通过几条、失败几条；没有检查时写明没有</td><td>评审不跑检查命令</td></tr>
-<tr><td><code>verdict:</code></td><td>评审或出方案的结论，取报告第一行；改代码的任务没有这一行</td><td>结论通过也不等于检查通过，主代理仍要自己核对</td></tr>
-<tr><td><code>report:</code></td><td>GPT 帮手自己写的报告，只有改代码的任务才有。输出超过 4,000 字符才裁剪，裁剪时缺口（<code>GAPS</code>）排在最前，而且一字不删；全文在回执里</td><td>写着没有报告或没有 <code>GAPS</code> 一节时，是不知道有没有缺口，不是没有缺口</td></tr>
-<tr><td><code>[Next]</code></td><td>下一步做什么。前两轮评审跑完时，这里给出再审一轮要加的 <code>--resume</code> 参数，已带好会话编号；闲置超过一小时就新开会话</td><td>这只是提示。主代理不照做而新开会话，没有东西拦它，轮次也不会累计</td></tr>
+<tr><td><code>verdict:</code></td><td>评审的结论，取报告第一行；出方案和改代码的任务没有这一行</td><td>结论通过也不等于检查通过，主代理仍要自己核对</td></tr>
+<tr><td><code>report:</code></td><td>改代码的任务：GPT 帮手自己写的报告。评审和出方案：告诉主代理全文在回执的 <code>report</code> 字段里。帮手的报告超过 4,000 字符才裁剪，裁剪时缺口（<code>GAPS</code>）排在最前，而且一字不删；全文在回执里</td><td>写着没有报告或没有 <code>GAPS</code> 一节时，是不知道有没有缺口，不是没有缺口</td></tr>
+<tr><td><code>[Next]</code></td><td>下一步做什么。前两轮评审跑完时，这里给出再审一轮要加的 <code>--resume</code> 参数，并要求写明改了什么、哪些没改和理由；闲置超过一小时就新开会话。运行失败时，它只指向一条处理办法</td><td>这只是提示。主代理不照做而新开会话，没有东西拦它，轮次也不会累计</td></tr>
 </tbody></table></div>
 <h4 class="sub-label">审出来的问题分三级</h4>
         <div class="tbl-wrap"><table class="data-tbl "><colgroup><col style="width:10%"><col style="width:50%"><col style="width:40%"></colgroup>
           <thead><tr><th>级别</th><th>什么算</th><th>怎么处理</th></tr></thead>
           <tbody>
-            <tr><td>阻断</td><td>平常使用就会碰到，后果是违反验收标准、丢数据、算错、崩溃这一类。越权、泄密、不可恢复的数据损坏、计费错误、没批准的不可撤回写入，再罕见也算</td><td>必须修。评审最多两轮，还有阻断就停下来由你选：带着问题接受、继续改，或换方案</td></tr>
+            <tr><td>阻断</td><td>平常使用就会碰到，后果是违反验收标准、丢数据、算错、崩溃这一类。越权、泄密、不可恢复的数据损坏、计费错误、没批准的不可撤回写入，再罕见也算</td><td>必须修。最多返工两轮、评审三轮，还有阻断就停下来由你选：带着问题接受、换方案，或用攻坚档重做</td></tr>
             <tr><td>建议</td><td>平常会碰到，但后果没那么重</td><td>记下来，不返工</td></tr>
             <tr><td>罕见</td><td>要少见的配置、极端时序或不支持的平台才会碰到</td><td>列出来，不修</td></tr>
           </tbody>
@@ -1453,9 +1453,8 @@ table.num td:last-child { color: var(--accent) !important; font-weight: 700; }
 <tbody>
 <tr><td>主代理或 Claude 帮手</td><td><span class="dial gpt">astra[high]</span></td><td><span class="dial gem">gemini-4-neon[xhigh]</span></td></tr>
 <tr><td>GPT 帮手写了任何一部分</td><td><span class="dial gem">gemini-4-neon[xhigh]</span></td><td><span class="dial claude">opus[high]</span></td></tr>
-<tr><td>合并过 Gemini 草稿的方案</td><td><span class="dial gpt">astra[high]</span></td><td>档案没有单列</td></tr>
 </tbody></table></div>
-<p class="legend">评审强度固定。一批改动只评审一次，自测结果写进评审说明里。</p>
+<p class="legend">评审强度固定。一批改动默认评审一次，自测结果写进评审说明里。评审带 <code>--files</code> 时只看这些文件，不带时看全部改动。</p>
 <h4 class="sub-label" id="t-gpt">GPT 实际用哪个型号</h4>
 <div class="tbl-wrap"><table class="data-tbl "><colgroup><col style="width:30%"><col style="width:70%"></colgroup>
 <thead><tr><th>情况</th><th>实际用的型号</th></tr></thead>
@@ -1505,18 +1504,18 @@ table.num td:last-child { color: var(--accent) !important; font-weight: 700; }
 <div class="budget-head"><b>每份文字有多长，上限是多少（字符）</b></div>
 <div class="meter-row">
 <div class="meter-name">delegation-card.md <span class="mz">判断卡</span></div>
-<div class="meter-track"><div class="meter-fill near" style="width:99.6%"></div></div>
-<div class="meter-val tnum">2,291 / 2,300</div>
+<div class="meter-track"><div class="meter-fill near" style="width:100%"></div></div>
+<div class="meter-val tnum">2,300 / 2,300</div>
 </div>
 <div class="meter-row">
 <div class="meter-name">SKILL.md <span class="mz">技能正文</span></div>
-<div class="meter-track"><div class="meter-fill" style="width:70.3%"></div></div>
-<div class="meter-val tnum">5,625 / 8,000</div>
+<div class="meter-track"><div class="meter-fill" style="width:70.2%"></div></div>
+<div class="meter-val tnum">5,615 / 8,000</div>
 </div>
 <div class="meter-row">
 <div class="meter-name">routing-profile.md <span class="mz">路由档案</span></div>
-<div class="meter-track"><div class="meter-fill" style="width:77.6%"></div></div>
-<div class="meter-val tnum">1,241 / 1,600</div>
+<div class="meter-track"><div class="meter-fill" style="width:76.3%"></div></div>
+<div class="meter-val tnum">1,221 / 1,600</div>
 </div>
 <div class="meter-row">
 <div class="meter-name">lane-preamble.md <span class="mz">给干活帮手的规则</span></div>
@@ -1530,22 +1529,22 @@ table.num td:last-child { color: var(--accent) !important; font-weight: 700; }
 </div>
 <div class="meter-row">
 <div class="meter-name">scenes/review.md <span class="mz">评审的要求和问题分级</span></div>
-<div class="meter-track"><div class="meter-fill near" style="width:98.9%"></div></div>
-<div class="meter-val tnum">2,966 / 3,000</div>
+<div class="meter-track"><div class="meter-fill near" style="width:95.9%"></div></div>
+<div class="meter-val tnum">2,876 / 3,000</div>
 </div>
 <div class="meter-row">
 <div class="meter-name">README.md <span class="mz">仓库首页，不随插件发</span></div>
-<div class="meter-track"><div class="meter-fill" style="width:37.5%"></div></div>
-<div class="meter-val tnum">12,753 / 34,000</div>
+<div class="meter-track"><div class="meter-fill" style="width:39.1%"></div></div>
+<div class="meter-val tnum">13,284 / 34,000</div>
 </div>
 </div>
 <h4 class="sub-label">和前几版比</h4>
 <div class="tbl-wrap"><table class="data-tbl num"><colgroup><col style="width:30%"><col style="width:14%"><col style="width:14%"><col style="width:14%"><col style="width:14%"><col style="width:14%"></colgroup>
 <thead><tr><th>字符数</th><th>7.3.0</th><th>7.4.0</th><th>7.4.1</th><th>7.5.0</th><th>7.6.0</th></tr></thead>
 <tbody>
-<tr><td>随插件发的文字总量</td><td>96,404</td><td>77,680</td><td>71,817</td><td>17,713</td><td>18,097</td></tr>
-<tr><td>派一次普通的活要读的</td><td>51,257</td><td>51,641</td><td>49,186</td><td>2,293</td><td>2,291</td></tr>
-<tr><td><code>README.md</code></td><td>41,043</td><td>42,710</td><td>33,624</td><td>12,168</td><td>12,753</td></tr>
+<tr><td>随插件发的文字总量</td><td>96,404</td><td>77,680</td><td>71,817</td><td>17,713</td><td>18,232</td></tr>
+<tr><td>派一次普通的活要读的</td><td>51,257</td><td>51,641</td><td>49,186</td><td>2,293</td><td>2,300</td></tr>
+<tr><td><code>README.md</code></td><td>41,043</td><td>42,710</td><td>33,624</td><td>12,168</td><td>13,284</td></tr>
 </tbody></table></div>
 <p class="legend">派一次普通的活只读判断卡，参数和下一步由脚本说明。</p>
 <h4 class="sub-label">留下的记录</h4>
@@ -1631,9 +1630,27 @@ table.num td:last-child { color: var(--accent) !important; font-weight: 700; }
 <div class="ba-arrow">→</div>
 <div class="ba-new"><strong>7.6.0</strong>分级规则只给评审。方案默认写得简短。</div>
 </div>
+<div class="ba-row">
+<div class="ba-topic">9. 外援没跑成</div>
+<div class="ba-old"><strong>7.5.0</strong><code>[Next]</code> 仍写跑成以后的做法，和处理失败的提示互相冲突。</div>
+<div class="ba-arrow">→</div>
+<div class="ba-new"><strong>7.6.0</strong>只给一条处理办法，并写出任务单的路径。</div>
+</div>
+<div class="ba-row">
+<div class="ba-topic">10. 评审轮数</div>
+<div class="ba-old"><strong>7.5.0</strong>文字写最多两轮，脚本到第三轮才提示停。</div>
+<div class="ba-arrow">→</div>
+<div class="ba-new"><strong>7.6.0</strong>统一为三轮：初审，加上两次返工之后各审一次。没跑成的不算。</div>
+</div>
+<div class="ba-row">
+<div class="ba-topic">11. 回执有没有混进评审</div>
+<div class="ba-old"><strong>7.5.0</strong>项目没有忽略 <code>.fable-advisor/</code> 时，整个工作区的评审会附上回执。</div>
+<div class="ba-arrow">→</div>
+<div class="ba-new"><strong>7.6.0</strong>脚本在这个目录里自动写一个 <code>.gitignore</code>，不改你自己的忽略文件。</div>
+</div>
 </div>
 <h4 class="sub-label">没有变的</h4>
-<div class="chips"><span class="chip">钩子不拦任何动作</span><span class="chip">收尾提醒</span><span class="chip">输出量提醒</span><span class="chip">产品行为改了默认评审一次</span><span class="chip">GPT 写的由 Gemini 审</span><span class="chip">各档的强度</span><span class="chip">放宽验收标准由你定</span><span class="chip">问题分三级、评审最多两轮</span><span class="chip">1 小时的续聊窗口</span><span class="chip">冷却 5 分钟</span><span class="chip">回执留 30 天</span></div>
+<div class="chips"><span class="chip">钩子不拦任何动作</span><span class="chip">收尾提醒</span><span class="chip">输出量提醒</span><span class="chip">产品行为改了默认评审一次</span><span class="chip">GPT 写的由 Gemini 审</span><span class="chip">各档的强度</span><span class="chip">放宽验收标准由你定</span><span class="chip">问题分三级、返工最多两轮</span><span class="chip">1 小时的续聊窗口</span><span class="chip">冷却 5 分钟</span><span class="chip">回执留 30 天</span></div>
 </section>
 
 <section class="sec" id="c-detail">
@@ -1648,16 +1665,19 @@ table.num td:last-child { color: var(--accent) !important; font-weight: 700; }
 <tr><td>GPT 帮手的报告直接显示</td><td>主代理不另外打开回执，就看不到帮手写的缺口</td><td>ADR 0055 决策 6</td></tr>
 <tr><td>定好的前提错了就停下</td><td>按旧规则做完不受影响的部分，可能是在错误的方向上继续</td><td>ADR 0055 决策 5</td></tr>
 <tr><td>评审分级只给评审</td><td>出方案和评审共用一份规则，出方案的外援也被要求分级和裁决</td><td>ADR 0055 决策 4</td></tr>
+<tr><td>评审统一为三轮</td><td>返工允许两轮，评审只有两轮时，第二次返工没人验收</td><td>ADR 0056 决策 1</td></tr>
+<tr><td>每种结果只给一条指引</td><td>失败时最多同时出现三条互相冲突的指引，主代理分不清该照哪条做</td><td>ADR 0056 决策 2、3、4</td></tr>
+<tr><td>状态目录自带忽略文件</td><td>回执里有命令输出，不该进入 Git，也不该被当成改动送审</td><td>ADR 0056 决策 5</td></tr>
 </tbody></table></div>
-<p class="legend">决策记录在 <code>docs/adr/</code>。后六项的任务单是 <code>.scratch/feature/261228-adopt-codex-delegation-handoff/spec.md</code>。</p>
+<p class="legend">决策记录在 <code>docs/adr/</code>。ADR 0055 那六项的任务单是 <code>.scratch/feature/261228-adopt-codex-delegation-handoff/spec.md</code>。</p>
 <h4 class="sub-label">改了哪些文件</h4>
 <div class="tbl-wrap"><table class="data-tbl "><colgroup><col style="width:14%"><col style="width:86%"></colgroup>
 <thead><tr><th>部分</th><th>文件</th></tr></thead>
 <tbody>
 <tr><td>规则</td><td><code>delegation-card.md</code>、<code>SKILL.md</code>、<code>routing-profile.md</code>、两份前言（外援开工时收到的规则）、三个场景文件；中文版同步</td></tr>
-<tr><td>帮手</td><td><code>advisor.md</code>：问题分级改为引用评审场景里的那一份</td></tr>
-<tr><td>钩子</td><td><code>subagent-start.py</code> 给插件的 <code>advisor</code> 附上评审分级；<code>receipt-reminder.py</code> 认得 <code>model_unresolved</code>，不再建议原样重跑</td></tr>
-<tr><td>脚本</td><td>新增 <code>codex-models.mjs</code>，按系列挑型号；<code>dispatch.mjs</code> 管续聊、报告和 <code>[Next]</code>；<code>run-codex.mjs</code> 查清单、关 Codex Advisor，在 Windows 上也能认出没装 codex</td></tr>
+<tr><td>帮手</td><td><code>advisor.md</code>：问题分级改为引用评审场景里的那一份，并写明它用 Claude，只在脚本指明时替补另一家厂商的评审</td></tr>
+<tr><td>钩子</td><td><code>subagent-start.py</code> 给插件的 <code>advisor</code> 附上评审分级；<code>receipt-reminder.py</code> 只对没有回执的任务单给出命令，已经失败的指向回执；<code>output-reminder.py</code> 写明 <code>Explore</code> 的型号和强度</td></tr>
+<tr><td>脚本</td><td>新增 <code>codex-models.mjs</code>，按系列挑型号；<code>dispatch.mjs</code> 管续聊、轮次、报告、<code>[Next]</code> 和忽略文件；两个运行器的失败提示都按 <code>dispatch.mjs</code> 的参数写；<code>run-codex.mjs</code> 查清单、关 Codex Advisor，在 Windows 上也能认出没装 codex</td></tr>
 <tr><td>测试</td><td>派发、运行器、收尾提醒、帮手开工、默认型号、文字上限和文字写法的测试一起更新</td></tr>
 </tbody></table></div>
 <h4 class="sub-label">发布前试过什么</h4>
@@ -1672,7 +1692,7 @@ table.num td:last-child { color: var(--accent) !important; font-weight: 700; }
 <div class="tbl-wrap"><table class="data-tbl "><colgroup><col style="width:34%"><col style="width:66%"></colgroup>
 <thead><tr><th>限制</th><th>你要知道什么</th></tr></thead>
 <tbody>
-<tr><td>续审只是一句提示</td><td>没有强制。主代理另开会话时，不会被拦，轮次也重新算</td></tr>
+<tr><td>续审只是一句提示</td><td>没有强制。主代理另开会话时，不会被拦，脚本也从第 1 轮重新数。提示里写明三轮要跨会话合计，由主代理自己记</td></tr>
 <tr><td>依赖 Codex 的两处不稳定写法</td><td>关掉 Codex Advisor 用的 <code>-c</code> 参数，在 Codex 0.180.0 里已标为弃用；读型号清单用的 <code>codex debug models</code> 是调试命令，输出格式可能变。每次升级 Codex 后，这两处都要重新试</td></tr>
 <tr><td>新型号会自动用上</td><td>同一强度下，效果和用量可能与旧型号不同，插件不会提示。想固定就写完整型号</td></tr>
 <tr><td>清单里有，不等于一定能用</td><td>清单按 Codex 当前的登录和默认配置列出。真的用不了时，由 Codex 报错</td></tr>
@@ -2066,7 +2086,7 @@ table.num td:last-child { color: var(--accent) !important; font-weight: 700; }
         {
           "who": "gem",
           "tag": "Gemini 评审",
-          "text": "<p><code>run: complete</code><br><code>verification: none; report scenes do not run verification commands</code><br><code>verdict: ACCEPT</code><br><code>[Next] … add `--resume &lt;会话编号&gt;` …</code></p><p>1 条建议，没有阻断问题。</p>"
+          "text": "<p><code>run: complete</code><br><code>verification: none; report scenes do not run verification commands</code><br><code>verdict: ACCEPT</code><br><code>report: the full answer is in the `report` field of the receipt.</code><br><code>[Next] … add `--resume &lt;会话编号&gt;` and state in the objective what changed …</code></p><p>1 条建议，没有阻断问题。</p>"
         },
         {
           "who": "cc",
@@ -2300,7 +2320,7 @@ table.num td:last-child { color: var(--accent) !important; font-weight: 700; }
         ],
         [
           "查两次都没查对？",
-          "请一位没参与的读者",
+          "请插件的 advisor",
           "第三次动手前，先让它复查诊断。主代理的猜测要标明待验证，查错了可以推翻。"
         ]
       ]
@@ -2344,9 +2364,9 @@ table.num td:last-child { color: var(--accent) !important; font-weight: 700; }
           "只给它你的原话和约束，不给主代理的草稿。你可以说跳过。"
         ],
         [
-          "谁来审方案？",
-          "GPT",
-          "方案里合并过 Gemini 的草稿时，由 GPT 复核。"
+          "两份方案怎么合？",
+          "主代理来合并",
+          "它先对照代码核实 Gemini 的说法，再告诉你哪里一致、采纳了什么、还有什么要你定。"
         ],
         [
           "要放宽验收标准呢？",

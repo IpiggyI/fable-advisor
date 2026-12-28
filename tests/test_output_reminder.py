@@ -65,6 +65,7 @@ class OutputReminder(unittest.TestCase):
         self.assertEqual(output, {"hookSpecificOutput": {
             "hookEventName": "PostToolBatch", "additionalContext": message}})
         self.assertTrue(message.startswith("fable-advisor output reminder: "))
+        self.assertIn("`Explore` with `model: haiku` and `effort: high`", message)
 
     def test_accumulates_and_reminds_once(self):
         self.silent(call(60_000), call(40_000, "Read"))

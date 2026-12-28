@@ -368,13 +368,17 @@ class AgyRunner(unittest.TestCase):
                     self.assertIn("Do not retry or switch candidates", receipt["next_action"])
                 if error == "not_logged_in":
                     self.assertIn("Tell the user to sign in", receipt["next_action"])
+                if error in ("empty_report", "agy_failed"):
+                    self.assertIn("delete the pending spec, then dispatch the same contract again", receipt["next_action"])
+                    self.assertIn("300-second cooldown: wait until it ends, or add `--force`", receipt["next_action"])
                 record = self.read_cooldown()
                 self.assertEqual(record["error_class"], error)
                 self.assertIsNotNone(datetime.fromisoformat(record["failed_at"].replace("Z", "+00:00")))
         count = len(self.calls())
         record = self.cooldown_rows()
         receipt = self.run_job(error="cooldown")
-        self.assertIn("--force", receipt["next_action"])
+        self.assertIn("or now with `--force`", receipt["next_action"])
+        self.assertNotIn("force to true", receipt["next_action"])
         self.assertEqual(len(self.calls()), count)
         self.assertEqual(self.cooldown_rows(), record)
         self.run_job(argv=("--force",))
@@ -435,7 +439,13 @@ class AgyRunner(unittest.TestCase):
     def test_unavailable_and_deadlines(self):
         self.run_job(env={"PATH": str(self.prompt_tmp)}, error="agy_unavailable")
         self.assertFalse(self.cooldown.exists())
-        self.run_job(overrides=dict(idle_timeout_sec=0.3), mode="idle", error="idle_timeout")
+        first = self.run_job(overrides=dict(idle_timeout_sec=0.3), mode="idle", error="idle_timeout")
+        session = first["agy_conversation_id"]
+        self.assertTrue(first["next_action"].startswith("Follow the replacement line that dispatch.mjs prints. If there is none, "
+                                                        "delete the pending spec, then dispatch the same contract again"))
+        self.assertEqual(f"with `--resume {session}` if that session has been idle for under an hour" in first["next_action"],
+                         session is not None)
+        self.assertNotIn("{resume}", first["next_action"])
         receipt = self.run_job(overrides=dict(timeout_sec=0.5), mode="busy", argv=("--force",), error="idle_timeout")
         self.assertIn("timeout_sec", receipt["reason"])
         self.assertEqual(list(self.prompt_tmp.iterdir()), [])
