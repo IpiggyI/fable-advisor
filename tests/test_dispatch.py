@@ -573,6 +573,22 @@ class Dispatch(unittest.TestCase):
             self.assertTrue(last.startswith("[Next] Inspect the review receipt."), last)
             self.assertEqual("This was round 3" in last and "user" in last, number == 3, last)
 
+    def test_finished_review_names_its_session_for_the_next_round(self):
+        for number, args, session in (
+            (1, GPT, "codex-session"), (2, (*GPT, "--resume", "codex-session"), "codex-session"),
+            (3, (*GPT, "--resume", "codex-session"), None), (1, GEMINI, "agy-session"),
+        ):
+            with self.subTest(number=number, args=args):
+                last = self.run_dispatch("review", *args).stdout.strip().splitlines()[-1]
+                self.assertTrue(last.startswith("[Next]"), last)
+                if session:
+                    self.assertIn(f"`--resume {session}`", last)
+                else:
+                    self.assertNotIn("--resume", last)
+        self.assertNotIn("--resume", self.run_dispatch("work", "--files", "tracked.txt").stdout)
+        self.env["DISPATCH_TEST_MODE"] = "fail"
+        self.assertNotIn("--resume", self.run_dispatch("review", *GPT).stdout.strip().splitlines()[-1])
+
     def test_new_git_work_tree_attaches_staged_and_untracked_files(self):
         self.git("init", "-q")
         self.git("config", "core.autocrlf", "false")

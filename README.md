@@ -101,7 +101,7 @@ node "<plugin root>/scripts/dispatch.mjs" --scene review --cwd <repo> --title <t
 - `work` runs each `--verification` command after the worker finishes and records its output. It detects changes by file digest, so it also works outside Git; a write outside `--files` does not reach the receipt. `plan` and `review` run no such commands.
 - `review` attaches the diff against `HEAD`, or against `--diff <base>` for a committed change: per file with `--files`, else for the whole tree. An empty diff is named to both the reviewer and the main agent.
 - When the scene's model is unavailable, the output names the replacement: Gemini for a review by GPT, GPT for a plan by Gemini, each with the complete command, and the plugin's `advisor` (Claude) for a review by Gemini. An `agy` account restriction or a missing sign-in stops for you instead.
-- A `gpt-` or `gemini-` `--model` runs on its own lane. `--resume <id>` continues a session; from the third round on, `[Next]` says to stop and ask you.
+- A `gpt-` or `gemini-` `--model` runs on its own lane. `--resume <id>` continues a session. After a review, `[Next]` gives the `--resume` argument for another round; from the third round on, it says to stop and ask you.
 - After a failed run a lane cools down for 300 seconds; `--force` overrides that.
 - Gemini runs in the real workspace. An edit through its file tools ends the run as `unexpected_diff`, but a shell command it runs can write unnoticed, so the main agent checks `git status` afterwards. Environment variables other than `CLAUDE*`, `CODEX_*` and `ANTIGRAVITY_*` stay visible to it.
 - A run writes its receipt to `.fable-advisor/receipts/`, kept 30 days. A receipt that is not `complete` says why and what to do next.

@@ -252,6 +252,7 @@ function printReplacement(scene, options, pending) {
 }
 
 async function summarize(result, scene, receipts, raw, { commandCount, round, options, pending }) {
+  let again = "";
   try {
     if (result.spawnError) throw result.spawnError;
     const receipt = JSON.parse(result.stdout);
@@ -271,6 +272,9 @@ async function summarize(result, scene, receipts, raw, { commandCount, round, op
       session_id: session, receipt_path: written ? file : null,
     })) console.log(`${key}: ${value ?? "(none)"}`);
     if (scene.scene !== "work" && UNAVAILABLE[scene.lane].has(receipt.error_class)) printReplacement(scene, options, pending);
+    if (scene.scene === "review" && receipt.error_class === "complete" && session) {
+      again = ` For another review round of this change, add \`--resume ${session}\` and keep the model and effort; start a fresh session when this one has been idle for over an hour or the model changes.`;
+    }
     if (scene.lane === "codex" && ["codex_failed", "idle_timeout"].includes(receipt.error_class)) {
       await recordCooldown("codex", receipt.error_class);
     }
@@ -278,7 +282,7 @@ async function summarize(result, scene, receipts, raw, { commandCount, round, op
     diagnostic(`Cannot summarize the ${scene.lane} run: ${errorMessage(error)}`);
   }
   const stop = round >= LAST_ROUND
-    ? ` This was round ${round}: if a problem remains, start no further round; give the user the open problems and the options.` : "";
+    ? ` This was round ${round}: if a problem remains, start no further round; give the user the open problems and the options.` : again;
   console.log(`[Next] ${scene.after}${stop}`);
   return result.code ?? (result.signal ? 128 + constants.signals[result.signal] : 1);
 }
