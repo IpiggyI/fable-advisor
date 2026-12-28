@@ -721,8 +721,7 @@ def case_scoped_changes(scenario):
             assert receipt["changed_files"] == []
             assert receipt["reason"] == "No file listed in the spec changed."
             assert receipt["next_action"] == (
-                "On an ordinary spec, investigate a silent no-op. On a rework ticket the defect may not reproduce: "
-                "read the report, delete the pending spec and say so."
+                "Read GAPS in the report first. If the run stopped on a wrong fact, delete the pending spec and dispatch a corrected contract. If the defect did not reproduce, delete the pending spec and tell the user. Otherwise check that the scope names the right files, then retry."
             ), receipt
             assert (cwd / ".fable-advisor/pending/job.json").is_file()
         elif scenario == "escape":

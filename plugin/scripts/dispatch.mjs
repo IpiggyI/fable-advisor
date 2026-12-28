@@ -247,7 +247,7 @@ async function runLane(lane, pending, cwd, force) {
 // Returns the lines of the GAPS section and the others. The section ends only at a heading written like its own,
 // so an unusual layout puts too much under GAPS instead of losing a gap.
 function splitGaps(text) {
-  const heading = /^(?:WORKER REPORT\W+)?([\s>#*_`\d.)-]*)(GAPS|OBJECTIVE|CHANGES|VERIFIED)(?=[\s*_`]*(?:$|[:：(（–—]|-\s|none\b)|[*_`])/i;
+  const heading = /^(?:WORKER REPORT\W+)?([\s>#*_`\d.)|-]*)(GAPS|OBJECTIVE|CHANGES|VERIFIED)(?=[\s*_`]*(?:$|[:：(（–—|]|-\s|none\b)|[*_`])/i;
   const gaps = [];
   const rest = [];
   let open = null;

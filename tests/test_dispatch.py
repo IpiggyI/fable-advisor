@@ -903,6 +903,13 @@ class Dispatch(unittest.TestCase):
                     self.assertTrue(body.endswith("雪\n[cut]"), body[-40:])
                     self.assertEqual(len(block), 4000)
 
+    def test_gaps_in_a_table_row_come_first(self):
+        table = f"| Field | Result |\n| --- | --- |\n| CHANGES | {'c' * 5000} |\n| GAPS | migration not run |\n| VERIFIED | ok |"
+        _, block = self.report_block(table)
+        header, body = block.split("\n", 1)
+        self.assertNotIn("no GAPS section", header)
+        self.assertTrue(body.startswith("| GAPS | migration not run |\n\n| Field"), body[:200])
+
     def test_gaps_are_never_cut(self):
         gaps = "GAPS:\n- " + "g" * 5000 + "\n- second gap"
         _, block = self.report_block("CHANGES: hidden\n" + gaps)

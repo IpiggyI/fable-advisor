@@ -511,7 +511,7 @@ function receiptGuidance(state) {
     case "no_diff":
       return [
         "No file listed in the spec changed.",
-        "On an ordinary spec, investigate a silent no-op. On a rework ticket the defect may not reproduce: read the report, delete the pending spec and say so.",
+        "Read GAPS in the report first. If the run stopped on a wrong fact, delete the pending spec and dispatch a corrected contract. If the defect did not reproduce, delete the pending spec and tell the user. Otherwise check that the scope names the right files, then retry.",
       ];
     case "unexpected_diff":
       return [
