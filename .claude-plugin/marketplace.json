@@ -10,7 +10,7 @@
   "plugins": [
     {
       "name": "fable-advisor",
-      "version": "7.5.0",
+      "version": "7.6.0",
       "source": "./plugin",
       "description": "Keeps the main thread clean and has another vendor check the work. A short delegation card, injected at session start, sends work with many commands or much output to a worker (Claude or GPT) and wide reading to the built-in Explore; Gemini drafts an independent plan before a costly decision; GPT, or Gemini for GPT-written work, reviews a change to product behaviour before it is reported. New features and cross-module changes wait for a plan the user approves. Two hooks remind and refuse nothing; dispatch.mjs runs a plan, review or work scene in one command. A bundled routing profile holds the models and efforts."
     }

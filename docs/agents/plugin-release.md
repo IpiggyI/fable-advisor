@@ -6,7 +6,7 @@ How a change in this repo reaches the installed plugin on this machine (WSL + Wi
 
 Write `docs/manuals/<version>.html` before bumping any version field. The version manual is a self-contained Chinese HTML with two parts: a full description of this version's behaviour, and every change since the previous version (what changed, why, ADR and ticket). A release does not proceed without it. From 5.2.0 onward each release has one file in `docs/manuals/`. It is tracked in-repo and does not ship in `plugin/`.
 
-Write it for the person who uses the plugin, by [ADR 0049](../adr/0049-user-first-layered-version-manual.md) as revised by [ADR 0053](../adr/0053-text-self-check-and-manual-visible-tables.md), using `docs/manuals/7.5.0.html` as the template:
+Write it for the person who uses the plugin, by [ADR 0049](../adr/0049-user-first-layered-version-manual.md) as revised by [ADR 0053](../adr/0053-text-self-check-and-manual-visible-tables.md), using `docs/manuals/7.6.0.html` as the template:
 
 - **Content**:
   - Keep the nine sections, organized by what the reader does, never by source file: who works and what to say, a chat walkthrough, scenarios, troubleshooting, models and dials, document sizes and periodic review, how it feels different, why and what changed, how to update.
