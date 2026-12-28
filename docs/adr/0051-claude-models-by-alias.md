@@ -16,7 +16,7 @@
 ## 决策
 
 1. **Claude 型号写别名。** 档案的锚点、表格、升档示例与 advisor 映射都写 `haiku`、`sonnet`、`opus`、`fable`，拨盘写成 `opus[medium*, high]`。
-2. **GPT 与 Gemini 仍写完整 id。** 两个运行器把 `model` 原样交给各自的命令行，场景文件与运行器的已知型号表也用完整 id。
+2. **GPT 与 Gemini 仍写完整 id。**（GPT 部分由 [ADR 0055](./0055-codex-series-isolation-and-report-summary.md) 修订为写系列名。） 两个运行器把 `model` 原样交给各自的命令行，场景文件与运行器的已知型号表也用完整 id。
 3. **Claude 换代不触发重估。** 条目的强度沿用到别名指向的新型号；椰椰觉得不合适时再改。GPT 与 Gemini 换代仍重估。
 4. **测试守住写法。** 锚点只接受四个别名和 `gpt-`、`gemini-` 开头的 id；随插件发布的文字里出现带版本号的 Claude 名称即失败。`claude-…` 形式的完整 id 例外，它用来说明实际运行的型号。`README.md` 含升级历史，不查这一条，仍查拨盘和已知的松散写法。
 

@@ -49,12 +49,20 @@ def run_shell_hook(entry, payload, *, expect_no_python=False):
         return result
 
 
+def expected_context(filename):
+    text = (PREAMBLES / filename).read_bytes().decode("utf-8")
+    if filename == "lane-preamble.md":
+        return text
+    review = (PREAMBLES / "scenes/review.md").read_bytes().decode("utf-8")
+    return text + "\n## Findings" + review.split("\n## Findings", 1)[1]
+
+
 def assert_injected(result, filename):
     assert result.returncode == 0 and not result.stderr, result
     assert json.loads(result.stdout) == {
         "hookSpecificOutput": {
             "hookEventName": "SubagentStart",
-            "additionalContext": (PREAMBLES / filename).read_bytes().decode("utf-8"),
+            "additionalContext": expected_context(filename),
         },
     }, result
 
@@ -67,7 +75,9 @@ def case_role_pool():
     assert names == ["advisor", "worker"], names
     for name in names:
         filename = "lane-preamble.md" if name == "worker" else "lane-preamble-report.md"
-        assert_injected(run_hook(payload("fable-advisor:" + name)), filename)
+        result = run_hook(payload("fable-advisor:" + name))
+        assert_injected(result, filename)
+        assert ("`blocking`" in result.stdout) == (name == "advisor"), result
 
 
 def case_unrelated():
@@ -87,6 +97,26 @@ def case_fail_open():
             assert len(lines) == 1 and lines[0].startswith("fable-advisor SubagentStart skipped:"), result
 
 
+def case_missing_findings():
+    for review in (None, "Review.\n### Findings\nSee ## Findings\n", "Review.\r\n## Findings\r\nRules.\r\n"):
+        with tempfile.TemporaryDirectory() as tmp:
+            scenes = Path(tmp) / "skills/orchestration/scenes"
+            scenes.mkdir(parents=True)
+            (Path(tmp) / "hooks").mkdir()
+            copied = Path(shutil.copy2(HOOK, Path(tmp) / "hooks"))
+            (scenes.parent / "lane-preamble-report.md").write_bytes(b"Preamble.\n")
+            if review is not None:
+                (scenes / "review.md").write_bytes(review.encode())
+            result = run_hook(payload("fable-advisor:advisor"), copied)
+            assert result.returncode == 0, result
+            if review and "\r\n" in review:
+                context = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+                assert context == "Preamble.\n\n## Findings\r\nRules.\r\n", result
+            else:
+                assert json.loads(result.stdout) == {}, result
+                assert result.stderr.startswith("fable-advisor SubagentStart skipped:"), result
+
+
 def case_wiring():
     entry, = hook_entries("SubagentStart")
     assert_injected(run_shell_hook(entry, payload("fable-advisor:worker")), "lane-preamble.md")
@@ -98,6 +128,7 @@ CASES = [
     ("both plugin agents receive their exact preamble", case_role_pool),
     ("unrelated agent types are ignored", case_unrelated),
     ("invalid input and missing preambles fail open", case_fail_open),
+    ("a missing Findings section fails open", case_missing_findings),
     ("SubagentStart hook command under sh", case_wiring),
 ]
 

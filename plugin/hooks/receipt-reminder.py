@@ -111,6 +111,8 @@ def pending_guidance(cwd, name, error_class):
         problem = ("The agy account is blocked. Do not retry or switch candidates."
                    if error_class == "account_blocked" else "The user must sign in to agy. Do not retry.")
         return "%s %s Tell the user immediately and delete the pending spec." % (name, problem)
+    if error_class == "model_unresolved":
+        return "%s names a model Codex could not resolve; the same command would fail again. Follow next_action in its receipt." % name
     command = runner_command(cwd, name)
     if error_class == "cooldown":
         return "%s is cooling down. Wait for cooldown to end or explicitly pass `%s --force`." % (name, command)

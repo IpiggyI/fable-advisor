@@ -11,7 +11,7 @@ after: Check every [inferred] item and key claim against the code, then merge th
 <!-- Prompt structure adapted from agent-cast (MIT License). -->
 Draft an independent plan for the objective above. Read the listed files and any code they lead to; do not change anything.
 
-Answer in these sections:
+Answer in these sections, briefly; give a full design only when the objective asks for one:
 
 1. **Conclusion:** the approach you recommend, in a few sentences.
 2. **Recommendations:** numbered. Mark each `[checked]` when you verified it in the code (give `file:line`) or `[inferred]` when you did not.

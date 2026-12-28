@@ -6,24 +6,18 @@ import { performance } from "node:perf_hooks";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { defaultEffort, isSeries, resolveSeries } from "./codex-models.mjs";
 import {
   acquireRunningMarker, captureProcess, checkLaneValue, collectChangedFiles, createDeadlineTimer, emitReceipt,
   compareFileDigests, digestFiles, errorMessage, hashSpec, INTERRUPT_GRACE_MS, killProcessTree, monitorProcess, normalizeContract,
   PROCESS_GRACE_MS, requirePositiveNumber, requireString, runVerification, validateTitle,
 } from "./runner-common.mjs";
 
-const DEFAULT_MODEL = "gpt-6.3-astra";
-const DEFAULT_EFFORTS = new Map([
-  [DEFAULT_MODEL, "medium"],
-  ["gpt-6.2-astra", "medium"],
-  ["gpt-6.2-sol", "high"],
-  ["gpt-6-astra", "medium"],
-  ["gpt-6.1-sol", "high"],
-  ["gpt-6.1-terra", "high"],
-]);
+const DEFAULT_MODEL = "astra";
 const DEFAULT_IDLE_TIMEOUT_SEC = 600;
 const interruption = new AbortController();
 const SESSION_TIMEOUT_MS = 30_000;
+const CATALOG_TIMEOUT_MS = 30_000;
 const HEARTBEAT_MS = 60_000;
 const runtime = {
   runner: "codex", diagnostic, heartbeatMs: HEARTBEAT_MS, forcedCleanup: false,
@@ -116,7 +110,7 @@ function normalizeSpec(value) {
   }
   const mode = value.mode ?? "implement";
   normalizeContract(value, mode, diagnostic);
-  checkLaneValue("model", value.model, DEFAULT_EFFORTS, diagnostic);
+  checkLaneValue("model", value.model, { has: (model) => defaultEffort(model) !== null }, diagnostic);
   checkLaneValue("effort", value.effort, VALID_EFFORTS, diagnostic);
   checkLaneValue("service_tier", value.service_tier, VALID_SERVICE_TIERS, diagnostic);
   if (value.profile !== undefined) {
@@ -133,6 +127,9 @@ function normalizeSpec(value) {
   }
 
   const model = value.model ?? DEFAULT_MODEL;
+  if (value.resume_session_id !== undefined && isSeries(model)) {
+    throw new Error("Set model to the full model id the session ran with; a series name or a missing model cannot continue a session");
+  }
 
   return {
     role: value.role,
@@ -145,7 +142,7 @@ function normalizeSpec(value) {
     constraints: value.constraints,
     verification: value.verification,
     model,
-    effort: value.effort ?? DEFAULT_EFFORTS.get(model) ?? null,
+    effort: value.effort ?? defaultEffort(model),
     service_tier: value.service_tier ?? null,
     profile: value.profile ?? null,
     timeout_sec: value.timeout_sec ?? null,
@@ -172,7 +169,7 @@ function renderPrompt(spec) {
   ];
   if (spec.verification.length > 0) {
     sections.push(
-      "The runner runs these commands itself after you exit and records their exit codes and output in the receipt; that run is the receipt's evidence, and a non-zero exit is your failure. Before you exit, run once each listed command you have not seen pass since your last relevant edit; fix a failure inside your scope, and report under GAPS a failure that a reserved operation or the environment blocks.",
+      "The runner reruns these commands after you exit; that run is the receipt's evidence, and a non-zero exit is your failure.",
     );
   }
   return sections.join("\n\n");
@@ -217,7 +214,29 @@ function quoteForShell(argument) {
 
 async function codexIsAvailable() {
   const result = await captureProcess(runtime, "codex", ["--version"], { shell: IS_WINDOWS });
-  return result.error === null;
+  // Through the Windows shell a missing codex shows only as a non-zero exit.
+  return result.error === null && result.code === 0;
+}
+
+async function resolveModel(spec, cwd) {
+  if (spec.profile !== null) {
+    throw new Error(`Codex cannot list the models of a profile, so the ${spec.model} series cannot be resolved with profile ${spec.profile}.`);
+  }
+  const result = await captureProcess(runtime, "codex", ["debug", "models"], {
+    cwd, shell: IS_WINDOWS, signal: interruption.signal,
+  }, CATALOG_TIMEOUT_MS);
+  const unread = "Cannot read the Codex model catalog, so the available models are unknown";
+  if (result.error || result.code !== 0) {
+    const detail = result.error ? errorMessage(result.error) : `exit code ${result.code}: ${result.stderr.trim().slice(-300)}`;
+    throw new Error(`${unread}: \`codex debug models\` did not succeed within ${CATALOG_TIMEOUT_MS / 1_000} seconds (${detail}).`);
+  }
+  let catalog;
+  try {
+    catalog = JSON.parse(result.stdout);
+  } catch (error) {
+    throw new Error(`${unread}: \`codex debug models\` did not print JSON (${errorMessage(error)}).`);
+  }
+  return resolveSeries(catalog, spec.model, spec.effort);
 }
 
 function observeCodexEvents(child, state, onEvent) {
@@ -299,6 +318,8 @@ async function executeCodex(spec, cwd, promptContents) {
   if (spec.service_tier !== null) {
     args.push("-c", `service_tier=${spec.service_tier}`);
   }
+  // The contract alone governs the lane, so the Codex Advisor plugin is off for this run.
+  args.push("-c", "plugins.codex-advisor@codex-advisor.enabled=false");
   if (spec.resume_session_id !== null) {
     args.push(spec.resume_session_id, "-");
   }
@@ -413,11 +434,11 @@ function initialState(startedAt) {
     basis: null,
     laneFinishedAt: null,
     cwd: process.cwd(),
-    model: DEFAULT_MODEL,
+    model: null,
     modelRequested: DEFAULT_MODEL,
-    modelUsed: DEFAULT_MODEL,
+    modelUsed: null,
     fallbackReason: null,
-    effort: DEFAULT_EFFORTS.get(DEFAULT_MODEL),
+    effort: defaultEffort(DEFAULT_MODEL),
     service_tier: null,
     profile: null,
     codexSessionId: null,
@@ -454,6 +475,11 @@ function receiptGuidance(state) {
       return [state.reason, "Fix the spec as reason says and run the runner again; the pending spec stays."];
     case "codex_unavailable":
       return ["The Codex CLI is unavailable on PATH.", reroute];
+    case "model_unresolved":
+      return [
+        state.reason,
+        `Delete the pending spec, tell the user, and dispatch the same contract again with a full model id and effort ${state.effort}, or with an effort the model supports; if the user named this lane or model, stop and ask instead.`,
+      ];
     case "preparation_stalled":
       return [`The Codex CLI emitted no event before it exited or reached the ${SESSION_TIMEOUT_MS / 1_000}-second preparation cap.`, reroute];
     case "codex_failed":
@@ -600,9 +626,8 @@ async function main() {
     state.role = spec.role;
     state.tier = spec.tier;
     state.basis = spec.basis ?? null;
-    state.model = spec.model;
     state.modelRequested = spec.model;
-    state.modelUsed = spec.model;
+    if (!isSeries(spec.model)) state.model = state.modelUsed = spec.model;
     state.effort = spec.effort;
     state.service_tier = spec.service_tier;
     state.profile = spec.profile;
@@ -632,6 +657,21 @@ async function main() {
     diagnostic("codex is not available on PATH");
     state.errorClass = "codex_unavailable";
     return emitCodexReceipt(state);
+  }
+
+  if (isSeries(spec.model)) {
+    try {
+      spec.model = await resolveModel(spec, state.cwd);
+      state.model = state.modelUsed = spec.model;
+    } catch (error) {
+      state.errorClass = "model_unresolved";
+      state.reason = errorMessage(error);
+    }
+    if (interruption.signal.aborted) state.errorClass = "interrupted";
+    if (state.errorClass !== null) {
+      if (state.reason) diagnostic(state.reason);
+      return emitCodexReceipt(state);
+    }
   }
 
   let before;

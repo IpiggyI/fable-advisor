@@ -14,7 +14,8 @@ CAPS = {
     "SKILL.md": 8000,
     "routing-profile.md": 1600,
     "lane-preamble.md": 1500,
-    "lane-preamble-report.md": 2700,
+    "lane-preamble-report.md": 800,
+    "scenes/review.md": 3000,
     "README.md": 34000,
 }
 

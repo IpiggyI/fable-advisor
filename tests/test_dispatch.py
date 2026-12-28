@@ -19,11 +19,14 @@ NODE = shutil.which("node")
 GIT = shutil.which("git")
 SCENES = {
     "plan": ("agy", "advisor", "report", "gemini-4-neon[xhigh]"),
-    "work": ("codex", "worker", "implement", "gpt-6.3-astra[medium]"),
-    "review": ("codex", "advisor", "report", "gpt-6.3-astra[high]"),
+    "work": ("codex", "worker", "implement", "astra[medium]"),
+    "review": ("codex", "advisor", "report", "astra[high]"),
 }
 GPT = ("--model", "gpt-6.3-astra")
 GEMINI = ("--model", "gemini-4-neon")
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
+SERIES = {"luna": "gpt-6.3-luna", "sol": "gpt-6.3-sol", "astra": "gpt-6.3-astra"}
+SCRIPTS = ("dispatch.mjs", "runner-common.mjs", "codex-models.mjs")
 
 FAKE_CLI = r'''
 import hashlib, json, os, sys, time
@@ -33,6 +36,9 @@ args = sys.argv[1:]
 if args == ["--version"]:
     raise SystemExit(0)
 root = Path(os.environ["DISPATCH_TEST_ROOT"])
+if args == ["debug", "models"]:
+    print((root / "catalog.json").read_text(encoding="utf-8"))
+    raise SystemExit(0)
 pending = root / "work/.fable-advisor/pending"
 slug = os.environ.get("DISPATCH_TEST_SLUG")
 file = pending / f"{slug}.json" if slug else next(pending.glob("*.json"))
@@ -65,9 +71,9 @@ else:
     if mode == "wait":
         (root / "cli-ready").touch()
         time.sleep(20)
-    if spec["mode"] == "implement":
+    if spec["mode"] == "implement" and mode != "premise":
         Path("tracked.txt").write_bytes(b"Implemented.\n")
-    emit(type="item.completed", item=dict(type="agent_message", text="Fixture report."))
+    emit(type="item.completed", item=dict(type="agent_message", text=os.environ.get("DISPATCH_TEST_REPORT", "Fixture report.")))
     emit(type="turn.completed")
 '''
 
@@ -128,10 +134,24 @@ class Dispatch(unittest.TestCase):
                         PYTHONUTF8="1", GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
                         FABLE_DISPATCH_SCENES_DIR=str(self.scenes), DISPATCH_TEST_ROOT=str(self.root),
                         NODE_OPTIONS="--require=" + json.dumps(str(probe), ensure_ascii=False))
+        self.write_catalog(*SERIES.values())
         for lane in ("agy", "codex"):
             self.install_cli(lane)
         for name in SCENES:
             self.write_scene(name)
+
+    def write_catalog(self, *slugs):
+        (self.root / "catalog.json").write_text(json.dumps({"models": [
+            dict(slug=slug, visibility="list", supported_reasoning_levels=[dict(effort=name) for name in EFFORTS])
+            for slug in slugs
+        ]}), encoding="utf-8")
+
+    def seed_receipt(self, name="seed", **fields):
+        receipts = self.control / "receipts"
+        receipts.mkdir(parents=True, exist_ok=True)
+        (receipts / f"{name}.json").write_text(json.dumps(dict(
+            dict(producer="codex", codex_session_id="old", model="gpt-6.3-astra", effort="high", error_class="complete",
+                 finished_at="2026-12-01T00:00:00.000Z"), **fields)), encoding="utf-8")
 
     def install_cli(self, lane):
         content = f"lane = {lane!r}\n" + FAKE_CLI
@@ -146,7 +166,7 @@ class Dispatch(unittest.TestCase):
 
     def write_scene(self, name, *, omit=None, **overrides):
         lane, role, mode, dial = SCENES[name]
-        crux = "gemini-4-neon[xhigh]" if lane == "agy" else "gpt-6.3-astra[high]"
+        crux = "gemini-4-neon[xhigh]" if lane == "agy" else "astra[high]"
         fields = dict(scene=name, lane=lane, role=role, mode=mode, mainstay_dial=dial,
                       crux_dial=crux, auto_diff=str(name == "review").lower(), after=f"Inspect the {name} receipt.")
         fields.update(overrides)
@@ -200,7 +220,7 @@ class Dispatch(unittest.TestCase):
         if call["spec"]["mode"] == "report":
             self.assertTrue(lines[2].startswith("verdict: "), lines)
         else:
-            self.assertTrue(lines[2].startswith("next_action: "), lines)
+            self.assertTrue(lines[2].startswith("report:"), lines)
             self.assertNotIn("verdict:", result.stdout)
         self.assertIn(f"next_action: {receipt['next_action'] or '(none)'}\n", result.stdout)
         self.assertIn(f"session_id: {receipt.get('codex_session_id') or receipt.get('agy_conversation_id') or '(none)'}\n",
@@ -249,7 +269,9 @@ class Dispatch(unittest.TestCase):
                 self.assertIn(spec["objective"], call["prompt"])
                 self.assertEqual((spec["role"], spec["mode"], spec["tier"]), (role, mode, "mainstay"))
                 self.assertEqual(f"{spec['model']}[{spec['effort']}]", dial)
-                self.assertEqual(call["args"][call["args"].index("--model") + 1], spec["model"])
+                model = SERIES.get(spec["model"], spec["model"])
+                self.assertEqual(call["args"][call["args"].index("--model") + 1], model)
+                self.assertEqual((receipt["model"], receipt["model_used"]), (model, model))
                 self.assertEqual(spec["verification"], ["echo called"] if mode == "implement" else [])
                 self.assertNotIn("force", spec)
                 if lane == "agy":
@@ -265,7 +287,7 @@ class Dispatch(unittest.TestCase):
     def test_verdict_does_not_hide_failed_verification(self):
         scripts = self.root / "scripts"
         scripts.mkdir()
-        for name in ("dispatch.mjs", "runner-common.mjs"):
+        for name in SCRIPTS:
             shutil.copyfile(SCRIPT.with_name(name), scripts / name)
         self.script = scripts / "dispatch.mjs"
         receipt = dict(error_class="verification_failed", reason="Check failed.", report="\n  \r\nACCEPT\r\nDetails",
@@ -358,7 +380,7 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(result.stdout.splitlines()[1], "verification: 2 passed, 0 failed")
 
     def test_help(self):
-        for script, required in (("dispatch.mjs", ["--scene", "--files", *SCENES]),
+        for script, required in (("dispatch.mjs", ["--scene", "--files", *SCENES, "luna, sol or astra", "of its latest"]),
                                  ("run-codex.mjs", ["--spec", "--cwd"])):
             with self.subTest(script=script):
                 result = subprocess.run([NODE, self.script.with_name(script), "--help"], cwd=self.cwd,
@@ -493,16 +515,20 @@ class Dispatch(unittest.TestCase):
 
     def test_unavailable_lane_names_a_runnable_replacement(self):
         self.init_git()
+        self.seed_receipt("codex")
+        self.seed_receipt("agy", producer="agy", codex_session_id=None, agy_conversation_id="old-agy",
+                          model="gemini-4-neon", effort="xhigh")
         objective = "Check the user's $HOME \"quote\".\nSecond line."
         for scene, lane, args in (
             ("review", "codex", ["--model", "gemini-4-neon", "--effort", "xhigh"]),
-            ("plan", "agy", ["--model", "gpt-6.3-astra", "--effort", "high"]),
+            ("plan", "agy", ["--model", "astra", "--effort", "high"]),
         ):
             with self.subTest(scene=scene):
                 self.install_cli(lane)
                 name = lane + (".cmd" if os.name == "nt" else "")
                 (self.bin / name).unlink()
-                result = self.run_dispatch(scene, "--tier", "crux", "--files", "tracked.txt", "--resume", "old",
+                result = self.run_dispatch(scene, "--tier", "crux", "--files", "tracked.txt",
+                                           "--resume", "old" if lane == "codex" else "old-agy",
                                            objective=("--objective", objective))
                 self.assertEqual(result.returncode, 1)
                 self.assertTrue(result.stdout.startswith(f"run: {lane}_unavailable"), result.stdout)
@@ -546,14 +572,14 @@ class Dispatch(unittest.TestCase):
     def test_only_an_unavailable_lane_gets_a_replacement(self):
         scripts = self.root / "scripts"
         scripts.mkdir()
-        for name in ("dispatch.mjs", "runner-common.mjs"):
+        for name in SCRIPTS:
             shutil.copyfile(SCRIPT.with_name(name), scripts / name)
         self.script = scripts / "dispatch.mjs"
         for scene, lane, model, error, expected in (
             *(("plan", "agy", (), error, True) for error in ("agy_unavailable", "agy_failed", "cooldown", "idle_timeout")),
             *(("review", "agy", GEMINI, error, False) for error in ("account_blocked", "not_logged_in", "complete", "spec_invalid")),
             *(("review", "codex", (), error, True) for error in ("codex_unavailable", "preparation_stalled", "codex_failed")),
-            *(("review", "codex", (), error, False) for error in ("complete", "idle_timeout", "interrupted")),
+            *(("review", "codex", (), error, False) for error in ("complete", "idle_timeout", "interrupted", "model_unresolved")),
             ("plan", "codex", GPT, "codex_failed", False),
             ("work", "codex", (), "codex_failed", False),
         ):
@@ -583,6 +609,7 @@ class Dispatch(unittest.TestCase):
                 self.assertTrue(last.startswith("[Next]"), last)
                 if session:
                     self.assertIn(f"`--resume {session}`", last)
+                    self.assertIn("start a fresh session when this one has been idle for over an hour", last)
                 else:
                     self.assertNotIn("--resume", last)
         self.assertNotIn("--resume", self.run_dispatch("work", "--files", "tracked.txt").stdout)
@@ -628,7 +655,7 @@ class Dispatch(unittest.TestCase):
         orchestration = plugin / "skills/orchestration"
         scripts.mkdir(parents=True)
         orchestration.mkdir(parents=True)
-        for name in ("dispatch.mjs", "run-codex.mjs", "runner-common.mjs"):
+        for name in (*SCRIPTS, "run-codex.mjs"):
             shutil.copyfile(SCRIPT.with_name(name), scripts / name)
         name = "lane-preamble-report.md"
         shutil.copyfile(SCRIPT.parents[1] / "skills/orchestration" / name, orchestration / name)
@@ -676,6 +703,7 @@ class Dispatch(unittest.TestCase):
         self.init_git()
         receipts = self.control / "receipts"
         receipts.mkdir(parents=True)
+        self.seed_receipt("unfinished", codex_session_id="old-session", effort="low")
         for i, keys in enumerate((
             dict(codex_session_id="old-session", resumed_from="old-session"),
             dict(resumed_from="old-session"),
@@ -698,16 +726,22 @@ class Dispatch(unittest.TestCase):
     def test_tier_defaults_and_overrides(self):
         self.init_git()
         for name, flags, model, effort in (
-            ("review", (), "gpt-6.3-astra", "high"),
-            ("review", ("--tier", "crux"), "gpt-6.3-astra", "high"),
+            ("review", (), "astra", "high"),
+            ("review", ("--tier", "crux"), "astra", "high"),
+            ("review", ("--model", "sol"), "sol", None),
+            ("work", ("--model", "luna"), "luna", None),
+            ("plan", ("--model", "astra"), "astra", None),
+            ("plan", ("--model", "luna", "--effort", "low"), "luna", "low"),
             ("review", GEMINI, "gemini-4-neon", None),
             ("plan", (), "gemini-4-neon", "xhigh"),
             ("plan", ("--tier", "crux"), "gemini-4-neon", "xhigh"),
-            ("work", ("--tier", "crux"), "gpt-6.3-astra", "high"),
-            ("review", ("--effort", "low"), "gpt-6.3-astra", "low"),
+            ("work", ("--tier", "crux"), "astra", "high"),
+            ("review", ("--effort", "low"), "astra", "low"),
             ("review", ("--tier", "crux", *GPT, "--effort", "high"), "gpt-6.3-astra", "high"),
             ("review", ("--model", "gpt-6.2-sol", "--effort", "low"), "gpt-6.2-sol", "low"),
             ("review", ("--model", "gpt-6.2-sol"), "gpt-6.2-sol", None),
+            ("review", GPT, "gpt-6.3-astra", "high"),
+            ("work", GPT, "gpt-6.3-astra", "medium"),
             ("plan", ("--model", "gemini-4-neon-xhigh"), "gemini-4-neon-xhigh", None),
             ("work", ("--model", "future-model"), "future-model", None),
         ):
@@ -726,8 +760,171 @@ class Dispatch(unittest.TestCase):
                 if model == "future-model":
                     self.assertIn("future-model is not on the known list", result.stderr)
                     self.assertNotIn("--effort", call["args"])
-                if model == "gpt-6.2-sol" and effort is None:
-                    self.assertEqual(call["args"][call["args"].index("--effort") + 1], "high")
+                default = {"gpt-6.2-sol": "high", "sol": "high", "luna": "xhigh", "astra": "medium"}.get(model)
+                if default and effort is None:
+                    self.assertEqual(call["args"][call["args"].index("--effort") + 1], default)
+
+    def cli_choice(self, result, name):
+        call, receipt = self.assert_result(result, name)
+        args = call["args"]
+        return call["lane"], args[args.index("--model") + 1], args[args.index("--effort") + 1], receipt["model_requested"]
+
+    def test_new_catalog_model_reaches_only_new_series_dispatches(self):
+        self.assertEqual(self.cli_choice(self.run_dispatch("review", "--model", "sol", "--effort", "low"), "review"),
+                         ("codex", "gpt-6.3-sol", "low", "sol"))
+        self.write_catalog("gpt-6.3-sol", "gpt-6.10-sol")
+        for args, model, requested in (
+            (("--resume", "codex-session"), "gpt-6.3-sol", "gpt-6.3-sol"),
+            (("--resume", "codex-session", "--model", "sol"), "gpt-6.3-sol", "gpt-6.3-sol"),
+            (("--model", "gpt-6.3-sol", "--effort", "low"), "gpt-6.3-sol", "gpt-6.3-sol"),
+            (("--model", "sol", "--effort", "low"), "gpt-6.10-sol", "sol"),
+        ):
+            with self.subTest(args=args):
+                self.assertEqual(self.cli_choice(self.run_dispatch("review", *args), "review"),
+                                 ("codex", model, "low", requested))
+
+    def test_unresolved_model_leaves_the_spec_without_cooldown_or_replacement(self):
+        self.write_catalog("gpt-6.3-sol")
+        for scene, args in (("review", ()), ("plan", ("--model", "astra")), ("work", ())):
+            with self.subTest(scene=scene):
+                result = self.run_dispatch(scene, *args, slug=scene)
+                self.assertEqual(result.returncode, 1)
+                self.assertTrue(result.stdout.startswith("run: model_unresolved: Codex lists no model of the astra series."),
+                                result.stdout)
+                self.assertNotIn("replacement", result.stdout)
+                self.assertTrue((self.control / f"pending/{scene}.json").exists())
+        self.assertEqual(self.calls(), [])
+        self.assertFalse(self.cooldown.exists())
+
+    def test_resume_keeps_the_choice_of_the_latest_receipt(self):
+        self.seed_receipt("a-new", model="gpt-6.2-sol", effort="xhigh", finished_at="2026-12-03T00:00:00.000Z")
+        self.seed_receipt("b-old", model="gpt-6.1-sol", effort="low", finished_at="2026-12-02T00:00:00.000Z")
+        # An interrupted run can be the one to continue; a run that never resolved a model names none.
+        self.seed_receipt("c", codex_session_id="cut", error_class="interrupted", effort="low")
+        self.seed_receipt("d", codex_session_id="cut", model=None, finished_at="2026-12-04T00:00:00.000Z")
+        self.seed_receipt("e", codex_session_id=None, resumed_from="only-resumed", model="future-model", effort=None)
+        self.seed_receipt("f", producer="agy", codex_session_id=None, agy_conversation_id="gem",
+                          model="gemini-4-neon", effort="low")
+        self.seed_receipt("g", producer="agy", codex_session_id=None, agy_conversation_id="suffix",
+                          model="gemini-4-neon-high", effort="high")
+        for scene, args, lane, model, effort in (
+            ("review", ("old",), "codex", "gpt-6.2-sol", "xhigh"),
+            ("work", ("old",), "codex", "gpt-6.2-sol", "xhigh"),
+            ("plan", ("old",), "codex", "gpt-6.2-sol", "xhigh"),
+            ("review", ("old", "--effort", "high"), "codex", "gpt-6.2-sol", "high"),
+            ("review", ("old", "--model", "sol"), "codex", "gpt-6.2-sol", "xhigh"),
+            ("review", ("old", "--model", "gpt-6.3-sol"), "codex", "gpt-6.3-sol", "xhigh"),
+            ("review", ("old", "--model", "gpt-6.3-astra", "--effort", "low"), "codex", "gpt-6.3-astra", "low"),
+            ("review", ("cut",), "codex", "gpt-6.3-astra", "low"),
+            ("plan", ("only-resumed",), "codex", "future-model", None),
+            ("review", ("gem",), "agy", "gemini-4-neon", "low"),
+            ("plan", ("gem", "--model", "gemini-4-neon"), "agy", "gemini-4-neon", "low"),
+            ("plan", ("gem", "--model", "gemini-4-neon-high"), "agy", "gemini-4-neon-high", None),
+            ("plan", ("suffix",), "agy", "gemini-4-neon-high", "high"),
+            ("plan", ("suffix", "--effort", "low"), "agy", "gemini-4-neon", "low"),
+            ("review", ("unknown", "--model", "gpt-6.2-sol", "--effort", "low"), "codex", "gpt-6.2-sol", "low"),
+            ("review", ("unknown-gem", "--model", "gemini-4-neon", "--effort", "low"), "agy", "gemini-4-neon", "low"),
+        ):
+            with self.subTest(scene=scene, args=args):
+                before = {file: file.read_bytes() for file in (self.control / "receipts").glob("*.json")}
+                call, _ = self.assert_result(self.run_dispatch(scene, "--resume", *args), scene)
+                self.assertEqual((call["lane"], call["spec"]["model"], call["spec"].get("effort")), (lane, model, effort))
+                self.assertEqual(call["spec"]["resume_session_id"], args[0])
+                for file in (self.control / "receipts").glob("*.json"):
+                    if file not in before:
+                        file.unlink()
+
+    def test_resume_rejects_a_missing_receipt_another_lane_and_another_series(self):
+        self.seed_receipt()
+        self.seed_receipt("gem", producer="agy", codex_session_id=None, agy_conversation_id="gem",
+                          model="gemini-4-neon", effort="xhigh")
+        self.seed_receipt("none", codex_session_id="no-model", model=None)
+        absent = "Pass --model with its full model id and --effort"
+        for scene, args, message in (
+            ("review", ("missing",), absent),
+            ("review", ("no-model",), absent),
+            ("review", ("missing", "--model", "gpt-6.2-sol"), absent),
+            ("review", ("missing", "--model", "sol", "--effort", "high"), absent),
+            ("review", ("old", *GEMINI), "Session old belongs to the codex lane"),
+            ("plan", ("gem", "--model", "astra"), "Session gem belongs to the agy lane"),
+            ("work", ("gem",), "Session gem belongs to the agy lane"),
+            ("review", ("old", "--model", "sol"), "Session old ran gpt-6.3-astra."),
+        ):
+            with self.subTest(scene=scene, args=args):
+                self.assert_rejected(scene, message, "--resume", *args)
+
+    def test_shipped_scenes_send_the_finding_rules_only_to_reviewers(self):
+        del self.env["FABLE_DISPATCH_SCENES_DIR"]
+        for scene, args, lane in (("review", (), "codex"), ("review", GEMINI, "agy"),
+                                  ("plan", (), "agy"), ("plan", ("--model", "astra"), "codex")):
+            with self.subTest(scene=scene, lane=lane):
+                self.assertEqual(self.run_dispatch(scene, *args).returncode, 0)
+                call = self.calls()[-1]
+                self.assertEqual(call["lane"], lane)
+                body = (SCRIPT.parents[1] / f"skills/orchestration/scenes/{scene}.md").read_text(encoding="utf-8")
+                self.assertIn(body.split("\n---\n", 1)[1].strip(), call["prompt"])
+                for rule in ("## Findings", "blocking", "ACCEPT"):
+                    self.assertEqual(rule in call["prompt"], scene == "review", rule)
+
+    def report_block(self, report, **env):
+        result = self.run_dispatch("work", "--files", "tracked.txt", slug="report",
+                                   env={"DISPATCH_TEST_REPORT": report, **env})
+        (self.control / "pending/report.json").unlink(missing_ok=True)
+        (self.cwd / "tracked.txt").unlink(missing_ok=True)
+        start, end = result.stdout.index("\nreport:") + 1, result.stdout.index("\nnext_action: ")
+        self.assertLess(result.stdout.index("\nverification: "), start)
+        self.assertTrue(result.stdout.splitlines()[-1].startswith("[Next] Inspect the work receipt."))
+        return result, result.stdout[start:end]
+
+    def test_work_prints_the_whole_short_report(self):
+        report = "WORKER REPORT\n\n**GAPS**: none\n\n**CHANGES**\n- tracked.txt"
+        result, block = self.report_block(report)
+        self.assertTrue(result.stdout.startswith("run: complete\n"))
+        self.assertEqual(block, "report:\n" + report)
+
+    def test_no_diff_shows_the_premise_stop(self):
+        report = "WORKER REPORT\nGAPS\nPremise disproved: the endpoint does not exist."
+        result, block = self.report_block(report, DISPATCH_TEST_MODE="premise")
+        self.assertTrue(result.stdout.startswith("run: no_diff: "), result.stdout)
+        self.assertEqual(block, "report:\n" + report)
+
+    def test_long_report_puts_gaps_first_wherever_they_stand(self):
+        gaps = "- CHANGES: one bullet inside the section\n- 真实用户场景未验证 GAP-END"
+        for open_, close in (("**", "**"), ("## ", ""), ("", ":"), ("**", ":**"), ("1. ", "")):
+            heading = f"{open_}GAPS{close}\n{gaps}"
+            other = [f"{open_}OBJECTIVE{close}\nDone.", f"{open_}CHANGES{close}\n" + "雪" * 5000]
+            for parts in ([heading, *other], [*other, heading]):
+                with self.subTest(open_=open_, close=close, first=parts[0] == heading):
+                    _, block = self.report_block("WORKER REPORT\n\n" + "\n\n".join(parts))
+                    header, body = block.split("\n", 1)
+                    self.assertIn("cut from", header)
+                    self.assertIn("codex_final_message in the receipt", header)
+                    self.assertTrue(body.startswith(heading + "\n\nWORKER REPORT"), body[:200])
+                    self.assertTrue(body.endswith("雪\n[cut]"), body[-40:])
+                    self.assertEqual(len(block), 4000)
+
+    def test_gaps_are_never_cut(self):
+        gaps = "GAPS:\n- " + "g" * 5000 + "\n- second gap"
+        _, block = self.report_block("CHANGES: hidden\n" + gaps)
+        header, body = block.split("\n", 1)
+        self.assertIn("cut from", header)
+        self.assertEqual(body, gaps)
+        room = 4000 - len(header) - 1
+        for size in range(room - 12, room + 1):
+            gaps = "GAPS:\n" + "g" * (size - 6)
+            _, block = self.report_block("CHANGES: " + "c" * 5000 + "\n" + gaps)
+            self.assertLessEqual(len(block), 4000)
+            self.assertEqual(block.split("\n", 1)[1][:size], gaps)
+
+    def test_missing_report_or_gaps_is_not_read_as_no_gaps(self):
+        for report in ("", " \n"):
+            _, block = self.report_block(report)
+            self.assertEqual(block, "report: missing. The run returned no report, so whether it has gaps is unknown.")
+        for report in ("Done, tests pass.", "x" * 5000):
+            _, block = self.report_block(report)
+            self.assertIn("no GAPS section, so whether it has gaps is unknown", block.splitlines()[0])
+            self.assertLessEqual(len(block), 4000)
+            self.assertEqual("cut from" in block.splitlines()[0], len(report) > 4000)
 
     def test_pending_slug_collision_preserves_original(self):
         file = self.control / "pending/job.json"

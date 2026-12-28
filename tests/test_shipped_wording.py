@@ -64,6 +64,7 @@ WORDING_RES = [(re.compile(p, f), p) for p, f in WORDING_PATTERNS]
 RETIRED_PATTERNS = [r"\bpostures?\b", r"\barchitects?\b", r"姿态", r"架构师"]
 RETIRED_RES = [(re.compile(p, re.I), p) for p in RETIRED_PATTERNS]
 
+GPT_SERIES = ("luna", "sol", "astra")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 EFFORT = r"(?:%s)\*?" % "|".join(EFFORTS)
 # Matches loose dials too (missing comma, missing or extra `*`) so they can be
@@ -72,12 +73,14 @@ DIAL_RE = re.compile(r"([A-Za-z0-9][A-Za-z0-9.-]*)\[(%s(?:[ ,]+%s)*)\]" % (EFFOR
 LOOSE_RES = [
     re.compile(r"\b(?:haiku|sonnet|opus|fable)[ -]?\d+\.\d+", re.I),
     re.compile(r"\b(?:haiku|sonnet|opus|fable|grok)\d", re.I),
-    re.compile(r"(?<![\w.-])(?:6(?:\.\d)?-)?(?:sol|luna|astra)\b(?!-)"),
+    re.compile(r"(?<![\w.-])\d+(?:\.\d+)*-(?:sol|luna|astra)\b(?!-)"),
     re.compile(r"\bGPT-\d+(?:\.\d+)? (?:Luna|Sol|Astra)\b"),
 ]
 # A Claude model is written as its alias; a full `claude-…` id may name what ran.
 CLAUDE_VERSION_RE = re.compile(r"(?<!claude-)\b(?:haiku|sonnet|opus|fable)-\d", re.I)
-ANCHOR_ID_RE = re.compile(r"^(?:haiku|sonnet|opus|fable|(?:gpt|gemini)(?:-[0-9a-z.]+)+)$")
+# A GPT model is written as its series; README.md may name the full id that ran.
+GPT_ID_RE = re.compile(r"\bgpt-\d", re.I)
+ANCHOR_ID_RE = re.compile(r"^(?:haiku|sonnet|opus|fable|luna|sol|astra|gemini(?:-[0-9a-z.]+)+)$")
 
 
 def collect():
@@ -161,7 +164,7 @@ def main():
     else:
         print("PASS  profile anchors: %s" % ", ".join(anchors))
         passed += 1
-    anchor_set = set(anchors)
+    anchor_set = set(anchors) | set(GPT_SERIES)
 
     for rel in ("plugin/" + PROFILE, "docs/zh/" + PROFILE):
         bad = []
@@ -188,6 +191,8 @@ def main():
                     problems.append("%s:%d matches %r — %s" % (rel, number, pattern, RETIRED))
             if rel != "README.md" and CLAUDE_VERSION_RE.search(line):
                 problems.append("%s:%d Claude model with a version — %s" % (rel, number, NOTATION))
+            if rel != "README.md" and rel.endswith(".md") and GPT_ID_RE.search(line):
+                problems.append("%s:%d full GPT model id — %s" % (rel, number, NOTATION))
             for match in DIAL_RE.finditer(line):
                 for problem in check_dial(match.group(1), match.group(2), anchor_set):
                     problems.append("%s:%d %r: %s — %s" % (rel, number, match.group(0), problem, NOTATION))

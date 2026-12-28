@@ -5,6 +5,7 @@ import { lstat, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "n
 import { constants, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isSeries, parseModel } from "./codex-models.mjs";
 import {
   COOLDOWN_MS, collectReviewDiff, errorMessage, hashSpec, monitorProcess, readCooldown, recordCooldown,
   validateTitle,
@@ -23,13 +24,14 @@ const REPEATABLE = new Set(["--files", "--verification"]);
 const RESULTS_ADVICE = "To show the reader existing check results, pass the receipt or output file paths with --files, or write them into the objective.";
 const DIFF_LIMIT = 60 * 1024;
 const LAST_ROUND = 3;
+const REPORT_LIMIT = 4_000;
 const UNAVAILABLE = {
   agy: new Set(["agy_unavailable", "agy_failed", "cooldown", "idle_timeout"]),
   codex: new Set(["codex_unavailable", "preparation_stalled", "codex_failed"]),
 };
 // The other vendor's advisor dials in routing-profile.md, for a plan without Gemini and a review without GPT.
 const FALLBACK_DIALS = {
-  plan: ["--model", "gpt-6.3-astra", "--effort", "high"],
+  plan: ["--model", "astra", "--effort", "high"],
   review: ["--model", "gemini-4-neon", "--effort", "xhigh"],
 };
 const runtime = { diagnostic, forcedCleanup: false };
@@ -112,9 +114,13 @@ function validateScene(scene, name) {
   if (!scene.after) throw new Error("Set after to non-empty single-line text");
 }
 
+function modelLane(model = "") {
+  if (model.startsWith("gpt-") || isSeries(model)) return "codex";
+  return model.startsWith("gemini-") ? "agy" : null;
+}
+
 // The lane follows the model's family, so a scene also reaches the other vendor's candidate in its cell.
-function selectLane(scene, model = "") {
-  const lane = model.startsWith("gpt-") ? "codex" : model.startsWith("gemini-") ? "agy" : scene.lane;
+function selectLane(scene, lane) {
   if (lane === "agy" && scene.mode !== "report") throw new Error(`Pass a GPT model: --scene ${scene.scene} cannot run on the read-only agy lane`);
   return { ...scene, lane };
 }
@@ -129,14 +135,15 @@ async function loadScene(name) {
   }
 }
 
-function buildSpec(scene, options, objective) {
+function buildSpec(scene, options, choice, objective) {
   const tier = options["--tier"] ?? "mainstay";
   const dial = scene[`${tier}_dial`];
-  const model = options["--model"] ?? dial.model;
+  const model = choice.model ?? dial.model;
+  const sameDial = [model, parseModel(model)?.series].includes(dial.model);
   const spec = {
     objective, files: options["--files"] ?? [], interfaces: options["--interfaces"] ?? "",
     constraints: options["--constraints"] ?? "", role: scene.role, mode: scene.mode,
-    tier, model, effort: options["--effort"] ?? (model === dial.model ? dial.effort : undefined),
+    tier, model, effort: choice.effort ?? (sameDial ? dial.effort : undefined),
     verification: scene.mode === "implement" ? options["--verification"] ?? [] : [],
   };
   if (options["--basis-kind"]) spec.basis = { kind: options["--basis-kind"], ref: options["--basis-ref"] };
@@ -148,15 +155,15 @@ function buildSpec(scene, options, objective) {
   return spec;
 }
 
-async function roundNumber(directory, id) {
+async function sessionReceipts(directory, id) {
   let entries;
   try {
     entries = await readdir(directory, { withFileTypes: true });
   } catch (error) {
-    if (error.code === "ENOENT") return 1;
+    if (error.code === "ENOENT") return [];
     throw error;
   }
-  let count = 0;
+  const receipts = [];
   for (const entry of entries) {
     if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
     const file = path.join(directory, entry.name);
@@ -169,11 +176,41 @@ async function roundNumber(directory, id) {
       diagnostic(`Skipping unreadable receipt JSON ${file}: ${errorMessage(error)}`);
       continue;
     }
-    // A run the lane never finished is not a round: no lane_finished_at (cooldown, spec_invalid, a failed start) or interrupted.
-    if (typeof receipt?.lane_finished_at !== "string" || receipt.error_class === "interrupted") continue;
-    if ([receipt.codex_session_id, receipt.agy_conversation_id, receipt.resumed_from].includes(id)) count += 1;
+    if ([receipt?.codex_session_id, receipt?.agy_conversation_id, receipt?.resumed_from].includes(id)) receipts.push(receipt);
   }
-  return count + 1;
+  return receipts;
+}
+
+function roundNumber(receipts) {
+  // A run the lane never finished is not a round: no lane_finished_at (cooldown, spec_invalid, a failed start) or interrupted.
+  return 1 + receipts.filter((receipt) =>
+    typeof receipt.lane_finished_at === "string" && receipt.error_class !== "interrupted").length;
+}
+
+// A continued session keeps the lane, full model id and effort of its latest receipt unless the options change them.
+function continueSession(scene, options, receipts) {
+  const id = options["--resume"];
+  const model = options["--model"];
+  const effort = options["--effort"];
+  const finished = (receipt) => Date.parse(receipt.finished_at) || 0;
+  const [last] = receipts.filter((receipt) => typeof receipt.model === "string" && receipt.model)
+    .sort((left, right) => finished(right) - finished(left));
+  if (!last) {
+    if (model && !isSeries(model) && effort) return { lane: modelLane(model) ?? scene.lane, model, effort };
+    throw new Error(`No receipt under --cwd names the model of session ${id}. Pass --model with its full model id and --effort, or drop --resume to start a fresh session.`);
+  }
+  const lane = last.producer;
+  if (!["agy", "codex"].includes(lane) || (modelLane(model) ?? lane) !== lane || (lane === "agy" && scene.mode !== "report")) {
+    throw new Error(`Session ${id} belongs to the ${lane} lane and cannot continue ${model ? `with --model ${model}` : `in --scene ${scene.scene}`}. Drop --resume to start a fresh session.`);
+  }
+  const suffix = /-(?:low|medium|high|xhigh|max)$/;
+  if (!model && effort && lane === "agy") return { lane, model: last.model.replace(suffix, ""), effort };
+  if (!model || model === parseModel(last.model)?.series) return { lane, model: last.model, effort: effort ?? last.effort };
+  if (isSeries(model)) {
+    throw new Error(`Session ${id} ran ${last.model}. To continue it on another series, pass --model with a full model id; or drop --resume to start a fresh session.`);
+  }
+  // A Gemini id that ends in an effort sets its own.
+  return { lane, model, effort: effort ?? (lane === "agy" && suffix.test(model) ? undefined : last.effort) };
 }
 
 async function checkCooldown(scene, options) {
@@ -207,6 +244,43 @@ async function runLane(lane, pending, cwd, force) {
   }
 }
 
+// Returns the lines of the GAPS section and the others. The section ends only at a heading written like its own,
+// so an unusual layout puts too much under GAPS instead of losing a gap.
+function splitGaps(text) {
+  const heading = /^(?:WORKER REPORT\W+)?([\s>#*_`\d.)-]*)(GAPS|OBJECTIVE|CHANGES|VERIFIED)(?=[\s*_`]*(?:$|[:：(（–—]|-\s|none\b)|[*_`])/i;
+  const gaps = [];
+  const rest = [];
+  let open = null;
+  for (const line of text.split(/\r?\n/)) {
+    const [, prefix, label] = heading.exec(line) ?? [];
+    if (label) {
+      const style = `${prefix.replace(/\d+/g, "1")}${label === label.toUpperCase()}`;
+      if (label.toUpperCase() === "GAPS") open ??= style;
+      else if (open === style) open = null;
+    }
+    (open === null ? rest : gaps).push(line);
+  }
+  return { gaps: gaps.join("\n").trim(), rest: rest.join("\n").trim() };
+}
+
+function reportBlock(message) {
+  const text = (typeof message === "string" ? message : "").trim();
+  if (!text) return "report: missing. The run returned no report, so whether it has gaps is unknown.";
+  const { gaps, rest } = splitGaps(text);
+  const unknown = gaps ? "" : " It has no GAPS section, so whether it has gaps is unknown.";
+  const whole = `report:${unknown}\n${text}`;
+  const size = [...text].length;
+  if ([...whole].length <= REPORT_LIMIT) return whole;
+  const header = `report: cut from ${size} characters${gaps ? ", GAPS first" : ""}; the full text is codex_final_message in the receipt.${unknown}\n`;
+  // GAPS is printed whole, even past the limit; only the rest is cut.
+  const start = gaps && `${gaps}\n\n`;
+  const mark = "\n[cut]";
+  const left = REPORT_LIMIT - [...header, ...start].length;
+  if (left <= mark.length) return header + gaps;
+  const points = [...rest];
+  return header + start + (points.length <= left ? rest : points.slice(0, left - mark.length).join("") + mark);
+}
+
 function verificationSummary(results, mode, count) {
   if (results.length) {
     const passed = results.filter((item) => item.exit_code === 0).length;
@@ -222,7 +296,7 @@ function verificationSummary(results, mode, count) {
     : "none; this change was not verified by the runner";
 }
 
-function printOutcome(receipt, mode, commandCount) {
+function printOutcome(receipt, { scene, mode }, commandCount) {
   const status = receipt.error_class;
   console.log(status === "complete" ? "run: complete" : `run: ${status}: ${receipt.reason}`);
   console.log(`verification: ${verificationSummary(receipt.verification, mode, commandCount)}`);
@@ -230,6 +304,7 @@ function printOutcome(receipt, mode, commandCount) {
     const verdict = receipt.report?.trim().split(/[\r\n]/, 1)[0].trim();
     console.log(`verdict: ${verdict || "(empty report)"}`);
   }
+  if (scene === "work") console.log(reportBlock(receipt.codex_final_message));
 }
 
 function replacementCommand(options) {
@@ -266,14 +341,14 @@ async function summarize(result, scene, receipts, raw, { commandCount, round, op
         diagnostic(`Cannot read receipt file ${file}: ${errorMessage(error)}`);
       }
     }
-    printOutcome(receipt, scene.mode, commandCount);
+    printOutcome(receipt, scene, commandCount);
     for (const [key, value] of Object.entries({
       next_action: receipt.next_action,
       session_id: session, receipt_path: written ? file : null,
     })) console.log(`${key}: ${value ?? "(none)"}`);
     if (scene.scene !== "work" && UNAVAILABLE[scene.lane].has(receipt.error_class)) printReplacement(scene, options, pending);
     if (scene.scene === "review" && receipt.error_class === "complete" && session) {
-      again = ` For another review round of this change, add \`--resume ${session}\` and keep the model and effort; start a fresh session when this one has been idle for over an hour or the model changes.`;
+      again = ` For another review round of this change, add \`--resume ${session}\`; start a fresh session when this one has been idle for over an hour.`;
     }
     if (scene.lane === "codex" && ["codex_failed", "idle_timeout"].includes(receipt.error_class)) {
       await recordCooldown("codex", receipt.error_class);
@@ -301,16 +376,20 @@ async function requireFreePendingPath(pending) {
   throw pendingCollision(pending);
 }
 
-async function dispatch(options, scene, cwd, spec) {
+function receiptDirectory(cwd) {
+  return path.join(cwd, ".fable-advisor", "receipts");
+}
+
+async function dispatch(options, scene, cwd, spec, history) {
   const commandCount = options["--verification"]?.length ?? 0;
   if (scene.mode === "report" && commandCount) {
     diagnostic(`Report scenes do not run verification commands; the ${commandCount} command(s) passed with --verification will not run. ${RESULTS_ADVICE}`);
   }
   const control = path.join(cwd, ".fable-advisor");
-  const receipts = path.join(control, "receipts");
+  const receipts = receiptDirectory(cwd);
   let round = 1;
   if (spec.resume_session_id) {
-    round = await roundNumber(receipts, spec.resume_session_id);
+    round = roundNumber(history);
     spec.objective = `=== Round ${round} ===\n${spec.objective}`;
   }
   const slug = options["--slug"] ?? `${scene.scene}-${Date.now()}`;
@@ -371,9 +450,11 @@ Options:
   --interfaces <text>       contracts the result must match
   --constraints <text>      what must not change
   --title <text>            the session name the user sees
-  --resume <id>             continue the session of an earlier run
+  --resume <id>             continue the session of an earlier run, on the lane, model and effort of its latest
+                            receipt; --effort or a full id in --model changes them
   --tier <mainstay|crux>    crux takes the scene's stronger dial
-  --model <model>           another model; a gpt- or gemini- model runs on its own lane
+  --model <model>           another model. luna, sol or astra takes the newest model Codex lists in that GPT series;
+                            a full id runs as given. A GPT or Gemini model runs on its own lane.
   --effort <effort>         another reasoning effort
   --slug <name>             the pending spec's file name
   --basis-kind <kind> --basis-ref <ref>  labels recorded in the receipt
@@ -389,13 +470,20 @@ Options:
   if (!(await stat(cwd).catch((error) => {
     throw new Error(`Pass an accessible directory as --cwd: ${errorMessage(error)}`);
   })).isDirectory()) throw new Error("Pass a directory as --cwd");
-  const scene = selectLane(await loadScene(options["--scene"]), options["--model"]);
+  const loaded = await loadScene(options["--scene"]);
+  let history = [];
+  let choice = { lane: modelLane(options["--model"]) ?? loaded.lane, model: options["--model"], effort: options["--effort"] };
+  if (options["--resume"]) {
+    history = await sessionReceipts(receiptDirectory(cwd), options["--resume"]);
+    choice = continueSession(loaded, options, history);
+  }
+  const scene = selectLane(loaded, choice.lane);
   const objective = options["--objective"] ?? await readFile(options["--objective-file"], "utf8").catch((error) => {
     throw new Error(`Pass a readable file as --objective-file: ${errorMessage(error)}`);
   });
   if (!objective.trim()) throw new Error("Provide a non-empty objective");
-  const spec = buildSpec(scene, options, `${objective.trimEnd()}\n\n${scene.body}`);
-  return dispatch(options, scene, cwd, spec);
+  const spec = buildSpec(scene, options, choice, `${objective.trimEnd()}\n\n${scene.body}`);
+  return dispatch(options, scene, cwd, spec, history);
 }
 
 try {

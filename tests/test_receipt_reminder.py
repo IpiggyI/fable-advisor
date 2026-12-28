@@ -191,6 +191,16 @@ def assert_agy_failure(error_class, *expected, runner=False):
             assert text in message, message
 
 
+def case_model_unresolved():
+    with tempfile.TemporaryDirectory() as tmp:
+        pending, spec_bytes = write_pending_spec(tmp, "series.json", '{"model":"astra"}')
+        write_receipt(tmp, spec_bytes, {"error_class": "model_unresolved"})
+        message = run_hook(tmp, {"cwd": tmp})
+        assert os.path.isfile(pending)
+        assert "series.json (receipt: model_unresolved)" in message, message
+        assert "next_action" in message and "run-codex.mjs" not in message, message
+
+
 def case_agy_account_blocked():
     assert_agy_failure("account_blocked", "Do not retry or switch candidates", "Tell the user immediately", "delete the pending spec")
 
@@ -276,6 +286,7 @@ CASES = [
     ("account blocked requires user notification", case_agy_account_blocked),
     ("not logged in requires user sign-in", case_agy_not_logged_in),
     ("cooldown requires waiting or explicit force", case_agy_cooldown),
+    ("an unresolved model keeps its reminder", case_model_unresolved),
     ("deeply nested pending spec falls back to Codex", case_deeply_nested_spec_falls_back_to_codex),
 ]
 

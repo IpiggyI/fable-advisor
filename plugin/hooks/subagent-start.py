@@ -1,6 +1,7 @@
-"""Inject the lane preamble into the plugin's worker and advisor."""
+"""Inject the lane preamble into the plugin's worker and advisor, with the finding rules for the advisor."""
 import json
 from pathlib import Path
+import re
 import sys
 
 
@@ -20,6 +21,12 @@ def main():
 
         directory = Path(__file__).resolve().parents[1] / "skills" / "orchestration"
         text = (directory / filename).read_bytes().decode("utf-8")
+        if agent_type == "fable-advisor:advisor":
+            review = (directory / "scenes" / "review.md").read_bytes().decode("utf-8")
+            findings = re.search(r"^## Findings\r?$", review, re.MULTILINE)
+            if findings is None:
+                raise ValueError("scenes/review.md has no '## Findings' line")
+            text += "\n" + review[findings.start():]
         print(json.dumps({
             "hookSpecificOutput": {
                 "hookEventName": "SubagentStart",

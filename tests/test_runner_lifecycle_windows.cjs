@@ -55,6 +55,7 @@ async function run(killMode) {
   const runner = path.join(scripts, 'run-codex.mjs');
   fs.copyFileSync(path.join(root, 'plugin', 'scripts', 'run-codex.mjs'), runner);
   fs.copyFileSync(path.join(root, 'plugin', 'scripts', 'runner-common.mjs'), path.join(scripts, 'runner-common.mjs'));
+  fs.copyFileSync(path.join(root, 'plugin', 'scripts', 'codex-models.mjs'), path.join(scripts, 'codex-models.mjs'));
   fs.writeFileSync(path.join(preambles, 'lane-preamble.md'), 'Fixture preamble');
   fs.writeFileSync(path.join(preambles, 'lane-preamble-report.md'), 'Fixture report preamble');
   const specPath = path.join(cwd, '.fable-advisor', 'pending', 'job.json');

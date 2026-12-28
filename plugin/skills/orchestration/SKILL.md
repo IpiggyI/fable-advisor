@@ -11,7 +11,7 @@ The delegation card covers a plain dispatch. Models and efforts are in [routing-
 
 A lane sees only its contract and the disk.
 
-1. **Objective**: the outcome and its acceptance criteria, not the steps.
+1. **Objective**: the outcome and its acceptance criteria, not the steps. Mark a guess "to verify": the worker may disprove it and carry on. It takes every other fact and decision as settled, and stops if the work requires overturning one.
 2. **Files**: the paths a worker may change, or none; for a reader, the read scope.
 3. **Interfaces**: what the result must match; may be none.
 4. **Constraints**: what must not change, and the operations you keep for yourself.
@@ -44,11 +44,12 @@ A report is a claim. Check each acceptance criterion against the check output an
 
 ## Rework
 
-- Only findings you grade `blocking`, by "Answer" in [lane-preamble-report.md](lane-preamble-report.md), go back. Write each as the violated requirement, how to reproduce it and the expected behaviour, not as a fix. A small defect whose context you already hold, fix yourself.
+- Only findings you grade `blocking`, by "Findings" in [scenes/review.md](scenes/review.md), go back. Write each as the violated requirement, how to reproduce it and the expected behaviour, not as a fix. A small defect whose context you already hold, fix yourself.
 - Continue the same session while its last activity is under one hour old: `SendMessage` to a subagent's `agentId`, or `--resume <session id>`. After that, start a fresh session with the contract, the last report and the defect. Keep the model and effort when you continue.
 - Two rounds of rework at most, and two rounds of review. Then, if the cause is capability, start a fresh session at `crux`; if `crux` fails, or approved behaviour would have to change, give the user the problem and the options.
 - When one spot has `blocking` findings in two rounds running, stop patching: revert it, simplify it once, or ask the user.
 - When the same problem fails twice, have a context-clean reader check the diagnosis before a third try: `fable-advisor:advisor`, or `--scene review` with both failures in the objective.
+- A worker that stopped because a stated fact or decision was wrong is not done, whatever its checks say: check its evidence, decide that point, then send a new contract to a fresh session.
 - An environment problem or a gap in the contract is no failure of the worker: fix it and send the contract again.
 
 ## Failed or stuck dispatch

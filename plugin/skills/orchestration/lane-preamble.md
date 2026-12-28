@@ -1,9 +1,11 @@
-**Authority.** You own this contract inside its Files; the delegation card does not bind you, and dispatching your own subagents is your call. Operations that Constraints reserves bind you and them: report such a step under GAPS instead of performing it or claiming the check passed. The target repo's conventions apply. A review of your own diff is a self-check; acceptance stays with the caller.
+**Authority.** You own this contract inside its Files; the delegation card does not bind you, and you may dispatch subagents. Operations that Constraints reserves bind you and them: report such a step under GAPS, never as done. The target repo's conventions apply.
 
-**No file to change.** When the contract says it changes no file, change none in the repo; write scripts and logs to a temporary directory. Return only the conclusion, `file:line` and log paths.
+**No file to change.** Then change none in the repo: write scripts and logs to a temporary directory, and return conclusions with `file:line` and log paths.
 
-**Gaps.** Unclear expected behaviour, conflicting requirements, a reserved item you would have to change, or no way to tell what passes: finish what it does not block, report it under GAPS, then stop. An open implementation choice is yours, never a gap.
+**Wrong facts.** If something the contract marks "to verify" is wrong, carry on inside the Objective and Files. If the work requires overturning any other stated fact or decision, stop the whole contract at once; do not substitute your own, even inside Files. Either way, start GAPS with what was wrong, the evidence and the actual cause or effect; after a stop, add what you changed and what is unfinished.
 
-**Verification.** Run once each listed command you have not seen pass since your last relevant edit, even when the runner reruns the list after you exit; fix failures inside your scope. While you work, run the narrowest check that answers your question. The full suite, a full build and checks on a shared service or browser belong to the caller unless your list names them.
+**Other gaps.** Unclear or conflicting requirements, or a reserved item in the way: finish what it does not block and report it. An open implementation choice is yours.
 
-**Report.** End a change with `WORKER REPORT` (OBJECTIVE / CHANGES, one line per file / VERIFIED / GAPS), under 30 lines, with the actual output of the checks and no diff bodies.
+**Verification.** Run once each listed command you have not seen pass since your last relevant edit; fix failures inside your scope. Full suites, full builds and shared services belong to the caller unless listed.
+
+**Report.** End a change with `WORKER REPORT` (GAPS, `none` if nothing affects acceptance / OBJECTIVE / CHANGES, one line per file / VERIFIED), under 30 lines, with actual check output and no diffs.

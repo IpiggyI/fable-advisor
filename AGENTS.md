@@ -69,10 +69,10 @@ Text that ships under `plugin/**`, together with its `docs/zh/**` twins, states 
 
 ### Canonical notation for the user's declarations
 
-The user often declares models and dials in loose notation: `opus5.5`, `opus5-5`, `6-sol`, `sol`, `astra[low, medium]`, `[low* medium]`. Every artifact writes them in canonical form, with no note on the original spelling:
-- models as the name in the routing profile's anchor list: a Claude model as its alias `haiku`, `sonnet`, `opus` or `fable`, with no version ([ADR 0051](docs/adr/0051-claude-models-by-alias.md)); a GPT or Gemini model as its full id (`gpt-6.3-astra`);
+The user often declares models and dials in loose notation: `opus5.5`, `opus5-5`, `6-sol`, `astra[low, medium]`, `[low* medium]`. Every artifact writes them in canonical form, with no note on the original spelling:
+- models as the name in the routing profile's anchor list: a Claude model as its alias `haiku`, `sonnet`, `opus` or `fable`, with no version ([ADR 0051](docs/adr/0051-claude-models-by-alias.md)); a GPT model as its series `luna`, `sol` or `astra`, with no version ([ADR 0055](docs/adr/0055-codex-series-isolation-and-report-summary.md)); a Gemini model as its full id (`gemini-4-neon`). A full `gpt-…` id is written only where the version itself matters: code, tests, receipts and records of what ran;
 - dials as `model[a*, b]` (`CONTEXT.md`, "拨盘"); a multi-effort dial without `*` gets it on the first listed effort, which is already its default.
 
 Verbatim quotes of the user in specs and discussion records stay as written. Ask only when a loose name fits more than one model.
 
-The same test checks shipped text and `README.md`: every dial uses an anchored name and canonical brackets, every routing-profile table cell is an anchored name, and no known loose model name appears. In shipped text it also rejects a Claude name with a version, except a full `claude-…` id.
+The same test checks shipped text and `README.md`: every dial uses an anchored name and canonical brackets, every routing-profile table cell is an anchored name, and no known loose model name appears. In shipped text it also rejects a full `gpt-…` id, and a Claude name with a version, except a full `claude-…` id.

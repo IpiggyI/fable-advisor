@@ -2,12 +2,16 @@
 """Check scene and agent-file defaults and runner model coverage against the candidate table."""
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import unittest
 
 
 PLUGIN = Path(__file__).resolve().parents[1] / "plugin"
 ORCHESTRATION = PLUGIN / "skills/orchestration"
-FAMILIES = {"codex": "gpt-", "agy": "gemini-"}
+GPT = ("luna", "sol", "astra")
+FAMILIES = {"codex": GPT, "agy": ("gemini-",)}
+NODE = shutil.which("node")
 CLAUDE = ("haiku", "sonnet", "opus", "fable")
 
 
@@ -30,11 +34,13 @@ def candidates():
 
 
 def known_models(lane):
+    if lane == "codex":
+        module = (PLUGIN / "scripts/codex-models.mjs").as_uri()
+        script = f"import {{ GPT_SERIES }} from {module!r}; console.log(GPT_SERIES.join(' '))"
+        return set(subprocess.run([NODE, "--input-type=module", "-e", script], capture_output=True, text=True,
+                                  check=True, timeout=10).stdout.split())
     source = (PLUGIN / f"scripts/run-{lane}.mjs").read_text(encoding="utf-8")
     entries = source.split("const DEFAULT_EFFORTS = new Map(", 1)[1].split(");", 1)[0]
-    if "DEFAULT_MODEL" in entries:
-        default = re.search(r'const DEFAULT_MODEL = ("[^"]+")', source).group(1)
-        entries = entries.replace("DEFAULT_MODEL", default)
     return set(re.findall(r'\["([^"]+)",\s*"[^"]+"\]', entries))
 
 
@@ -75,10 +81,14 @@ class RoutingDefaults(unittest.TestCase):
         source = (PLUGIN / "scripts/dispatch.mjs").read_text(encoding="utf-8")
         block = source.split("const FALLBACK_DIALS = {", 1)[1].split("};", 1)[0]
         dials = dict(re.findall(r'(plan|review): \["(.+?)"\]', block))
-        for scene, family in (("plan", "gpt-"), ("review", "gemini-")):
+        for scene, family in (("plan", GPT), ("review", "gemini-")):
             for tier in ("mainstay", "crux"):
                 model, effort = next(d for d in candidates()["advisor", tier] if d[0].startswith(family))
                 self.assertEqual(dials[scene].split('", "'), ["--model", model, "--effort", effort])
+
+    def test_runner_default_is_a_series(self):
+        source = (PLUGIN / "scripts/run-codex.mjs").read_text(encoding="utf-8")
+        self.assertIn(re.search(r'const DEFAULT_MODEL = "([^"]+)"', source)[1], known_models("codex"))
 
     def test_runner_models(self):
         models = {model for row in candidates().values() for model, _ in row}

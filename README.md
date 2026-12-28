@@ -21,7 +21,7 @@ The rules live in one short text, the [**delegation card**](plugin/skills/orches
 | Lane | Reaches | Through |
 |---|---|---|
 | claude lane | Claude subagents, no external CLI | the `Agent` tool |
-| codex lane | GPT models (`gpt-6.3-astra` by default) | `scripts/run-codex.mjs` |
+| codex lane | GPT models (the newest `astra` by default) | `scripts/run-codex.mjs` |
 | agy lane | Gemini (`gemini-4-neon`), read-only | `scripts/run-agy.mjs` |
 
 Models and efforts per role and tier (`mainstay` for most work, `crux` for the hard parts) are this fork's own choices, in [`routing-profile.md`](plugin/skills/orchestration/routing-profile.md). Changing one means editing that file and releasing the plugin.
@@ -71,7 +71,7 @@ Here a `worker` that changes no file can hunt for the cause and return `file:lin
 
 **You can override any of it.** "Skip the review", "skip the second plan", a split of work such as "independent backend modules go to GPT", or one of two fixed phrases: "orchestrate throughout" means deliverables change only through a worker, and "do it yourself this time" lets the main agent edit directly.
 
-**Findings are graded by what a real user meets.** `blocking` findings are fixed or sent back; `suggestion` and `rare` ones are only listed. Rework and review each stop after two rounds, and what is still open comes to you with the options. The rules are in [`lane-preamble-report.md`](plugin/skills/orchestration/lane-preamble-report.md).
+**Findings are graded by what a real user meets.** `blocking` findings are fixed or sent back; `suggestion` and `rare` ones are only listed. Rework and review each stop after two rounds, and what is still open comes to you with the options. The rules are under "Findings" in [`scenes/review.md`](plugin/skills/orchestration/scenes/review.md).
 
 The [**orchestration skill**](plugin/skills/orchestration/SKILL.md) loads only for parallel writers, rework, or a failed dispatch.
 
@@ -93,15 +93,16 @@ node "<plugin root>/scripts/dispatch.mjs" --scene review --cwd <repo> --title <t
 | Scene | Lane | `mainstay` dial | `crux` dial |
 |---|---|---|---|
 | `plan` | agy | `gemini-4-neon[xhigh]` | `gemini-4-neon[xhigh]` |
-| `review` | codex | `gpt-6.3-astra[high]` | `gpt-6.3-astra[high]` |
-| `work` | codex | `gpt-6.3-astra[medium]` | `gpt-6.3-astra[high]` |
+| `review` | codex | `astra[high]` | `astra[high]` |
+| `work` | codex | `astra[medium]` | `astra[high]` |
 
-`--help` lists every option. The script writes a spec, runs the lane, and prints `run:`, `verification:` and, for `plan` and `review`, `verdict:`, then the next action, the session id and the receipt path, and ends with a `[Next]` line.
+`--help` lists every option. The script writes a spec, runs the lane, and prints `run:`, `verification:` and, for `plan` and `review`, `verdict:`, for `work`, the worker's report with its gaps first, then the next action, the session id and the receipt path, and ends with a `[Next]` line.
 
 - `work` runs each `--verification` command after the worker finishes and records its output. It detects changes by file digest, so it also works outside Git; a write outside `--files` does not reach the receipt. `plan` and `review` run no such commands.
 - `review` attaches the diff against `HEAD`, or against `--diff <base>` for a committed change: per file with `--files`, else for the whole tree. An empty diff is named to both the reviewer and the main agent.
 - When the scene's model is unavailable, the output names the replacement: Gemini for a review by GPT, GPT for a plan by Gemini, each with the complete command, and the plugin's `advisor` (Claude) for a review by Gemini. An `agy` account restriction or a missing sign-in stops for you instead.
-- A `gpt-` or `gemini-` `--model` runs on its own lane. `--resume <id>` continues a session. After a review, `[Next]` gives the `--resume` argument for another round; from the third round on, it says to stop and ask you.
+- `--model luna`, `sol` or `astra` names a GPT series: the runner reads Codex's model list and takes the newest visible model in it. A full `gpt-` id is used as written, and a `gemini-` id runs on the agy lane. When the list cannot be read, or the series or effort is not in it, the run stops and says why; it never swaps the model. With a Codex `--profile` in a spec, write the full id.
+- `--resume <id>` continues a session on its lane, with its model and effort; `--effort` or a full id in `--model` changes them. After a review, `[Next]` gives the `--resume` argument for another round; from the third round on, it says to stop and ask you.
 - After a failed run a lane cools down for 300 seconds; `--force` overrides that.
 - Gemini runs in the real workspace. An edit through its file tools ends the run as `unexpected_diff`, but a shell command it runs can write unnoticed, so the main agent checks `git status` afterwards. Environment variables other than `CLAUDE*`, `CODEX_*` and `ANTIGRAVITY_*` stay visible to it.
 - A run writes its receipt to `.fable-advisor/receipts/`, kept 30 days. A receipt that is not `complete` says why and what to do next.
@@ -114,7 +115,7 @@ node "<plugin root>/scripts/dispatch.mjs" --scene review --cwd <repo> --title <t
 
 **Why not just run everything on one model?** You can. But long logs and wide reading fill the main thread and force compaction, and a model reviewing its own family's work shares its blind spots.
 
-**Upgrading from an earlier version?** **v7.5.0**: a `worker` takes any delegated work, including investigation that changes no file, and a change to product behaviour gets one review by default. GPT reviews (`gpt-6.3-astra[high]`); Gemini (`gemini-4-neon[xhigh]`) reviews what a GPT worker wrote, through `--model gemini-4-neon`. The claude lane has two agent files, `worker` and `advisor`; the six named `<role>-<tier>` are gone, and wide reading goes to the built-in `Explore` with `model: haiku` and `effort: high`. Replace the old names in your own instruction files and restart sessions after updating. The `Unit:` judgment line and its reminder are gone; one reminder per user message appears when the main thread has received more than 100,000 characters of tool output. A plain dispatch reads only the delegation card, and `dispatch.mjs --help` lists the options. Sending work to GPT needs no separate approval. The codex runner passes `--effort`, so update an older Codex CLI. **v7.4.1**: the routing profile names Claude models by alias (`haiku`, `sonnet`, `opus`, `fable`), so an entry follows the alias to a new Claude generation without an edit; GPT and Gemini models keep full ids. Reviews go to Gemini first: `--scene review` runs `gemini-4-neon` on the agy lane, `--model gpt-6.3-astra` sends the same review to GPT (with `--tier crux`, add `--effort high`), and a machine without `agy` needs that option. The explorer dials are `haiku[high*, xhigh]` and `sonnet[high*, xhigh]`, the `mainstay` worker's Claude dial is `sonnet[high*, xhigh]`, and the `mainstay` advisor's is `opus[high]`; the matching agent files carry the new efforts, so restart sessions after updating. Every version from 5.2.0 on has a manual in [`docs/manuals/`](docs/manuals).
+**Upgrading from an earlier version?** **v7.5.0**: a `worker` takes any delegated work, including investigation that changes no file, and a change to product behaviour gets one review by default. GPT reviews (`astra[high]`); Gemini (`gemini-4-neon[xhigh]`) reviews what a GPT worker wrote, through `--model gemini-4-neon`. The claude lane has two agent files, `worker` and `advisor`; the six named `<role>-<tier>` are gone, and wide reading goes to the built-in `Explore` with `model: haiku` and `effort: high`. Replace the old names in your own instruction files and restart sessions after updating. The `Unit:` judgment line and its reminder are gone; one reminder per user message appears when the main thread has received more than 100,000 characters of tool output. A plain dispatch reads only the delegation card, and `dispatch.mjs --help` lists the options. Sending work to GPT needs no separate approval. The codex runner passes `--effort`, so update an older Codex CLI. **v7.4.1**: the routing profile names Claude models by alias (`haiku`, `sonnet`, `opus`, `fable`), so an entry follows the alias to a new Claude generation without an edit; GPT and Gemini models keep full ids. Reviews go to Gemini first: `--scene review` runs `gemini-4-neon` on the agy lane, `--model gpt-6.3-astra` sends the same review to GPT (with `--tier crux`, add `--effort high`), and a machine without `agy` needs that option. The explorer dials are `haiku[high*, xhigh]` and `sonnet[high*, xhigh]`, the `mainstay` worker's Claude dial is `sonnet[high*, xhigh]`, and the `mainstay` advisor's is `opus[high]`; the matching agent files carry the new efforts, so restart sessions after updating. Every version from 5.2.0 on has a manual in [`docs/manuals/`](docs/manuals).
 
 **Why a GPT-family lane in a Claude plugin?** Vendor diversity. Models from one family share blind spots; an independent implementation from a different lineage catches what same-family review misses. The main agent can be any model — the lanes are producers, reached by mechanism, not a ranking of who should run the session.
 
